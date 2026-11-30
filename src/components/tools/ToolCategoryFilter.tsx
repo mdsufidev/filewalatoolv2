@@ -1,3 +1,5 @@
+'use client';
+
 import React from 'react';
 import { CATEGORIES_CONFIG, ToolCategory } from '../../core/toolsData';
 import { getCategoryRouteUrl } from '../../core/urlRoutes';

@@ -1,3 +1,5 @@
+'use client';
+
 import React from 'react';
 import { ToolItem } from '../../core/toolsData';
 import { ToolIconBadge } from './ToolIconBadge';
