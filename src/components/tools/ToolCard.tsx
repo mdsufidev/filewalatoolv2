@@ -54,28 +54,26 @@ export const ToolCard: React.FC<ToolCardProps> = ({
       onClick={handleClick}
       onKeyDown={handleKeyDown}
       aria-label={`Open ${title}`}
-      className="group flex flex-col justify-between p-3 sm:p-3.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-zinc-400 dark:hover:border-zinc-600 transition-all duration-150 cursor-pointer select-none text-left no-underline focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 dark:focus-visible:ring-zinc-100 hover:shadow-xs"
+      className="group flex flex-col items-center justify-center p-4 sm:p-5 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-zinc-400 dark:hover:border-zinc-600 hover:shadow-sm hover:-translate-y-0.5 transition-all duration-150 cursor-pointer select-none text-center no-underline focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 dark:focus-visible:ring-zinc-100 min-h-[116px]"
     >
-      <div>
-        {/* Top Header: Signature Red Icon */}
-        <div className="flex items-center justify-between">
-          <ToolIconBadge
-            toolId={tool.id}
-            category={tool.category}
-            iconName={tool.icon}
-          />
-        </div>
-
-        {/* Tool Name */}
-        <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 tracking-tight mt-3 group-hover:text-[#E11D2A] transition-colors line-clamp-1">
-          {title}
-        </h3>
-
-        {/* Preserved semantically for Google SEO & Screen Readers, visually 100% clean */}
-        <span className="sr-only">
-          {description} {tool.badge ? `(${tool.badge})` : ''}
-        </span>
+      {/* Centered Brand Icon */}
+      <div className="mb-2.5 transition-transform duration-200 ease-out group-hover:scale-105 shrink-0 flex items-center justify-center">
+        <ToolIconBadge
+          toolId={tool.id}
+          category={tool.category}
+          iconName={tool.icon}
+        />
       </div>
+
+      {/* Centered Tool Name */}
+      <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 tracking-tight group-hover:text-[#E11D2A] transition-colors line-clamp-1 max-w-full">
+        {title}
+      </h3>
+
+      {/* Preserved semantically for Google SEO & Screen Readers, visually 100% clean */}
+      <span className="sr-only">
+        {description} {tool.badge ? `(${tool.badge})` : ''}
+      </span>
     </a>
   );
 };
