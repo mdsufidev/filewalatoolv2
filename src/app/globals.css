@@ -55,6 +55,8 @@
     text-rendering: optimizeLegibility;
     max-width: 100%;
     overflow-x: clip;
+    overflow-y: scroll;
+    scrollbar-gutter: stable;
   }
   
   html.dark {

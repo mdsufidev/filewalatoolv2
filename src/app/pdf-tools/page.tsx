@@ -11,7 +11,6 @@ export default function PdfToolsPage() {
   return (
     <HomePage
       selectedCategory="pdf-tools"
-      onSelectCategory={(cat) => router.push(getCategoryRouteUrl(cat))}
       onLaunchTool={(section, subToolId) => router.push(getToolRouteUrl(section, subToolId))}
       onNavigatePage={(page) => router.push(`/${page}`)}
       currentPath="/pdf-tools"

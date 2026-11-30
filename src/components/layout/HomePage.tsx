@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Search,
   X,
@@ -19,14 +19,15 @@ import {
 } from '../../core/toolsData';
 import { useTheme } from '../../core/themeContext';
 import { useLanguage } from '../../core/languageContext';
+import { getCategoryRouteUrl } from '../../core/urlRoutes';
 import { ToolCategoryFilter } from '../tools/ToolCategoryFilter';
 import { ToolGrid } from '../tools/ToolGrid';
 import { GovtToolsSeoGuide } from '../seo/GovtToolsSeoGuide';
 import { CategoryHubGuide } from '../seo/CategoryHubGuide';
 
 interface HomePageProps {
-  selectedCategory: ToolCategory;
-  onSelectCategory: (category: ToolCategory) => void;
+  selectedCategory?: ToolCategory;
+  onSelectCategory?: (category: ToolCategory) => void;
   onLaunchTool: (
     section: 'image-tools' | 'pdf-tools' | 'convert' | 'document-tools',
     subToolId: string
@@ -37,10 +38,8 @@ interface HomePageProps {
   currentPath?: string;
 }
 
-
-
 export const HomePage: React.FC<HomePageProps> = ({
-  selectedCategory,
+  selectedCategory = 'all',
   onSelectCategory,
   onLaunchTool,
   onOpenCommandPalette,
@@ -48,9 +47,27 @@ export const HomePage: React.FC<HomePageProps> = ({
   currentPath,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
+  const [activeCategory, setActiveCategory] = useState<ToolCategory>(selectedCategory || 'all');
   const { theme } = useTheme();
   const isDark = theme === 'dark';
   const { tToolName, tToolDesc, language } = useLanguage();
+
+  // Synchronize internal category state with external prop changes
+  useEffect(() => {
+    if (selectedCategory) {
+      setActiveCategory(selectedCategory);
+    }
+  }, [selectedCategory]);
+
+  // Instant 0ms category switch: updates state + URL bar without unmounting or scroll jump
+  const handleCategoryChange = (cat: ToolCategory) => {
+    setActiveCategory(cat);
+    try {
+      const newUrl = cat === 'all' ? '/' : getCategoryRouteUrl(cat);
+      window.history.replaceState(null, '', newUrl);
+    } catch {}
+    onSelectCategory?.(cat);
+  };
 
   // Friendly time-aware greeting
   const greeting = useMemo(() => {
@@ -87,7 +104,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       };
     }
 
-    if (selectedCategory === 'image-tools') {
+    if (activeCategory === 'image-tools') {
       return {
         tag: language === 'hi' ? 'इमेज ऑप्टिमाइज़र व क्रिएटिव सुइट' : 'Image Optimizers & Creative Suite',
         title: language === 'hi' ? (
@@ -105,7 +122,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       };
     }
 
-    if (selectedCategory === 'pdf-tools') {
+    if (activeCategory === 'pdf-tools') {
       return {
         tag: language === 'hi' ? 'PDF दस्तावेज़ टूल्स' : 'PDF Document Utilities',
         title: language === 'hi' ? (
@@ -123,7 +140,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       };
     }
 
-    if (selectedCategory === 'convert') {
+    if (activeCategory === 'convert') {
       return {
         tag: language === 'hi' ? 'इमेज फॉर्मेट कन्वर्टर' : 'Image Format Converters & Codecs',
         title: language === 'hi' ? (
@@ -141,7 +158,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       };
     }
 
-    if (selectedCategory === 'document-tools') {
+    if (activeCategory === 'document-tools') {
       return {
         tag: language === 'hi' ? 'सरकारी फॉर्म्स व परीक्षा टूल्स' : 'Govt & Exam Portal Compliance',
         title: language === 'hi' ? (
@@ -175,7 +192,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         ? 'फ़ोटो और फाइलों को कंप्रेस, कन्वर्ट, रिसाइज़ और मैनेज करें — एक ही जगह पर।'
         : 'Compress, convert, resize and manage your files in one place.',
     };
-  }, [isToolsDirectory, selectedCategory, language, greeting]);
+  }, [isToolsDirectory, activeCategory, language, greeting]);
 
   // Detect macOS for keyboard shortcut hints (⌘K vs Ctrl+K)
   const isMac = useMemo(() => {
@@ -190,13 +207,13 @@ export const HomePage: React.FC<HomePageProps> = ({
     return searchTools(
       ALL_TOOLS,
       searchQuery,
-      isSearching ? 'all' : selectedCategory
+      isSearching ? 'all' : activeCategory
     );
-  }, [selectedCategory, searchQuery, isSearching]);
+  }, [activeCategory, searchQuery, isSearching]);
 
   const activeCategoryMeta = useMemo(() => {
-    return CATEGORIES_CONFIG.find((c) => c.id === selectedCategory) || CATEGORIES_CONFIG[0];
-  }, [selectedCategory]);
+    return CATEGORIES_CONFIG.find((c) => c.id === activeCategory) || CATEGORIES_CONFIG[0];
+  }, [activeCategory]);
 
   return (
     <div className="w-full flex flex-col items-center">
@@ -305,8 +322,8 @@ export const HomePage: React.FC<HomePageProps> = ({
       ========================================================= */}
       <section className="w-full max-w-7xl px-4 sm:px-6 lg:px-8 pt-4 mb-6">
         <ToolCategoryFilter
-          selectedCategory={selectedCategory}
-          onSelectCategory={onSelectCategory}
+          selectedCategory={activeCategory}
+          onSelectCategory={handleCategoryChange}
         />
       </section>
 
@@ -338,7 +355,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                   type="button"
                   onClick={() => {
                     setSearchQuery('');
-                    onSelectCategory('all');
+                    handleCategoryChange('all');
                   }}
                   className="mt-4 px-3.5 py-1.5 text-xs font-medium rounded-md bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 cursor-pointer transition-colors"
                 >
@@ -358,7 +375,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           /* Unified Clean Tool Grid for All and Category Views - Zero Layout Shift */
           <div>
             {/* Category Semantic Heading (Preserved for Google SEO, zero visual shift) */}
-            {selectedCategory !== 'all' && (
+            {activeCategory !== 'all' && (
               <h2 className="sr-only">
                 {activeCategoryMeta.name} — {activeCategoryMeta.description}
               </h2>
@@ -372,7 +389,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             />
 
             {/* If Document Tools (Govt & Exam) is selected, show authoritative Portal SEO Matrix & FAQs (Collapsible) */}
-            {selectedCategory === 'document-tools' && (
+            {activeCategory === 'document-tools' && (
               <details className="group mt-12 pt-6 border-t border-zinc-200 dark:border-zinc-800 transition-all">
                 <summary className="flex items-center justify-between p-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50 cursor-pointer list-none hover:bg-zinc-100 dark:hover:bg-zinc-800/60 transition-colors select-none [&::-webkit-details-marker]:hidden">
                   <div className="flex items-center gap-2.5">
@@ -396,7 +413,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             )}
 
             {/* Category Hub Educational Guides & FAQs (Collapsible) */}
-            {(selectedCategory === 'image-tools' || selectedCategory === 'pdf-tools' || selectedCategory === 'convert') && (
+            {(activeCategory === 'image-tools' || activeCategory === 'pdf-tools' || activeCategory === 'convert') && (
               <details className="group mt-12 pt-6 border-t border-zinc-200 dark:border-zinc-800 transition-all">
                 <summary className="flex items-center justify-between p-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50 cursor-pointer list-none hover:bg-zinc-100 dark:hover:bg-zinc-800/60 transition-colors select-none [&::-webkit-details-marker]:hidden">
                   <div className="flex items-center gap-2.5">
@@ -413,7 +430,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                   <ChevronDown className="w-4 h-4 text-zinc-400 transition-transform duration-200 group-open:rotate-180" />
                 </summary>
                 <CategoryHubGuide
-                  categoryId={selectedCategory}
+                  categoryId={activeCategory}
                   onLaunchTool={onLaunchTool}
                   className="mt-6 pt-2"
                 />

@@ -11,7 +11,6 @@ export default function DocumentToolsPage() {
   return (
     <HomePage
       selectedCategory="document-tools"
-      onSelectCategory={(cat) => router.push(getCategoryRouteUrl(cat))}
       onLaunchTool={(section, subToolId) => router.push(getToolRouteUrl(section, subToolId))}
       onNavigatePage={(page) => router.push(`/${page}`)}
       currentPath="/document-tools"

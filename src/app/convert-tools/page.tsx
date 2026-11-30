@@ -11,7 +11,6 @@ export default function ConvertToolsPage() {
   return (
     <HomePage
       selectedCategory="convert"
-      onSelectCategory={(cat) => router.push(getCategoryRouteUrl(cat))}
       onLaunchTool={(section, subToolId) => router.push(getToolRouteUrl(section, subToolId))}
       onNavigatePage={(page) => router.push(`/${page}`)}
       currentPath="/convert-tools"
