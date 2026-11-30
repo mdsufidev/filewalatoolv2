@@ -57,28 +57,24 @@ export const ToolCard: React.FC<ToolCardProps> = ({
       className="group flex flex-col justify-between p-3 sm:p-3.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-zinc-400 dark:hover:border-zinc-600 transition-all duration-150 cursor-pointer select-none text-left no-underline focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 dark:focus-visible:ring-zinc-100 hover:shadow-xs"
     >
       <div>
-        {/* Top Header: Signature Red Icon + Optional subtle Badge */}
-        <div className="flex items-start justify-between gap-2">
+        {/* Top Header: Signature Red Icon */}
+        <div className="flex items-center justify-between">
           <ToolIconBadge
             toolId={tool.id}
             category={tool.category}
             iconName={tool.icon}
           />
-
-          {tool.badge && (
-            <span className="text-[10px] font-mono text-zinc-400 dark:text-zinc-500 bg-zinc-50 dark:bg-zinc-850 px-1.5 py-0.5 rounded border border-zinc-200/60 dark:border-zinc-800 shrink-0">
-              {tool.badge}
-            </span>
-          )}
         </div>
 
         {/* Tool Name */}
-        <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 tracking-tight mt-2.5 group-hover:text-[#E11D2A] transition-colors line-clamp-1">
+        <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 tracking-tight mt-3 group-hover:text-[#E11D2A] transition-colors line-clamp-1">
           {title}
         </h3>
 
-        {/* Preserved semantically for Google SEO & Screen Readers, visually clean */}
-        <span className="sr-only">{description}</span>
+        {/* Preserved semantically for Google SEO & Screen Readers, visually 100% clean */}
+        <span className="sr-only">
+          {description} {tool.badge ? `(${tool.badge})` : ''}
+        </span>
       </div>
     </a>
   );
