@@ -54,6 +54,7 @@ import { convertHeicToJpeg } from '../../utils/heicHelper';
 import { embedJpegDpi } from '../../utils/jpegDpi';
 import { CanvasEngine } from '../../core/engine/CanvasEngine';
 import { copyImageToClipboard, shareFileOrBlob } from '../../utils/clipboardAndShare';
+import { MobileStickyBar } from './common/MobileStickyBar';
 
 interface CompressorToolProps {
   onNotify?: (title: string, desc?: string, type?: 'success' | 'error' | 'info') => void;
@@ -918,7 +919,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({ onNotify, initia
       onDragOver={handleWorkspaceDragOver}
       onDragLeave={handleWorkspaceDragLeave}
       onDrop={handleWorkspaceDrop}
-      className="w-full max-w-6xl mx-auto space-y-2 sm:space-y-2.5 animate-in fade-in duration-200 relative select-none"
+      className="w-full max-w-6xl mx-auto space-y-2 sm:space-y-2.5 animate-in fade-in duration-200 relative select-none pb-16 lg:pb-0"
     >
       {/* Hidden input for replacing image from workspace */}
       <input
@@ -1473,6 +1474,19 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({ onNotify, initia
           </div>
         </div>
       </div>
+
+      {/* Floating Mobile Sticky Action Bar */}
+      {compressedResult && (
+        <MobileStickyBar
+          onDownload={handleDownload}
+          disabled={!compressedResult || isProcessing}
+          isProcessing={isProcessing}
+          statsLabel={formatFileSize(compressedResult.size)}
+          statsSubLabel={`${mode === 'quality' ? `${quality}% quality` : `${targetKb} KB limit`} · ${outputFormat === 'original' ? 'Original' : outputFormat.replace('image/', '').toUpperCase()}`}
+          badge={savedPercentage > 0 ? `-${savedPercentage}%` : undefined}
+          downloadLabel={`Download (${formatFileSize(compressedResult.size)})`}
+        />
+      )}
 
       {/* Detailed Reference, Format Matrix, Presets Guide & FAQ */}
       <CompressionGuideAndFaq isDark={isDark} />

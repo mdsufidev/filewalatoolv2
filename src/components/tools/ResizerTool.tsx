@@ -45,6 +45,7 @@ import { ImageToolGuideSection } from './image/ImageToolGuideSection';
 import { formatBytes, triggerFileDownload, createSafeObjectURL, revokeSafeObjectURL } from '../../utils/memory';
 import { CanvasEngine, ImageFormat } from '../../core/engine/CanvasEngine';
 import { copyImageToClipboard, shareFileOrBlob } from '../../utils/clipboardAndShare';
+import { MobileStickyBar } from './common/MobileStickyBar';
 
 interface ResizerToolProps {
   onNotify: (title: string, desc?: string, type?: 'success' | 'error' | 'info') => void;
@@ -869,7 +870,7 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile 
       onDragOver={handleWorkspaceDragOver}
       onDragLeave={handleWorkspaceDragLeave}
       onDrop={handleWorkspaceDrop}
-      className="w-full max-w-6xl mx-auto space-y-2 sm:space-y-2.5 animate-in fade-in duration-200 relative select-none"
+      className="w-full max-w-6xl mx-auto space-y-2 sm:space-y-2.5 animate-in fade-in duration-200 relative select-none pb-16 lg:pb-0"
     >
       {/* Hidden input for replacing image from workspace */}
       <input
@@ -987,7 +988,7 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile 
 
             {/* Canvas Area (Designer Dot-Grid - Equalized Viewport Safe) */}
             <div
-              className="relative rounded-xl overflow-hidden bg-zinc-100/70 dark:bg-zinc-950/70 h-[380px] sm:h-[430px] lg:h-[480px] xl:h-[510px] flex-1 min-h-[360px] sm:min-h-[400px] lg:min-h-[460px] xl:min-h-[490px] flex items-center justify-center border border-zinc-200/80 dark:border-zinc-800/80"
+              className="relative rounded-xl overflow-hidden bg-zinc-100/70 dark:bg-zinc-950/70 h-[260px] sm:h-[340px] md:h-[400px] lg:h-[460px] xl:h-[490px] flex-1 min-h-[240px] sm:min-h-[320px] md:min-h-[380px] lg:min-h-[440px] flex items-center justify-center border border-zinc-200/80 dark:border-zinc-800/80"
               style={{
                 backgroundImage: isDark
                   ? 'radial-gradient(circle, rgba(255,255,255,0.06) 1px, transparent 1px)'
@@ -1008,7 +1009,7 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile 
                 src={resizedResult ? resizedResult.url : sourceImage.previewUrl}
                 alt="Output preview"
                 draggable={false}
-                className="max-h-[340px] sm:max-h-[390px] lg:max-h-[440px] xl:max-h-[470px] max-w-full object-contain select-none transition-all"
+                className="max-h-[240px] sm:max-h-[320px] md:max-h-[380px] lg:max-h-[440px] xl:max-h-[470px] max-w-full object-contain select-none transition-all"
               />
             </div>
 
@@ -1388,6 +1389,18 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile 
           </div>
         </div>
       </div>
+
+      {/* Floating Mobile Sticky Action Bar */}
+      {resizedResult && (
+        <MobileStickyBar
+          onDownload={handleDownload}
+          disabled={!resizedResult || isProcessing}
+          isProcessing={isProcessing}
+          statsLabel={`${resizedResult.width}×${resizedResult.height} px`}
+          statsSubLabel={`${outputFormat === 'original' ? 'Original' : outputFormat.replace('image/', '').toUpperCase()} · ${formatBytes(resizedResult.sizeBytes)}`}
+          downloadLabel={`Download (${resizedResult.width}×${resizedResult.height})`}
+        />
+      )}
 
       {/* Detailed Reference, Aspect Ratio Matrix & FAQ */}
       <ResizerGuideAndFaq isDark={isDark} />

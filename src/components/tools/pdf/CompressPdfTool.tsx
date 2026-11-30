@@ -32,6 +32,7 @@ import { useTheme } from '../../../core/themeContext';
 import { Dropzone } from '../../ui/Dropzone';
 import { PdfPreviewModal } from './PdfPreviewModal';
 import { PdfToolGuideSection } from './PdfToolGuideSection';
+import { MobileStickyBar } from '../common/MobileStickyBar';
 
 // Ensure unified PDF.js worker is ready
 ensurePdfWorkerInitialized();
@@ -636,7 +637,7 @@ export const CompressPdfTool: React.FC<CompressPdfToolProps> = ({ onNotify, init
   }, [file, result, handleDownloadResult, handleExecuteCompress, handleReset, onNotify]);
 
   return (
-    <div className="w-full max-w-7xl mx-auto space-y-8 animate-in fade-in duration-300">
+    <div className="w-full max-w-7xl mx-auto space-y-8 animate-in fade-in duration-300 pb-16 lg:pb-0">
       {/* Hidden File Input */}
       <input
         ref={fileInputRef}
@@ -1073,6 +1074,19 @@ export const CompressPdfTool: React.FC<CompressPdfToolProps> = ({ onNotify, init
             </div>
           )}
         </div>
+      )}
+
+      {/* Floating Mobile Sticky Action Bar */}
+      {file && (
+        <MobileStickyBar
+          onDownload={result ? handleDownloadResult : handleExecuteCompress}
+          disabled={isCompressing}
+          isProcessing={isCompressing}
+          statsLabel={result ? formatBytes(result.compressedSize) : file.name}
+          statsSubLabel={result ? `${PRESETS[selectedPreset].title} · ${result.savingsPercentage}% saved` : formatBytes(file.size)}
+          badge={result && result.savingsPercentage > 0 ? `-${result.savingsPercentage}%` : undefined}
+          downloadLabel={result ? `Download (${formatBytes(result.compressedSize)})` : 'Compress PDF'}
+        />
       )}
 
       {/* Comprehensive Educational & Technical Guide Section */}

@@ -30,6 +30,7 @@ import { useTheme } from '../../../core/themeContext';
 import { Dropzone } from '../../ui/Dropzone';
 import { PdfPreviewModal } from './PdfPreviewModal';
 import { PdfToolGuideSection } from './PdfToolGuideSection';
+import { MobileStickyBar } from '../common/MobileStickyBar';
 
 export interface MergePdfFileItem {
   id: string;
@@ -579,7 +580,7 @@ export const MergePdfTool: React.FC<MergePdfToolProps> = ({ onNotify, initialFil
   const allPagesResolved = files.every((f) => f.pageCount !== null);
 
   return (
-    <div className="w-full max-w-7xl mx-auto space-y-8 animate-in fade-in duration-300">
+    <div className="w-full max-w-7xl mx-auto space-y-8 animate-in fade-in duration-300 pb-16 lg:pb-0">
       {/* Tool Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1">
         <div className="flex items-center gap-2">
@@ -1020,6 +1021,18 @@ export const MergePdfTool: React.FC<MergePdfToolProps> = ({ onNotify, initialFil
             </div>
           )}
         </div>
+      )}
+
+      {/* Floating Mobile Sticky Action Bar */}
+      {files.length >= 2 && (
+        <MobileStickyBar
+          onDownload={mergedResult ? handleDownload : handleExecuteMerge}
+          disabled={isMerging}
+          isProcessing={isMerging}
+          statsLabel={mergedResult ? `Merged (${formatBytes(mergedResult.size)})` : `${files.length} PDFs Selected`}
+          statsSubLabel={mergedResult ? `${mergedResult.pageCount} Pages Total` : `${formatBytes(totalQueueSize)} in queue`}
+          downloadLabel={mergedResult ? `Download (${formatBytes(mergedResult.size)})` : `Merge ${files.length} PDFs`}
+        />
       )}
 
       {/* Comprehensive Educational & Technical Guide Section */}

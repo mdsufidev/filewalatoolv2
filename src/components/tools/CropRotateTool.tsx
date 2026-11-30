@@ -28,6 +28,7 @@ import {
   shareFileOrBlob,
   isShareSupported,
 } from '../../utils/clipboardAndShare';
+import { MobileStickyBar } from './common/MobileStickyBar';
 
 interface CropRotateToolProps {
   onNotify: (title: string, desc?: string, type?: 'success' | 'error' | 'info') => void;
@@ -1148,7 +1149,7 @@ export const CropRotateTool: React.FC<CropRotateToolProps> = ({ onNotify, initia
      RENDER: ACTIVE WORKSPACE (IMAGE LOADED)
   ------------------------------------------------------------- */
   return (
-    <div className="w-full max-w-6xl mx-auto space-y-2 sm:space-y-2.5 animate-in fade-in duration-200 select-none">
+    <div className="w-full max-w-6xl mx-auto space-y-2 sm:space-y-2.5 animate-in fade-in duration-200 select-none pb-16 lg:pb-0">
       {/* Hidden file input for changing image */}
       <input
         ref={fileInputRef}
@@ -1636,6 +1637,18 @@ export const CropRotateTool: React.FC<CropRotateToolProps> = ({ onNotify, initia
           </div>
         </div>
       </div>
+
+      {/* Floating Mobile Sticky Action Bar */}
+      {sourceImage && (
+        <MobileStickyBar
+          onDownload={handleDownload}
+          disabled={isProcessing}
+          isProcessing={isProcessing}
+          statsLabel={`${cropPixelW}×${cropPixelH} px`}
+          statsSubLabel={`${outputFormat === 'image/png' ? 'PNG' : outputFormat === 'image/webp' ? 'WEBP' : 'JPG'}${previewSizeBytes ? ` · ${formatBytes(previewSizeBytes)}` : ''}`}
+          downloadLabel={`Crop (${cropPixelW}×${cropPixelH})`}
+        />
+      )}
 
       {/* Detailed Reference, Aspect Ratio Matrix & FAQ */}
       <CropRotateGuideAndFaq isDark={isDark} />

@@ -47,11 +47,13 @@ import { PDFDocument } from 'pdf-lib';
 import { pdfjsLib, ensurePdfWorkerInitialized } from '../../core/pdfWorker';
 import { PdfPreviewModal } from './pdf/PdfPreviewModal';
 import { GovToolGuideSection } from './gov/GovToolGuideSection';
+import { MobileStickyBar } from './common/MobileStickyBar';
 
 // Initialize PDF.js worker safely
 ensurePdfWorkerInitialized();
 
 export type GovPortalPreset =
+  | 'under-20kb'
   | 'under-50kb'
   | 'under-100kb'
   | 'under-200kb'
@@ -68,6 +70,13 @@ interface GovPortalPresetConfig {
 }
 
 const GOV_PRESETS: Record<GovPortalPreset, GovPortalPresetConfig> = {
+  'under-20kb': {
+    id: 'under-20kb',
+    name: 'Under 20 KB',
+    portalDescription: 'NSDL PAN Signature, SSC & UPSC Signature (10-20 KB)',
+    targetMaxKb: 20,
+    targetMinKb: 5,
+  },
   'under-50kb': {
     id: 'under-50kb',
     name: 'Under 50 KB',
@@ -844,7 +853,7 @@ export const GovCompressor: React.FC<GovCompressorProps> = ({ initialFile, onNot
      RENDER: ACTIVE WORKSPACE (DOCUMENT LOADED & READY)
   ------------------------------------------------------------- */
   return (
-    <div className="w-full max-w-6xl mx-auto space-y-2 sm:space-y-2.5 animate-in fade-in duration-200 select-none">
+    <div className="w-full max-w-6xl mx-auto space-y-2 sm:space-y-2.5 animate-in fade-in duration-200 select-none pb-16 lg:pb-0">
       {/* Top Inline Hero Row */}
       <div className="flex items-center justify-between gap-2 px-1 py-0.5">
         <div className="flex items-center gap-2 min-w-0">
@@ -1212,6 +1221,19 @@ export const GovCompressor: React.FC<GovCompressorProps> = ({ initialFile, onNot
             </div>
           </div>
         </div>
+      )}
+
+      {/* Floating Mobile Sticky Action Bar */}
+      {resultBlob && (
+        <MobileStickyBar
+          onDownload={handleDownload}
+          disabled={!resultBlob || isProcessing}
+          isProcessing={isProcessing}
+          statsLabel={formatBytes(resultSizeBytes)}
+          statsSubLabel={`${GOV_PRESETS[selectedPreset]?.name || 'Optimized'} · ${fileType === 'pdf' ? 'PDF' : 'JPG'}`}
+          badge={reductionPercent > 0 ? `-${reductionPercent}%` : undefined}
+          downloadLabel={`Download (${formatBytes(resultSizeBytes)})`}
+        />
       )}
 
       {/* Authoritative Verified Guide, Official Specifications & FAQs */}

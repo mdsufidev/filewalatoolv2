@@ -27,6 +27,7 @@ import {
 } from '../../utils/memory';
 import { useTheme } from '../../core/themeContext';
 import { ImageToolGuideSection } from './image/ImageToolGuideSection';
+import { MobileStickyBar } from './common/MobileStickyBar';
 
 export type ConverterToolId =
   | 'png-to-webp'
@@ -414,7 +415,7 @@ export const FormatConverterSuite: React.FC<FormatConverterSuiteProps> = ({
       : 0;
 
   return (
-    <div className="w-full max-w-6xl mx-auto space-y-2 sm:space-y-2.5 animate-in fade-in duration-200 select-none">
+    <div className="w-full max-w-6xl mx-auto space-y-2 sm:space-y-2.5 animate-in fade-in duration-200 select-none pb-16 lg:pb-0">
       {/* Top Inline Hero Row */}
       <div className="flex items-center justify-between gap-2 px-1 py-0.5">
         <div className="flex items-center gap-2 min-w-0">
@@ -735,6 +736,18 @@ export const FormatConverterSuite: React.FC<FormatConverterSuiteProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {/* Floating Mobile Sticky Action Bar */}
+      {sourceFile && (
+        <MobileStickyBar
+          onDownload={handleDownload}
+          disabled={!convertedBlob || isProcessing}
+          isProcessing={isProcessing}
+          statsLabel={convertedBlob ? `${activeMeta.to.toUpperCase()} · ${formatBytes(convertedBlob.size)}` : 'Converting...'}
+          statsSubLabel={`${activeMeta.from} → ${activeMeta.to}`}
+          downloadLabel={convertedBlob ? `Download (${formatBytes(convertedBlob.size)})` : 'Converting...'}
+        />
       )}
 
       {/* Educational Guide, Specs, Pro Tips & Schema-Matched FAQs */}
