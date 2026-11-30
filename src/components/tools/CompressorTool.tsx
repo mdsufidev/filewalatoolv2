@@ -436,18 +436,23 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({ onNotify, initia
 
       if (mode === 'target-size') {
         const targetBytes = targetKb * 1024;
+        // Never inflate file beyond original size in target KB mode if output format matches original
+        const isSameFormat = outputFormat === 'original' || outputFormat === sourceImage.format;
+        const effectiveTargetBytes = isSameFormat
+          ? Math.min(targetBytes, Math.max(1024, Math.round(sourceImage.originalSize * 0.98)))
+          : targetBytes;
 
         if (resolvedMime === 'image/png') {
-          // PNG in target KB mode: adaptively downscale and quantize until <= targetBytes
+          // PNG in target KB mode: adaptively downscale and quantize until <= effectiveTargetBytes
           let curW = targetW;
           let curH = targetH;
           let blob = await renderAndEncode(curW, curH, 0.75);
 
           let iterations = 0;
-          while (blob.size > targetBytes && iterations < 6 && curW > 50 && curH > 50) {
+          while (blob.size > effectiveTargetBytes && iterations < 6 && curW > 50 && curH > 50) {
             iterations++;
             wasDownscaled = true;
-            const shrinkRatio = Math.sqrt(targetBytes / blob.size) * 0.93;
+            const shrinkRatio = Math.sqrt(effectiveTargetBytes / blob.size) * 0.93;
             curW = Math.max(30, Math.round(curW * shrinkRatio));
             curH = Math.max(30, Math.round(curH * shrinkRatio));
             blob = await renderAndEncode(curW, curH, Math.max(0.4, 0.75 - iterations * 0.06));
@@ -472,7 +477,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({ onNotify, initia
               smallestCandidateBlob = candidateBlob;
             }
 
-            if (candidateBlob.size <= targetBytes) {
+            if (candidateBlob.size <= effectiveTargetBytes) {
               bestCompliantBlob = candidateBlob;
               bestQuality = mid;
               low = mid; // Can afford higher quality for sharper visual fidelity
@@ -481,7 +486,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({ onNotify, initia
             }
 
             // Early exit if compliant and within 4% of target quota
-            if (candidateBlob.size <= targetBytes && (targetBytes - candidateBlob.size) / targetBytes < 0.04) {
+            if (candidateBlob.size <= effectiveTargetBytes && (effectiveTargetBytes - candidateBlob.size) / effectiveTargetBytes < 0.04) {
               break;
             }
           }
@@ -490,17 +495,17 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({ onNotify, initia
             finalBlob = bestCompliantBlob;
             appliedQuality = Math.round(bestQuality * 100);
           } else {
-            // Even at minimum quality (0.05), source image dimensions are too huge to fit targetBytes.
-            // Adaptively scale down dimensions so the resulting file is GUARANTEED to be <= targetBytes!
+            // Even at minimum quality (0.05), source image dimensions are too huge to fit effectiveTargetBytes.
+            // Adaptively scale down dimensions so the resulting file is GUARANTEED to be <= effectiveTargetBytes!
             let curW = targetW;
             let curH = targetH;
             let baseBlob = smallestCandidateBlob || (await renderAndEncode(curW, curH, 0.05));
             let iter = 0;
 
-            while (baseBlob.size > targetBytes && iter < 5 && curW > 50 && curH > 50) {
+            while (baseBlob.size > effectiveTargetBytes && iter < 5 && curW > 50 && curH > 50) {
               iter++;
               wasDownscaled = true;
-              const scaleRatio = Math.sqrt(targetBytes / baseBlob.size) * 0.94;
+              const scaleRatio = Math.sqrt(effectiveTargetBytes / baseBlob.size) * 0.94;
               curW = Math.max(30, Math.round(curW * scaleRatio));
               curH = Math.max(30, Math.round(curH * scaleRatio));
               // Use a clear quality (0.65) so the downscaled image remains crisp rather than pixel-mush
@@ -1004,23 +1009,39 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({ onNotify, initia
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => workspaceFileInputRef.current?.click()}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer border ${
-                  isDark
-                    ? 'border-zinc-700 bg-zinc-800 text-zinc-200 hover:bg-zinc-750'
-                    : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100'
-                }`}
-              >
-                <UploadCloud className="w-3 h-3 text-zinc-500" />
-                <span>Replace</span>
-              </button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleReset}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer border ${
+                    isDark
+                      ? 'border-zinc-750 bg-zinc-800 text-zinc-300 hover:text-white hover:bg-zinc-750'
+                      : 'border-zinc-200 bg-zinc-50 text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100'
+                  }`}
+                  title="Clear image and return to dropzone"
+                >
+                  <RefreshCw className="w-3 h-3 text-zinc-500" />
+                  <span>Reset</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => workspaceFileInputRef.current?.click()}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer border ${
+                    isDark
+                      ? 'border-zinc-700 bg-zinc-800 text-zinc-200 hover:bg-zinc-750'
+                      : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100'
+                  }`}
+                >
+                  <UploadCloud className="w-3 h-3 text-zinc-500" />
+                  <span>Replace</span>
+                </button>
+              </div>
             </div>
 
             {/* Comparison Canvas Area (Designer Dot-Grid / Transparency Pattern) */}
             <div
-              className="relative rounded-xl overflow-hidden bg-zinc-100/70 dark:bg-zinc-950/70 h-[380px] sm:h-[430px] lg:h-[480px] xl:h-[510px] flex-1 min-h-[360px] sm:min-h-[400px] lg:min-h-[460px] xl:min-h-[490px] flex items-center justify-center border border-zinc-200/80 dark:border-zinc-800/80"
+              className="relative rounded-xl overflow-hidden bg-zinc-100/70 dark:bg-zinc-950/70 h-[260px] sm:h-[340px] md:h-[400px] lg:h-[460px] xl:h-[490px] flex-1 min-h-[240px] sm:min-h-[320px] md:min-h-[380px] lg:min-h-[440px] flex items-center justify-center border border-zinc-200/80 dark:border-zinc-800/80"
               style={{
                 backgroundImage: isDark
                   ? 'radial-gradient(circle, rgba(255,255,255,0.06) 1px, transparent 1px)'
@@ -1042,8 +1063,8 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({ onNotify, initia
                 processedSrc={compressedResult?.url || sourceImage.previewUrl}
                 originalLabel="Original"
                 processedLabel="Compressed"
-                maxHeightClass="max-h-[340px] sm:max-h-[390px] lg:max-h-[440px] xl:max-h-[470px]"
-                className="max-h-[350px] sm:max-h-[400px] lg:max-h-[450px] xl:max-h-[480px] w-full"
+                maxHeightClass="max-h-[240px] sm:max-h-[320px] md:max-h-[380px] lg:max-h-[440px] xl:max-h-[470px]"
+                className="max-h-[250px] sm:max-h-[330px] md:max-h-[390px] lg:max-h-[450px] xl:max-h-[480px] w-full"
               />
             </div>
 
@@ -1299,14 +1320,14 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({ onNotify, initia
                   <input
                     type="number"
                     min={5}
-                    max={10000}
+                    max={25000}
                     value={targetKbInput}
                     aria-label="Target file size in kilobytes"
                     onChange={(e) => {
                       const valStr = e.target.value;
                       setTargetKbInput(valStr);
                       const parsed = parseInt(valStr, 10);
-                      if (!isNaN(parsed) && parsed >= 5) {
+                      if (!isNaN(parsed) && parsed >= 5 && parsed <= 25000) {
                         setTargetKb(parsed);
                       }
                     }}
@@ -1315,6 +1336,9 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({ onNotify, initia
                       if (isNaN(parsed) || parsed < 5) {
                         setTargetKbInput('20');
                         setTargetKb(20);
+                      } else if (parsed > 25000) {
+                        setTargetKbInput('25000');
+                        setTargetKb(25000);
                       }
                     }}
                     className={`w-full px-2.5 py-1 rounded-lg text-xs font-mono font-medium border focus:outline-none focus:ring-1 focus:ring-red-500 ${
@@ -1327,12 +1351,13 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({ onNotify, initia
                 </div>
 
                 {/* Indian Govt & Exam Portal Chips */}
-                <div className="grid grid-cols-4 gap-1 pt-0.5">
+                <div className="grid grid-cols-5 gap-1 pt-0.5">
                   {[
                     { kb: 20, label: '< 20 KB' },
                     { kb: 50, label: '< 50 KB' },
                     { kb: 100, label: '< 100 KB' },
                     { kb: 200, label: '< 200 KB' },
+                    { kb: 500, label: '< 500 KB' },
                   ].map((item) => (
                     <button
                       key={item.kb}

@@ -19,6 +19,7 @@ import { getStoredAuthUser, saveStoredAuthUser, clearStoredAuthUser, AuthUserPro
 import { getToolRouteUrl, getCategoryRouteUrl, resolveRouteFromUrl } from '../../core/urlRoutes';
 import { DetectedToolTarget, DetectedFileSummary } from '../../utils/fileTypeDetector';
 import { useLanguage } from '../../core/languageContext';
+import { useToast } from '../../core/toastContext';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -33,7 +34,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [isPrivacyModalOpen, setIsPrivacyModalOpen] = useState(false);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [isShortcutsHelpOpen, setIsShortcutsHelpOpen] = useState(false);
-  const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const { showToast } = useToast();
   const [toolSelectorData, setToolSelectorData] = useState<{
     files: File[];
     summary: DetectedFileSummary;
@@ -61,15 +62,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
     return null;
   }, [pathname]);
-
-  const showToast = useCallback((type: 'success' | 'error' | 'info', title: string, description?: string) => {
-    const id = Date.now().toString() + Math.random().toString(36).slice(2, 6);
-    setToasts((prev) => [...prev.slice(-4), { id, type, title, description }]);
-  }, []);
-
-  const dismissToast = useCallback((id: string) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id));
-  }, []);
 
   // Handlers for navigation
   const handleSelectSection = useCallback((section: MainNavSection, subToolId?: string) => {
@@ -255,11 +247,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <PrivacyModal
         isOpen={isPrivacyModalOpen}
         onClose={() => setIsPrivacyModalOpen(false)}
-      />
-
-      <ToastContainer
-        toasts={toasts}
-        onDismiss={dismissToast}
       />
     </div>
   );

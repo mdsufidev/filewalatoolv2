@@ -57,6 +57,22 @@ export const ComparisonSlider: React.FC<ComparisonSliderProps> = ({
     }
   };
 
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      setPosition((prev) => Math.max(0, prev - 5));
+    } else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      setPosition((prev) => Math.min(100, prev + 5));
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      setPosition(0);
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      setPosition(100);
+    }
+  };
+
   // Strip w-full from incoming className so the slider container shrink-wraps to the exact image dimensions
   const cleanClassName = className.replace(/\bw-full\b/g, '').trim();
 
@@ -64,11 +80,18 @@ export const ComparisonSlider: React.FC<ComparisonSliderProps> = ({
     <div className="w-full h-full flex items-center justify-center p-1 select-none">
       <div
         ref={containerRef}
+        role="slider"
+        tabIndex={0}
+        aria-label="Image comparison before and after slider"
+        aria-valuenow={Math.round(position)}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        onKeyDown={handleKeyDown}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
-        className={`relative inline-block max-w-full overflow-hidden rounded-xl border transition-colors cursor-ew-resize select-none shadow-xs ${
+        className={`relative inline-block max-w-full overflow-hidden rounded-xl border transition-colors cursor-ew-resize select-none shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-red-500 ${
           isDark
             ? 'border-zinc-800 bg-zinc-950/90'
             : 'border-zinc-200 bg-zinc-50'
@@ -124,4 +147,3 @@ export const ComparisonSlider: React.FC<ComparisonSliderProps> = ({
     </div>
   );
 };
-

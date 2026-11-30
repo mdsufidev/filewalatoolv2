@@ -4,6 +4,8 @@ import React, { Suspense, useState, useCallback } from 'react';
 import dynamic from 'next/dynamic';
 import { Loader2 } from 'lucide-react';
 import { AppErrorBoundary } from '@/components/ui/ErrorBoundary';
+import { Breadcrumbs } from '@/components/navigation/Breadcrumbs';
+import { useToast } from '@/core/toastContext';
 import type { OptimizerToolId } from '@/components/tools/ImageToolsWrapper';
 import type { PdfToolId } from '@/components/tools/PdfTools';
 import type { ConverterToolId } from '@/components/tools/FormatConverterSuite';
@@ -65,20 +67,23 @@ export function ToolWorkspace({
   onNotify,
 }: ToolWorkspaceProps) {
   const [pendingFiles, setPendingFiles] = useState<File[] | null>(initialFiles);
+  const { onNotify: contextNotify } = useToast();
+  const notify = onNotify || contextNotify;
 
   const handleClearFiles = useCallback(() => {
     setPendingFiles(null);
   }, []);
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6">
+    <div className="w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-5">
+      <Breadcrumbs section={section} subToolId={subToolId} />
       <AppErrorBoundary fallbackTitle="Tool Engine Error">
         {section === 'image-tools' && (
           <ImageToolsWrapper
             initialTool={subToolId as OptimizerToolId}
             initialFiles={pendingFiles}
             onClearPendingFiles={handleClearFiles}
-            onNotify={onNotify}
+            onNotify={notify}
           />
         )}
 
@@ -87,7 +92,7 @@ export function ToolWorkspace({
             initialTab={subToolId as PdfToolId}
             initialFiles={pendingFiles}
             onClearPendingFiles={handleClearFiles}
-            onNotify={onNotify}
+            onNotify={notify}
           />
         )}
 
@@ -96,7 +101,7 @@ export function ToolWorkspace({
             initialToolId={subToolId as ConverterToolId}
             initialFiles={pendingFiles}
             onClearPendingFiles={handleClearFiles}
-            onNotify={onNotify}
+            onNotify={notify}
           />
         )}
 
@@ -105,7 +110,7 @@ export function ToolWorkspace({
             initialTab={subToolId as GovDocumentToolId}
             initialFiles={pendingFiles}
             onClearPendingFiles={handleClearFiles}
-            onNotify={onNotify}
+            onNotify={notify}
           />
         )}
       </AppErrorBoundary>
