@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useEffect } from 'react';
 import { X, Command, Keyboard, ArrowRight } from 'lucide-react';
 import { useTheme } from '../../core/themeContext';

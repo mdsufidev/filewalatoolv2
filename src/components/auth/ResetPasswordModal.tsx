@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useState, useEffect } from 'react';
 import { X, Lock, CheckCircle2, AlertCircle, KeyRound } from 'lucide-react';
 import { Button } from '../ui/Button';

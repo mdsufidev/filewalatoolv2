@@ -1,3 +1,5 @@
+'use client';
+
 import React from 'react';
 import { ShieldCheck, X, EyeOff, ServerOff, Cpu, Image as ImageIcon, RotateCcw } from 'lucide-react';
 import { useTheme } from '../../core/themeContext';
