@@ -78,12 +78,12 @@ export const HomePage: React.FC<HomePageProps> = ({
           </>
         ) : (
           <>
-            All Free In-Browser File Tools &amp; <span className="text-zinc-950 dark:text-white underline decoration-zinc-300 dark:decoration-zinc-700 underline-offset-4">Document Utilities</span>
+            All File &amp; Image Tools <span className="text-zinc-950 dark:text-white underline decoration-zinc-300 dark:decoration-zinc-700 underline-offset-4">Directory</span>
           </>
         ),
         desc: language === 'hi'
           ? 'सभी इमेज ऑप्टिमाइज़र, PDF टूल्स, फॉर्मेट कन्वर्टर और सरकारी फॉर्म फोटो रिसाइज़र का पूरा इंडेक्स। शून्य सर्वर अपलोड।'
-          : 'Complete searchable catalog of client-side file tools. Resize images, compress and merge PDFs, convert formats, and format government exam documents without cloud uploads.',
+          : 'Complete searchable catalog of client-side file tools. Zero server uploads.',
       };
     }
 
@@ -100,8 +100,8 @@ export const HomePage: React.FC<HomePageProps> = ({
           </>
         ),
         desc: language === 'hi'
-          ? 'फोटो का साइज़ (KB) कम करें, पिक्सल बदलें, क्रॉप करें, वाटरमार्क लगाएं और बैकग्राउंड हटाएं। 100% ऑन-डिवाइस प्राइवेसी।'
-          : 'Compress image size, resize pixel dimensions, crop, remove backgrounds, rounded corners, and watermark photos with zero cloud uploads.',
+          ? 'फोटो का साइज़ (KB) कम करें, पिक्सल बदलें, क्रॉप करें और वाटरमार्क लगाएं — 100% ऑन-डिवाइस प्राइवेसी।'
+          : 'Compress image size, resize pixel dimensions, crop, and convert photos directly in your browser with zero cloud uploads.',
       };
     }
 
@@ -118,8 +118,8 @@ export const HomePage: React.FC<HomePageProps> = ({
           </>
         ),
         desc: language === 'hi'
-          ? 'PDF फाइलों को जोड़ें, कंप्रेस करें, स्प्लिट करें, रोटेट करें और वर्ड में बदलें — संवेदनशील दस्तावेज़ आपके डिवाइस में ही सुरक्षित रहते हैं।'
-          : 'Merge, compress, split, rotate, convert to Word, and extract text from PDFs directly in your browser with zero server uploads.',
+          ? 'PDF फाइलों को जोड़ें, कंप्रेस करें, स्प्लिट करें और रोटेट करें — संवेदनशील दस्तावेज़ आपके डिवाइस में ही सुरक्षित रहते हैं।'
+          : 'Merge, compress, split, rotate, and convert PDFs directly in your browser with zero server uploads.',
       };
     }
 
@@ -155,7 +155,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         ),
         desc: language === 'hi'
           ? 'UPSC (नाम व तारीख स्टैम्प), SSC, पैन कार्ड और पासपोर्ट सेवा के लिए सही 200 DPI और 20KB-50KB साइज़ में फोटो-साइन तैयार करें।'
-          : 'Format exam photos and signatures to official Indian government portal standards (Protean NSDL, UTIITSL, Passport Seva, UPSC, SSC, and EPFO).',
+          : 'Format exam photos and signatures to official Indian government portal standards (Protean NSDL, UTIITSL, Passport Seva, UPSC, SSC).',
       };
     }
 
@@ -206,13 +206,8 @@ export const HomePage: React.FC<HomePageProps> = ({
       <section className="relative w-full bg-transparent py-8 sm:py-10 overflow-hidden">
         <div className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 text-center">
           
-          {/* Status Label (Hidden on clean home wireframe, visible on category hubs) */}
-          {(selectedCategory !== 'all' || isToolsDirectory) && (
-            <div className="inline-flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400 font-mono mb-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-              <span>{heroContent.tag}</span>
-            </div>
-          )}
+          {/* Status Label (Preserved in sr-only for SEO, zero layout jump) */}
+          <span className="sr-only">{heroContent.tag}</span>
 
           {/* Headline & Empathetic Subtitle (Exact H1 text preserved) */}
           <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100 leading-tight">
@@ -359,33 +354,15 @@ export const HomePage: React.FC<HomePageProps> = ({
               />
             )}
           </div>
-        ) : selectedCategory !== 'all' ? (
-          /* Case 2: Specific Category Filter Selected (No card-in-card) */
+        ) : (
+          /* Unified Clean Tool Grid for All and Category Views - Zero Layout Shift */
           <div>
-            <div className="mb-6 flex flex-col sm:flex-row sm:items-baseline justify-between gap-3">
-              <div>
-                <h2 className="text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100 mb-1">
-                  {activeCategoryMeta.name}
-                </h2>
-                <p className="text-xs text-zinc-600 dark:text-zinc-400 max-w-2xl leading-relaxed">
-                  {activeCategoryMeta.description}
-                </p>
-              </div>
-
-              <a
-                href="/"
-                onClick={(e) => {
-                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
-                    return;
-                  }
-                  e.preventDefault();
-                  onSelectCategory('all');
-                }}
-                className="text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white flex items-center gap-1.5 cursor-pointer shrink-0 self-start sm:self-auto transition-colors no-underline"
-              >
-                <span>{language === 'hi' ? '← सभी टूल्स' : '← All Tools'}</span>
-              </a>
-            </div>
+            {/* Category Semantic Heading (Preserved for Google SEO, zero visual shift) */}
+            {selectedCategory !== 'all' && (
+              <h2 className="sr-only">
+                {activeCategoryMeta.name} — {activeCategoryMeta.description}
+              </h2>
+            )}
 
             <ToolGrid
               tools={filteredTools}
@@ -442,16 +419,6 @@ export const HomePage: React.FC<HomePageProps> = ({
                 />
               </details>
             )}
-          </div>
-        ) : (
-          /* Case 3: All Tools View - Unified Clean Tool Grid */
-          <div>
-            <ToolGrid
-              tools={filteredTools}
-              onLaunch={onLaunchTool}
-              tToolName={tToolName}
-              tToolDesc={tToolDesc}
-            />
           </div>
         )}
       </section>
