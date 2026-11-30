@@ -25,7 +25,7 @@ export const GovtToolsSeoGuide: React.FC<GovtToolsSeoGuideProps> = ({
   activeSubToolId,
 }) => {
   const { language } = useLanguage();
-  const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
+  const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(null);
 
   const portalSpecs = [
     {

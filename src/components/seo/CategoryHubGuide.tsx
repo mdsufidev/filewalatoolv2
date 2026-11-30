@@ -36,7 +36,7 @@ export const CategoryHubGuide: React.FC<CategoryHubGuideProps> = ({
   const { theme } = useTheme();
   const isDark = theme === 'dark';
   const { language } = useLanguage();
-  const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
+  const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(null);
 
   const hubData: CategoryHubData = CATEGORY_HUBS_CONTENT[categoryId];
 

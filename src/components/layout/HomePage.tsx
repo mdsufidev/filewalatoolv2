@@ -9,6 +9,7 @@ import {
   Filter,
   CheckCircle2,
   Clock,
+  ChevronDown,
 } from 'lucide-react';
 import {
   ALL_TOOLS,
@@ -393,37 +394,53 @@ export const HomePage: React.FC<HomePageProps> = ({
               tToolDesc={tToolDesc}
             />
 
-            {/* If Document Tools (Govt & Exam) is selected, show authoritative Portal SEO Matrix & FAQs */}
+            {/* If Document Tools (Govt & Exam) is selected, show authoritative Portal SEO Matrix & FAQs (Collapsible) */}
             {selectedCategory === 'document-tools' && (
-              <GovtToolsSeoGuide
-                onSelectTool={onLaunchTool}
-                className="mt-14 pt-6"
-              />
+              <details className="group mt-12 pt-6 border-t border-zinc-200 dark:border-zinc-800 transition-all">
+                <summary className="flex items-center justify-between p-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50 cursor-pointer list-none hover:bg-zinc-100 dark:hover:bg-zinc-800/60 transition-colors select-none [&::-webkit-details-marker]:hidden">
+                  <div className="flex items-center gap-2.5">
+                    <span className="p-1.5 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 font-mono text-xs">📖</span>
+                    <div>
+                      <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                        {language === 'hi' ? 'सरकारी पोर्टल दिशानिर्देश व परीक्षा मानक' : 'Official Government Portal Guidelines & Exam Specifications'}
+                      </h3>
+                      <p className="text-xs text-zinc-500 font-mono">
+                        {language === 'hi' ? 'विस्तृत दिशानिर्देश देखने के लिए क्लिक करें' : 'Click to expand official guidelines and portal matrices'}
+                      </p>
+                    </div>
+                  </div>
+                  <ChevronDown className="w-4 h-4 text-zinc-400 transition-transform duration-200 group-open:rotate-180" />
+                </summary>
+                <GovtToolsSeoGuide
+                  onSelectTool={onLaunchTool}
+                  className="mt-6 pt-2"
+                />
+              </details>
             )}
 
-            {/* Category Hub Educational Guides & FAQs */}
-            {selectedCategory === 'image-tools' && (
-              <CategoryHubGuide
-                categoryId="image-tools"
-                onLaunchTool={onLaunchTool}
-                className="mt-14 pt-6"
-              />
-            )}
-
-            {selectedCategory === 'pdf-tools' && (
-              <CategoryHubGuide
-                categoryId="pdf-tools"
-                onLaunchTool={onLaunchTool}
-                className="mt-14 pt-6"
-              />
-            )}
-
-            {selectedCategory === 'convert' && (
-              <CategoryHubGuide
-                categoryId="convert"
-                onLaunchTool={onLaunchTool}
-                className="mt-14 pt-6"
-              />
+            {/* Category Hub Educational Guides & FAQs (Collapsible) */}
+            {(selectedCategory === 'image-tools' || selectedCategory === 'pdf-tools' || selectedCategory === 'convert') && (
+              <details className="group mt-12 pt-6 border-t border-zinc-200 dark:border-zinc-800 transition-all">
+                <summary className="flex items-center justify-between p-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50 cursor-pointer list-none hover:bg-zinc-100 dark:hover:bg-zinc-800/60 transition-colors select-none [&::-webkit-details-marker]:hidden">
+                  <div className="flex items-center gap-2.5">
+                    <span className="p-1.5 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 font-mono text-xs">📖</span>
+                    <div>
+                      <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                        {language === 'hi' ? 'तकनीकी जानकारी व दिशानिर्देश' : 'Technical Specifications & Educational Guide'}
+                      </h3>
+                      <p className="text-xs text-zinc-500 font-mono">
+                        {language === 'hi' ? 'विस्तृत जानकारी देखने के लिए क्लिक करें' : 'Click to expand technical architecture and specs'}
+                      </p>
+                    </div>
+                  </div>
+                  <ChevronDown className="w-4 h-4 text-zinc-400 transition-transform duration-200 group-open:rotate-180" />
+                </summary>
+                <CategoryHubGuide
+                  categoryId={selectedCategory}
+                  onLaunchTool={onLaunchTool}
+                  className="mt-6 pt-2"
+                />
+              </details>
             )}
           </div>
         ) : (
