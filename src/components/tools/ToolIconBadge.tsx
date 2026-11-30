@@ -1,3 +1,5 @@
+'use client';
+
 import React from 'react';
 import {
   Crop,
@@ -995,3 +997,4 @@ export const ToolIconBadge: React.FC<ToolIconBadgeProps> = ({
       return wrapBadge(<ImageIcon {...iconProps} />, 'bg-emerald-500');
   }
 };
+

@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useState } from 'react';
 import { Download, RefreshCw, FileCode, Check, ArrowRight, Copy, Share2 } from 'lucide-react';
 import { Dropzone } from '../ui/Dropzone';
@@ -399,3 +401,4 @@ export const ConverterTool: React.FC<{
     </div>
   );
 };
+

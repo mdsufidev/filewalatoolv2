@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useState, useRef, useCallback } from 'react';
 import { useTheme } from '../../core/themeContext';
 
@@ -122,3 +124,4 @@ export const ComparisonSlider: React.FC<ComparisonSliderProps> = ({
     </div>
   );
 };
+

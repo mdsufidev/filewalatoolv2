@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { UploadCloud, Image as ImageIcon, Sparkles, AlertCircle, Loader2 } from 'lucide-react';
 import { isValidImageFile } from '../../utils/memory';
@@ -251,3 +253,4 @@ export const Dropzone: React.FC<DropzoneProps> = ({
     </div>
   );
 };
+

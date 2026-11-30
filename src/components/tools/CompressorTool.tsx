@@ -1,3 +1,5 @@
+'use client';
+
 /*
 === AI WEB BUG ANALYSIS & FIX PLAN ===
 
@@ -1452,3 +1454,4 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({ onNotify, initia
     </div>
   );
 };
+

@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useState, useEffect, useCallback } from 'react';
 import { Type, Download, RefreshCw, Sparkles, Smile, Copy, Share2, ShieldCheck } from 'lucide-react';
 import { ImageToolGuideSection } from './ImageToolGuideSection';
@@ -378,3 +380,4 @@ export const MemeGeneratorTool: React.FC<{
     </div>
   );
 };
+

@@ -1,0 +1,114 @@
+'use client';
+
+import React, { Suspense, useState, useCallback } from 'react';
+import dynamic from 'next/dynamic';
+import { Loader2 } from 'lucide-react';
+import { AppErrorBoundary } from '@/components/ui/ErrorBoundary';
+import type { OptimizerToolId } from '@/components/tools/ImageToolsWrapper';
+import type { PdfToolId } from '@/components/tools/PdfTools';
+import type { ConverterToolId } from '@/components/tools/FormatConverterSuite';
+import type { GovDocumentToolId } from '@/components/tools/DocumentTools';
+
+// Dynamically import heavy tool suites with ssr: false to prevent Node.js DOM / Web Worker execution
+const ImageToolsWrapper = dynamic(
+  () => import('@/components/tools/ImageToolsWrapper').then((m) => m.ImageToolsWrapper),
+  {
+    ssr: false,
+    loading: () => <ToolLoadingFallback name="Image Tool Suite" />,
+  }
+);
+
+const PdfTools = dynamic(
+  () => import('@/components/tools/PdfTools').then((m) => m.PdfTools),
+  {
+    ssr: false,
+    loading: () => <ToolLoadingFallback name="PDF Processing Suite" />,
+  }
+);
+
+const FormatConverterSuite = dynamic(
+  () => import('@/components/tools/FormatConverterSuite').then((m) => m.FormatConverterSuite),
+  {
+    ssr: false,
+    loading: () => <ToolLoadingFallback name="Format Converter Suite" />,
+  }
+);
+
+const DocumentTools = dynamic(
+  () => import('@/components/tools/DocumentTools').then((m) => m.DocumentTools),
+  {
+    ssr: false,
+    loading: () => <ToolLoadingFallback name="Gov Document Resizer" />,
+  }
+);
+
+function ToolLoadingFallback({ name }: { name: string }) {
+  return (
+    <div className="min-h-[50vh] flex flex-col items-center justify-center space-y-3 py-16 text-zinc-500 dark:text-zinc-400">
+      <Loader2 className="w-8 h-8 animate-spin text-[#e11d2a]" />
+      <span className="text-xs font-mono">Initializing {name} in-browser...</span>
+    </div>
+  );
+}
+
+interface ToolWorkspaceProps {
+  section: 'image-tools' | 'pdf-tools' | 'convert' | 'document-tools';
+  subToolId: string;
+  initialFiles?: File[] | null;
+  onNotify?: (title: string, desc?: string, type?: 'success' | 'error' | 'info') => void;
+}
+
+export function ToolWorkspace({
+  section,
+  subToolId,
+  initialFiles = null,
+  onNotify,
+}: ToolWorkspaceProps) {
+  const [pendingFiles, setPendingFiles] = useState<File[] | null>(initialFiles);
+
+  const handleClearFiles = useCallback(() => {
+    setPendingFiles(null);
+  }, []);
+
+  return (
+    <div className="w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6">
+      <AppErrorBoundary fallbackTitle="Tool Engine Error">
+        {section === 'image-tools' && (
+          <ImageToolsWrapper
+            initialTool={subToolId as OptimizerToolId}
+            initialFiles={pendingFiles}
+            onClearPendingFiles={handleClearFiles}
+            onNotify={onNotify}
+          />
+        )}
+
+        {section === 'pdf-tools' && (
+          <PdfTools
+            initialTab={subToolId as PdfToolId}
+            initialFiles={pendingFiles}
+            onClearPendingFiles={handleClearFiles}
+            onNotify={onNotify}
+          />
+        )}
+
+        {section === 'convert' && (
+          <FormatConverterSuite
+            initialToolId={subToolId as ConverterToolId}
+            initialFiles={pendingFiles}
+            onClearPendingFiles={handleClearFiles}
+            onNotify={onNotify}
+          />
+        )}
+
+        {section === 'document-tools' && (
+          <DocumentTools
+            initialTab={subToolId as GovDocumentToolId}
+            initialFiles={pendingFiles}
+            onClearPendingFiles={handleClearFiles}
+            onNotify={onNotify}
+          />
+        )}
+      </AppErrorBoundary>
+    </div>
+  );
+}

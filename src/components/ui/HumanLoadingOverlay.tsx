@@ -1,3 +1,5 @@
+'use client';
+
 import React from 'react';
 
 interface HumanLoadingOverlayProps {
@@ -80,3 +82,4 @@ export const HumanLoadingOverlay: React.FC<HumanLoadingOverlayProps> = ({
 
 // Convenient alias for semantic readability
 export const Canvas2DSpinner = HumanLoadingOverlay;
+

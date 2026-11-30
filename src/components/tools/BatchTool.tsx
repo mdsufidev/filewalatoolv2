@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   Archive,
@@ -500,3 +502,4 @@ export const BatchTool: React.FC<{
     </div>
   );
 };
+

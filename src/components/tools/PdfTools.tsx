@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useState, useEffect } from 'react';
 import { PDFDocument, degrees } from 'pdf-lib';
 import JSZip from 'jszip';

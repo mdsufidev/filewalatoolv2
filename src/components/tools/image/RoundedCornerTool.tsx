@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Download, RefreshCw, Circle, Sparkles, Sliders, Copy, Share2, ShieldCheck } from 'lucide-react';
 import { ImageToolGuideSection } from './ImageToolGuideSection';
@@ -412,3 +414,4 @@ export const RoundedCornerTool: React.FC<{
     </div>
   );
 };
+

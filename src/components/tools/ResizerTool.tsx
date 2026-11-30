@@ -1,3 +1,5 @@
+'use client';
+
 /*
 === AI WEB BUG ANALYSIS & FIX PLAN ===
 
@@ -1392,3 +1394,4 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile 
     </div>
   );
 };
+

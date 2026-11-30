@@ -1,3 +1,5 @@
+'use client';
+
 import React from 'react';
 import { useTheme } from '../../core/themeContext';
 
@@ -72,3 +74,4 @@ export const Slider: React.FC<SliderProps> = ({
     </div>
   );
 };
+

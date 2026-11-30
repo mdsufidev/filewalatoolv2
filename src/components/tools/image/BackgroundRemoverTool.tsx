@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   Download,
@@ -2002,3 +2004,4 @@ export const BackgroundRemoverTool: React.FC<BackgroundRemoverToolProps> = ({
     </div>
   );
 };
+

@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useState, useEffect, useCallback } from 'react';
 import { Type, Image as ImageIcon, Download, RefreshCw, Sparkles, Grid, Copy, Share2, ShieldCheck } from 'lucide-react';
 import { ImageToolGuideSection } from './ImageToolGuideSection';
@@ -543,3 +545,4 @@ export const WatermarkerTool: React.FC<{
     </div>
   );
 };
+

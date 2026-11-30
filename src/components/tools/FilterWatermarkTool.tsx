@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   Sparkles,
@@ -550,3 +552,4 @@ export const FilterWatermarkTool: React.FC<{
     </div>
   );
 };
+

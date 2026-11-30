@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Copy, Check, Code, FileCode, CheckCircle2, RefreshCw, ShieldCheck } from 'lucide-react';
 import { ImageToolGuideSection } from './ImageToolGuideSection';
@@ -266,3 +268,4 @@ export const Base64ConverterTool: React.FC<{
     </div>
   );
 };
+

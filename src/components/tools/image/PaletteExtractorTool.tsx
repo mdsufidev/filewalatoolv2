@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Pipette, Copy, Check, RefreshCw, Palette, Download, ShieldCheck } from 'lucide-react';
 import { ImageToolGuideSection } from './ImageToolGuideSection';
@@ -352,3 +354,4 @@ export const PaletteExtractorTool: React.FC<{
     </div>
   );
 };
+
