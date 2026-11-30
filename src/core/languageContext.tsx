@@ -1,3 +1,5 @@
+'use client';
+
 import React, { createContext, useContext, useEffect, useState, useMemo } from 'react';
 
 export type Language = 'en' | 'hi';

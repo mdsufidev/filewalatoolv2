@@ -1,0 +1,253 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Brand Wordmark Typography */
+.font-brand-filewala {
+  font-family: 'Sniglet', 'Fredoka', cursive, sans-serif;
+}
+
+.font-brand-tool {
+  font-family: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-weight: 900;
+}
+
+@layer base {
+  :root {
+    --canvas: #ffffff;
+    --surface: #fafafa;
+    --surface-hover: #f4f4f5;
+    --surface-active: #e4e4e7;
+    --border-subtle: #e4e4e7;
+    --border-strong: #d4d4d8;
+    --text-primary: #09090b;
+    --text-secondary: #52525b;
+    --text-muted: #71717a;
+    --brand-red: #e11d2a;
+    --brand-red-hover: #c81420;
+    --interactive-accent: #0284c7;
+    --success: #059669;
+    --warning: #d97706;
+    --error: #dc2626;
+  }
+
+  html.dark {
+    --canvas: #09090b;
+    --surface: #121215;
+    --surface-hover: #18181b;
+    --surface-active: #27272a;
+    --border-subtle: #27272a;
+    --border-strong: #3f3f46;
+    --text-primary: #f4f4f5;
+    --text-secondary: #a1a1aa;
+    --text-muted: #71717a;
+    --brand-red: #ef4444;
+    --brand-red-hover: #dc2626;
+    --interactive-accent: #38bdf8;
+    --success: #10b981;
+    --warning: #f59e0b;
+    --error: #f87171;
+  }
+
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    max-width: 100%;
+    overflow-x: clip;
+  }
+  
+  html.dark {
+    color-scheme: dark;
+    background-color: #09090b;
+    color: #f4f4f5;
+  }
+
+  html.light {
+    color-scheme: light;
+    background-color: #ffffff;
+    color: #18181b;
+  }
+
+  body {
+    min-height: 100vh;
+    background-color: #ffffff;
+    color: #18181b;
+  }
+
+  html.dark body {
+    background-color: #09090b;
+    color: #f4f4f5;
+  }
+
+  html.light body {
+    background-color: #ffffff;
+    color: #18181b;
+  }
+
+  /* High-Contrast Crisp Selection */
+  ::selection {
+    background-color: #18181b;
+    color: #ffffff;
+  }
+
+  html.dark ::selection {
+    background-color: #f4f4f5;
+    color: #09090b;
+  }
+
+  /* Minimalist 2D Flat Scrollbar */
+  html.light ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  html.light ::-webkit-scrollbar-track {
+    background: #f4f4f5;
+  }
+  html.light ::-webkit-scrollbar-thumb {
+    background: #d4d4d8;
+    border-radius: 2px;
+  }
+  html.light ::-webkit-scrollbar-thumb:hover {
+    background: #a1a1aa;
+  }
+
+  html.dark ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  html.dark ::-webkit-scrollbar-track {
+    background: #18181b;
+  }
+  html.dark ::-webkit-scrollbar-thumb {
+    background: #27272a;
+    border-radius: 2px;
+  }
+  html.dark ::-webkit-scrollbar-thumb:hover {
+    background: #3f3f46;
+  }
+
+  /* Reduced Motion Safety (Exempt essential loading spinners so users don't perceive the app as hung/broken) */
+  @media (prefers-reduced-motion: reduce) {
+    *:not(.animate-spin):not([data-spin]):not(.spin-exempt):not(.spin-ring):not(.spin-ring-reverse), ::before, ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* Explicit Circular Spinner Animations (Guaranteed cross-browser 60fps rotation) */
+@keyframes circularSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes circularSpinReverse {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+.spin-ring {
+  animation: circularSpin 0.9s linear infinite !important;
+  transform-origin: center center;
+}
+
+.spin-ring-reverse {
+  animation: circularSpinReverse 2.2s linear infinite !important;
+  transform-origin: center center;
+}
+
+/* Right-to-Left Slide-Over Drawer Animations */
+@keyframes drawerSlideInRight {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes drawerFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.animate-drawer-in {
+  animation: drawerSlideInRight 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-backdrop-in {
+  animation: drawerFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Snappy Human Retoucher Bounce & Liquid Bouncing Dots */
+@keyframes humanRetoucherBounce {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes retoucherSparklePulse {
+  0%, 100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 0.85;
+  }
+  50% {
+    transform: scale(1.15) rotate(5deg);
+    opacity: 1;
+  }
+}
+
+@keyframes dotHopWave {
+  0%, 100% {
+    transform: translateY(0);
+    opacity: 0.35;
+  }
+  50% {
+    transform: translateY(-6px);
+    opacity: 1;
+  }
+}
+
+@keyframes progressGlossShimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(250%);
+  }
+}
+
+.animate-human-bounce {
+  animation: humanRetoucherBounce 0.95s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.animate-retoucher-wand {
+  animation: retoucherSparklePulse 0.75s ease-in-out infinite;
+}
+
+.animate-dot-hop {
+  animation: dotHopWave 0.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.animate-gloss-shimmer {
+  animation: progressGlossShimmer 1.3s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+

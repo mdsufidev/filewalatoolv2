@@ -1,3 +1,5 @@
+.next/
+dist-ssr/
 node_modules/
 build/
 dist/
