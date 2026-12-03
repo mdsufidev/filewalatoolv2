@@ -773,11 +773,11 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
   ------------------------------------------------------------- */
   if (!sourceImage) {
     return (
-      <div className="w-full max-w-5xl mx-auto pt-4 sm:pt-8 space-y-5 animate-in fade-in duration-300 select-none">
+      <div className="w-full max-w-6xl mx-auto space-y-3 sm:space-y-3.5 animate-in fade-in duration-300 select-none">
         {/* Clean, Focused Header (Extra SEO keywords preserved in sr-only) */}
         <div className="text-center max-w-lg mx-auto">
           <span className="sr-only">100% Client-Side Image Compressor Engine — Zero Server Uploads</span>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
             {customTitle || (initialTargetKb ? `Compress Image to ${initialTargetKb}KB` : 'Image Compressor')}
             <span className="sr-only"> Online Free</span>
           </h1>
@@ -788,13 +788,13 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
 
         {/* Error notification if any */}
         {errorMessage && (
-          <div className="max-w-[700px] mx-auto p-2.5 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-500 text-xs flex items-center gap-2">
+          <div className="max-w-[700px] mx-auto p-2.5 rounded-lg border border-rose-500/30 bg-rose-500/10 text-rose-500 text-xs flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{errorMessage}</span>
           </div>
         )}
 
-        {/* Minimalist 2D Flat Dropzone (Matched to Resizer Dropzone Box: 700px × 280px) */}
+        {/* Minimalist 2D Flat Dropzone (Matched 1:1 to Resizer Dropzone Box: 700px × 280px) */}
         <div className="w-full max-w-[700px] mx-auto">
           <div
             onDragOver={handleDragOver}
@@ -809,7 +809,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
               }
             }}
             aria-label="Upload image to compress"
-            className={`relative group border-2 border-dashed rounded-2xl h-[240px] sm:h-[260px] lg:h-[280px] flex flex-col items-center justify-center p-5 text-center cursor-pointer transition-all duration-150 select-none outline-none ${
+            className={`relative group border border-dashed rounded-xl h-[240px] sm:h-[260px] lg:h-[280px] flex flex-col items-center justify-center p-5 text-center cursor-pointer transition-all duration-150 select-none outline-none ${
               isDragOver
                 ? isDark
                   ? 'border-red-500 bg-red-500/10'
