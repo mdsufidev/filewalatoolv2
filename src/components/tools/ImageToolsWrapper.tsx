@@ -167,9 +167,11 @@ export const IMAGE_TOOLS_LIST: ImageToolMeta[] = [
 export const ImageToolsWrapper: React.FC<{
   initialTool?: OptimizerToolId;
   initialFiles?: File[] | null;
+  defaultTargetKb?: number;
+  customTitle?: string;
   onClearPendingFiles?: () => void;
   onNotify: (title: string, desc?: string, type?: 'success' | 'error' | 'info') => void;
-}> = ({ initialTool = 'compressor', initialFiles, onClearPendingFiles, onNotify }) => {
+}> = ({ initialTool = 'compressor', initialFiles, defaultTargetKb, customTitle, onClearPendingFiles, onNotify }) => {
   const [activeTool, setActiveTool] = useState<OptimizerToolId>(initialTool);
   const { theme } = useTheme();
   const isDark = theme === 'dark';
@@ -187,7 +189,14 @@ export const ImageToolsWrapper: React.FC<{
     <div className="w-full max-w-7xl mx-auto animate-in fade-in duration-200 select-none">
       {/* Render active tool */}
       <div>
-        {activeTool === 'compressor' && <CompressorTool onNotify={onNotify} initialFile={primaryFile} />}
+        {activeTool === 'compressor' && (
+          <CompressorTool
+            onNotify={onNotify}
+            initialFile={primaryFile}
+            initialTargetKb={defaultTargetKb}
+            customTitle={customTitle}
+          />
+        )}
         {activeTool === 'resizer' && <ResizerTool onNotify={onNotify} initialFile={primaryFile} />}
         {activeTool === 'cropper' && <CropRotateTool onNotify={onNotify} initialFile={primaryFile} />}
         {activeTool === 'bg-remover' && <BackgroundRemoverTool onNotify={onNotify} initialFiles={initialFiles} />}

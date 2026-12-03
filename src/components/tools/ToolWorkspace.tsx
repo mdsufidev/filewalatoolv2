@@ -58,6 +58,9 @@ interface ToolWorkspaceProps {
   section: 'image-tools' | 'pdf-tools' | 'convert' | 'document-tools';
   subToolId: string;
   initialFiles?: File[] | null;
+  defaultTargetKb?: number;
+  customTitle?: string;
+  canonicalPath?: string;
   onNotify?: (title: string, desc?: string, type?: 'success' | 'error' | 'info') => void;
 }
 
@@ -65,6 +68,9 @@ export function ToolWorkspace({
   section,
   subToolId,
   initialFiles = null,
+  defaultTargetKb,
+  customTitle,
+  canonicalPath,
   onNotify,
 }: ToolWorkspaceProps) {
   const [pendingFiles, setPendingFiles] = useState<File[] | null>(initialFiles);
@@ -83,10 +89,15 @@ export function ToolWorkspace({
 
   return (
     <div className="w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-5">
-      <Breadcrumbs section={section} subToolId={subToolId} />
+      <Breadcrumbs
+        section={section}
+        subToolId={subToolId}
+        customTitle={customTitle}
+        canonicalPath={canonicalPath}
+      />
       {!isMounted && (
         <h1 className="sr-only">
-          {matchedTool?.name || subToolId.replace(/-/g, ' ')}
+          {customTitle || matchedTool?.name || subToolId.replace(/-/g, ' ')}
         </h1>
       )}
       <AppErrorBoundary fallbackTitle="Tool Engine Error">
@@ -94,6 +105,8 @@ export function ToolWorkspace({
           <ImageToolsWrapper
             initialTool={subToolId as OptimizerToolId}
             initialFiles={pendingFiles}
+            defaultTargetKb={defaultTargetKb}
+            customTitle={customTitle}
             onClearPendingFiles={handleClearFiles}
             onNotify={notify}
           />
@@ -121,6 +134,8 @@ export function ToolWorkspace({
           <DocumentTools
             initialTab={subToolId as GovDocumentToolId}
             initialFiles={pendingFiles}
+            defaultTargetKb={defaultTargetKb}
+            customTitle={customTitle}
             onClearPendingFiles={handleClearFiles}
             onNotify={notify}
           />

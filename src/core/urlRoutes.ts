@@ -1,10 +1,13 @@
 import { ToolCategory, ALL_TOOLS, CATEGORIES_CONFIG } from './toolsData';
+import { getProgrammaticSeoPage } from './programmaticSeoData';
 
 export type ActivePageType = 'about' | 'disclaimer' | 'terms' | 'contact' | 'admin' | 'privacy' | null;
 
 export interface ActiveToolState {
   section: 'image-tools' | 'pdf-tools' | 'convert' | 'document-tools';
   subToolId: string;
+  defaultTargetKb?: number;
+  programmaticSlug?: string;
 }
 
 export interface ResolvedRoute {
@@ -224,6 +227,22 @@ export function resolveRouteFromUrl(pathname: string = '', hash: string = ''): R
   const matchedCat = CATEGORIES_CONFIG.find((c) => c.id === query);
   if (matchedCat) {
     return { activePage: null, activeTool: null, selectedCategory: matchedCat.id, currentPath };
+  }
+
+  // Programmatic Exact-KB Landing Pages (e.g. /compress-image-to-20kb)
+  const progPage = getProgrammaticSeoPage(query);
+  if (progPage) {
+    return {
+      activePage: null,
+      activeTool: {
+        section: progPage.section,
+        subToolId: progPage.subToolId,
+        defaultTargetKb: progPage.defaultTargetKb,
+        programmaticSlug: progPage.id,
+      },
+      selectedCategory: progPage.section,
+      currentPath,
+    };
   }
 
   // Tools & Aliases

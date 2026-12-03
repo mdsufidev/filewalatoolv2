@@ -8,6 +8,8 @@ import { getToolRouteUrl } from '@/core/urlRoutes';
 interface BreadcrumbsProps {
   section: 'image-tools' | 'pdf-tools' | 'convert' | 'document-tools';
   subToolId: string;
+  customTitle?: string;
+  canonicalPath?: string;
 }
 
 const SECTION_LABELS: Record<string, { label: string; href: string }> = {
@@ -17,11 +19,16 @@ const SECTION_LABELS: Record<string, { label: string; href: string }> = {
   'document-tools': { label: 'Gov Documents', href: '/document-tools' },
 };
 
-export const Breadcrumbs: React.FC<BreadcrumbsProps> = ({ section, subToolId }) => {
+export const Breadcrumbs: React.FC<BreadcrumbsProps> = ({
+  section,
+  subToolId,
+  customTitle,
+  canonicalPath,
+}) => {
   const sectionMeta = SECTION_LABELS[section] || { label: 'Tools', href: '/tools' };
   const matchedTool = ALL_TOOLS.find((t) => t.subToolId === subToolId || t.id === subToolId);
-  const toolName = matchedTool?.name || subToolId.replace(/-/g, ' ');
-  const toolPath = getToolRouteUrl(section, subToolId);
+  const toolName = customTitle || matchedTool?.name || subToolId.replace(/-/g, ' ');
+  const toolPath = canonicalPath || getToolRouteUrl(section, subToolId);
 
   const breadcrumbSchema = {
     '@context': 'https://schema.org',

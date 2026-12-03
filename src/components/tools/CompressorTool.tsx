@@ -47,6 +47,8 @@ import { MobileStickyBar } from './common/MobileStickyBar';
 interface CompressorToolProps {
   onNotify?: (title: string, desc?: string, type?: 'success' | 'error' | 'info') => void;
   initialFile?: File | null;
+  initialTargetKb?: number;
+  customTitle?: string;
 }
 
 type OutputFormat = 'original' | 'image/webp' | 'image/jpeg' | 'image/png';
@@ -96,7 +98,12 @@ const CompressionGuideAndFaq: React.FC<{ isDark?: boolean }> = () => {
   return <ImageToolGuideSection toolId="compress-image" />;
 };
 
-export const CompressorTool: React.FC<CompressorToolProps> = ({ onNotify, initialFile }) => {
+export const CompressorTool: React.FC<CompressorToolProps> = ({
+  onNotify,
+  initialFile,
+  initialTargetKb,
+  customTitle,
+}) => {
   const { theme } = useTheme();
   const isDark = theme === 'dark';
 
@@ -105,10 +112,10 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({ onNotify, initia
   const [imageElement, setImageElement] = useState<HTMLImageElement | null>(null);
 
   // Settings
-  const [mode, setMode] = useState<CompressionMode>('quality');
+  const [mode, setMode] = useState<CompressionMode>(initialTargetKb ? 'target-size' : 'quality');
   const [quality, setQuality] = useState<number>(75); // 10% to 100%
-  const [targetKb, setTargetKb] = useState<number>(200);
-  const [targetKbInput, setTargetKbInput] = useState<string>('200');
+  const [targetKb, setTargetKb] = useState<number>(initialTargetKb || 200);
+  const [targetKbInput, setTargetKbInput] = useState<string>(String(initialTargetKb || 200));
   const [outputFormat, setOutputFormat] = useState<OutputFormat>('original');
   const [scalePercentage, setScalePercentage] = useState<number>(100); // 25, 50, 75, 100
 
@@ -259,10 +266,12 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({ onNotify, initia
       setImageElement(img);
       isInitialCompressRef.current = true;
 
-      // Intelligently set initial target KB (approx 35% of original size, clamped between 30KB and 5000KB)
-      const initialTargetKb = Math.min(5000, Math.max(30, Math.round((file.size / 1024) * 0.35)));
-      setTargetKb(initialTargetKb);
-      setTargetKbInput(String(initialTargetKb));
+      // Preserve programmatic target KB if page specifies one; otherwise suggest ~35% of original
+      if (!initialTargetKb) {
+        const autoTargetKb = Math.min(5000, Math.max(30, Math.round((file.size / 1024) * 0.35)));
+        setTargetKb(autoTargetKb);
+        setTargetKbInput(String(autoTargetKb));
+      }
 
       setUploadingFileMeta(null);
       setIsProcessing(false);
@@ -277,7 +286,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({ onNotify, initia
       setErrorMessage(msg);
       onNotify?.('Decode Error', msg, 'error');
     }
-  }, [registerObjectUrl, revokeTrackedUrl, onNotify]);
+  }, [registerObjectUrl, revokeTrackedUrl, onNotify, initialTargetKb]);
 
   // Load initial file if passed from global drop zone or parent
   useEffect(() => {
@@ -769,7 +778,8 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({ onNotify, initia
         <div className="text-center max-w-lg mx-auto">
           <span className="sr-only">100% Client-Side Image Compressor Engine — Zero Server Uploads</span>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
-            Image Compressor<span className="sr-only"> to KB Online Free</span>
+            {customTitle || (initialTargetKb ? `Compress Image to ${initialTargetKb}KB` : 'Image Compressor')}
+            <span className="sr-only"> Online Free</span>
           </h1>
           <p className="sr-only">
             Reduce JPG, PNG, WebP, and AVIF image file sizes directly in your browser without quality loss.
@@ -935,7 +945,8 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({ onNotify, initia
       {/* Compact Title Row */}
       <div className="flex items-center justify-between gap-3 pt-0 pb-0.5">
         <h1 className="text-base sm:text-lg font-bold tracking-tight text-zinc-950 dark:text-white leading-tight">
-          Image Compressor<span className="sr-only"> to KB — Online Browser Tool</span>
+          {customTitle || (initialTargetKb ? `Compress Image to ${initialTargetKb}KB` : 'Image Compressor')}
+          <span className="sr-only"> — Online Browser Tool</span>
         </h1>
       </div>
 

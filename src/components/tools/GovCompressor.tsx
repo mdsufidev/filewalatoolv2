@@ -161,17 +161,36 @@ function applyTextClarityFilter(ctx: CanvasRenderingContext2D, width: number, he
 
 interface GovCompressorProps {
   initialFile?: File | null;
+  initialTargetKb?: number;
+  customTitle?: string;
   onNotify: (title: string, desc?: string, type?: 'success' | 'error' | 'info') => void;
 }
 
-export const GovCompressor: React.FC<GovCompressorProps> = ({ initialFile, onNotify }) => {
+function resolveInitialGovPreset(kb?: number): GovPortalPreset {
+  if (kb === 20) return 'under-20kb';
+  if (kb === 50) return 'under-50kb';
+  if (kb === 100) return 'under-100kb';
+  if (kb === 200) return 'under-200kb';
+  if (kb === 300) return 'under-300kb';
+  if (kb === 500) return 'under-500kb';
+  return kb ? 'custom' : 'under-100kb';
+}
+
+export const GovCompressor: React.FC<GovCompressorProps> = ({
+  initialFile,
+  initialTargetKb,
+  customTitle,
+  onNotify,
+}) => {
   const { theme } = useTheme();
   const isDark = theme === 'dark';
   const { t, language } = useLanguage();
 
-  const [selectedPreset, setSelectedPreset] = useState<GovPortalPreset>('under-100kb');
-  const [customMaxKb, setCustomMaxKb] = useState<number>(100);
-  const [customMinKb, setCustomMinKb] = useState<number>(20);
+  const [selectedPreset, setSelectedPreset] = useState<GovPortalPreset>(
+    resolveInitialGovPreset(initialTargetKb)
+  );
+  const [customMaxKb, setCustomMaxKb] = useState<number>(initialTargetKb || 100);
+  const [customMinKb, setCustomMinKb] = useState<number>(Math.max(5, Math.round((initialTargetKb || 100) * 0.2)));
   const [textClarityBoost, setTextClarityBoost] = useState<boolean>(true);
 
   // File state
@@ -796,7 +815,7 @@ export const GovCompressor: React.FC<GovCompressorProps> = ({ initialFile, onNot
           <div className="flex items-center gap-2">
             <h1 className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-              General Gov Form Document Compressor
+              {customTitle || 'General Gov Form Document Compressor'}
             </h1>
             <span className="text-[10px] font-mono text-zinc-400 hidden sm:inline-block">
               PDF · JPG · PNG
@@ -859,7 +878,7 @@ export const GovCompressor: React.FC<GovCompressorProps> = ({ initialFile, onNot
         <div className="flex items-center gap-2 min-w-0">
           <h1 className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-zinc-100 truncate flex items-center gap-1.5">
             <FileArchive className="w-3.5 h-3.5 text-zinc-500" />
-            General Gov Form Document Compressor
+            {customTitle || 'General Gov Form Document Compressor'}
           </h1>
           {/* Preset switch pills */}
           <div className="hidden sm:flex items-center gap-1">

@@ -60,29 +60,78 @@ const CONVERT_HUB_CONFIG: FlagshipSeoConfig = {
   }
 };
 
+function buildConciseToolSeo(params: {
+  id: string;
+  toolName: string;
+  title: string;
+  description: string;
+  intro: string;
+  category: string;
+  matchingSubToolIds: string[];
+  faqs: FlagshipFaq[];
+}): FlagshipSeoConfig {
+  const url = `https://www.filewalatool.com/${params.id}`;
+  return {
+    id: params.id,
+    toolName: params.toolName,
+    slug: `/${params.id}`,
+    title: params.title,
+    description: params.description,
+    canonicalUrl: url,
+    intro: params.intro,
+    category: params.category,
+    matchingSubToolIds: params.matchingSubToolIds,
+    faqs: params.faqs,
+    schema: {
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'WebApplication',
+          '@id': `${url}#app`,
+          name: `FileWala ${params.toolName}`,
+          url,
+          applicationCategory: params.category === 'pdf-tools' ? 'UtilitiesApplication' : 'MultimediaApplication',
+          operatingSystem: 'All (Modern Web Browser)',
+          offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR' },
+          description: params.description,
+        },
+        {
+          '@type': 'FAQPage',
+          '@id': `${url}#faq`,
+          mainEntity: params.faqs.map((f) => ({
+            '@type': 'Question',
+            name: f.question,
+            acceptedAnswer: { '@type': 'Answer', text: f.answer },
+          })),
+        },
+      ],
+    },
+  };
+}
+
 export const FLAGSHIP_SEO_TOOLS: Record<string, FlagshipSeoConfig> = {
   'compress-image': {
     id: 'compress-image',
-    toolName: 'Image Compressor (Reduce PNG, JPEG, WebP)',
+    toolName: 'Image Compressor (to KB)',
     slug: '/compress-image',
-    title: 'Compress Image Online - Reduce PNG, JPEG, WebP | FileWala',
-    description: 'Compress JPG, PNG & WebP images in seconds without losing quality. 100% free, client-side in-browser tool with zero server uploads by mdsufidev.',
+    title: 'Compress Image to KB Online - Reduce JPG, PNG, WebP Size | FileWala',
+    description: 'Compress JPG, PNG, WebP, AVIF & iPhone HEIC images to exact KB (20KB, 50KB, 100KB, 200KB, MB to KB) without losing quality. 100% client-side, zero uploads.',
     canonicalUrl: 'https://www.filewalatool.com/compress-image',
-    intro: 'Reduce the file size of your photos, screenshots, and web graphics in milliseconds without sacrificing visual sharpness. FileWala Image Compressor runs entirely inside your browser, compressing PNG, JPEG, and WebP images with zero cloud uploads and complete privacy. Achieve optimal file weights for websites, job portals, and email attachments effortlessly.',
+    intro: 'Reduce photo and image file sizes from MB to KB (under 20KB, 50KB, 100KB, or 200KB) in seconds without losing visual sharpness. FileWala Image Compressor runs 100% locally in your browser for JPG, PNG, WebP, AVIF, and HEIC images with zero server uploads.',
     category: 'image-tools',
     matchingSubToolIds: ['compressor'],
     faqs: [
       {
         question: 'Are my compressed photos uploaded to any external server or stored in the cloud?',
-        answer: 'No. FileWala Image Compressor operates 100% client-side in your local web browser. Your images are processed directly inside your browser memory using the HTML5 Canvas API and Web Workers. No bytes ever leave your device or touch any backend server.'
+        answer: 'No. FileWala Image Compressor operates 100% client-side in your local web browser. Your images are processed directly inside your browser memory using HTML5 Canvas. No bytes ever leave your device or touch any backend server.'
       },
       {
-        question: 'Can I compress images to an exact target file size like under 50KB or 100KB?',
-        answer: 'Yes. You can use the iterative target size slider to specify an exact file size limit, such as 20KB, 50KB, or 100KB. The in-browser compression engine recalculates quantization matrices dynamically until your file meets the exact threshold without degrading visual fidelity.'
+        question: 'Can I compress images from MB to an exact KB target like 20KB, 50KB, or 100KB?',
+        answer: 'Yes. Switch to Target KB mode and pick 20KB, 50KB, 100KB, 200KB, 500KB, or enter any custom KB size. The in-browser solver automatically optimizes quality and dimensions until your file stays strictly under your KB limit.'
       },
       {
         question: 'Which image formats are supported for compression?',
-        answer: 'FileWala supports all standard web raster formats including JPEG, PNG, and WebP. You can also re-encode PNG files to WebP or JPEG during compression to achieve up to 85% reduction in total file weight.'
+        answer: 'FileWala supports JPG/JPEG, PNG, WebP, AVIF, and Apple iPhone HEIC/HEIF images. You can also convert PNG or JPEG to lightweight WebP during compression.'
       }
     ],
     schema: {
@@ -1464,6 +1513,178 @@ export const FLAGSHIP_SEO_TOOLS: Record<string, FlagshipSeoConfig> = {
 
   'convert': CONVERT_HUB_CONFIG,
   'convert-tools': CONVERT_HUB_CONFIG,
+
+  'image-resizer': buildConciseToolSeo({
+    id: 'image-resizer',
+    toolName: 'Image Resizer',
+    title: 'Image Resizer Online Free - Resize Photo by Pixels & % | FileWala',
+    description: 'Resize JPG, PNG & WebP photos by exact width/height pixels, percentage, or social presets (Instagram, YouTube, PAN) 100% in-browser with zero uploads.',
+    intro: 'Resize images to exact pixel dimensions or percentage scales instantly in your browser. Supports aspect ratio lock, social media presets, and format conversion without uploading files.',
+    category: 'image-tools',
+    matchingSubToolIds: ['resizer'],
+    faqs: [
+      {
+        question: 'Can I resize a photo to exact pixel dimensions without distortion?',
+        answer: 'Yes. Lock the aspect ratio or choose Contain/Cover fit mode to resize to exact pixels like 1080×1080, 1920×1080, or 213×213 cleanly.'
+      },
+      {
+        question: 'Are resized images uploaded to any server?',
+        answer: 'No. Resizing runs 100% locally in your browser memory with zero server uploads.'
+      }
+    ],
+  }),
+
+  'crop-image': buildConciseToolSeo({
+    id: 'crop-image',
+    toolName: 'Image Cropper & Rotate',
+    title: 'Crop Image Online Free - Trim, Rotate 90° & Aspect Ratios | FileWala',
+    description: 'Crop and rotate JPG, PNG & WebP images with 1:1, 16:9, 9:16, 4:3, and freeform presets locally in your browser with zero uploads.',
+    intro: 'Frame, crop, flip, and rotate photos directly in your browser using interactive handles and aspect ratio presets.',
+    category: 'image-tools',
+    matchingSubToolIds: ['cropper'],
+    faqs: [
+      {
+        question: 'What aspect ratios can I crop images to?',
+        answer: 'You can crop freeform or snap to 1:1 Square, 16:9 Video, 9:16 Story, 4:3, 3:2, and 21:9 Cinema ratios.'
+      },
+      {
+        question: 'Does cropping reduce image quality?',
+        answer: 'You can export as lossless PNG or high-quality JPEG/WebP directly in browser RAM.'
+      }
+    ],
+  }),
+
+  'bg-remover': buildConciseToolSeo({
+    id: 'bg-remover',
+    toolName: 'Background Remover',
+    title: 'Remove Background From Image Free - Transparent PNG Maker | FileWala',
+    description: 'Remove photo background online free and replace with transparent PNG, white, or passport blue locally in your browser with zero uploads.',
+    intro: 'Remove or replace image backgrounds directly in your browser for transparent PNG stickers, product photos, and white/blue passport backgrounds.',
+    category: 'image-tools',
+    matchingSubToolIds: ['bg-remover'],
+    faqs: [
+      {
+        question: 'Can I export a transparent PNG after removing background?',
+        answer: 'Yes. Download a clean alpha-transparent PNG or swap in a solid white or passport-blue background.'
+      },
+      {
+        question: 'Is background removal completely private?',
+        answer: 'Yes. All processing happens on your own device with zero cloud uploads.'
+      }
+    ],
+  }),
+
+  'pdf-to-image': buildConciseToolSeo({
+    id: 'pdf-to-image',
+    toolName: 'PDF to Image Converter',
+    title: 'PDF to JPG / PNG Converter Online Free - High DPI Pages | FileWala',
+    description: 'Convert PDF pages into high-resolution JPG, PNG, or WebP images and download all pages as ZIP directly in your browser with zero uploads.',
+    intro: 'Extract every PDF page as crisp JPG, PNG, or WebP images locally in your browser with custom DPI quality and 1-click ZIP export.',
+    category: 'pdf-tools',
+    matchingSubToolIds: ['pdf-to-jpg'],
+    faqs: [
+      {
+        question: 'Can I convert a multi-page PDF into JPG or PNG at once?',
+        answer: 'Yes. Every page is rendered in-browser and can be downloaded individually or together as a ZIP archive.'
+      }
+    ],
+  }),
+
+  'split-pdf': buildConciseToolSeo({
+    id: 'split-pdf',
+    toolName: 'Split PDF',
+    title: 'Split PDF Online Free - Extract & Delete PDF Pages | FileWala',
+    description: 'Split PDF files into separate pages or extract custom page ranges instantly in your browser with 100% privacy and zero server uploads.',
+    intro: 'Extract specific pages, split every page into separate PDFs, or remove unwanted pages directly inside your browser.',
+    category: 'pdf-tools',
+    matchingSubToolIds: ['split-pdf'],
+    faqs: [
+      {
+        question: 'Can I extract only selected pages from a large PDF?',
+        answer: 'Yes. Enter page ranges or select individual page thumbnails to create a new PDF locally.'
+      }
+    ],
+  }),
+
+  'rotate-pdf': buildConciseToolSeo({
+    id: 'rotate-pdf',
+    toolName: 'Rotate PDF',
+    title: 'Rotate PDF Pages Online Free (90°, 180°, 270°) | FileWala',
+    description: 'Permanently rotate individual or all PDF pages 90° left, right, or 180° directly in your browser without uploading files.',
+    intro: 'Fix sideways or upside-down scanned PDF pages permanently in seconds with 100% client-side processing.',
+    category: 'pdf-tools',
+    matchingSubToolIds: ['rotate-pdf'],
+    faqs: [
+      {
+        question: 'Does Rotate PDF save the rotation permanently?',
+        answer: 'Yes. Downloaded PDFs permanently embed the updated page orientation metadata.'
+      }
+    ],
+  }),
+
+  'jpg-to-png': buildConciseToolSeo({
+    id: 'jpg-to-png',
+    toolName: 'JPG to PNG Converter',
+    title: 'JPG to PNG Converter Online Free - Fast Browser Tool | FileWala',
+    description: 'Convert JPEG/JPG photos to lossless PNG format instantly in your browser without server uploads or quality degradation.',
+    intro: 'Convert JPG photos into clean lossless PNG images directly in browser RAM with zero uploads.',
+    category: 'convert',
+    matchingSubToolIds: ['jpg-to-png'],
+    faqs: [
+      {
+        question: 'Is JPG to PNG conversion free and private?',
+        answer: 'Yes, it is 100% free and runs offline inside your browser without uploading any files.'
+      }
+    ],
+  }),
+
+  'png-to-jpg': buildConciseToolSeo({
+    id: 'png-to-jpg',
+    toolName: 'PNG to JPG Converter',
+    title: 'PNG to JPG Converter Online Free - Shrink Heavy PNGs | FileWala',
+    description: 'Convert heavy PNG screenshots and graphics into lightweight JPG files with white background fill directly in your browser.',
+    intro: 'Turn large PNG files into compact universal JPEG photos instantly in your browser with adjustable quality.',
+    category: 'convert',
+    matchingSubToolIds: ['png-to-jpg'],
+    faqs: [
+      {
+        question: 'What happens to transparent areas when converting PNG to JPG?',
+        answer: 'Transparent backgrounds are cleanly filled with solid white since JPEG does not support alpha transparency.'
+      }
+    ],
+  }),
+
+  'png-to-webp': buildConciseToolSeo({
+    id: 'png-to-webp',
+    toolName: 'PNG to WebP Converter',
+    title: 'PNG to WebP Converter Online Free - Keep Transparency | FileWala',
+    description: 'Convert PNG to lightweight WebP format online with alpha transparency preserved — shrink website image sizes up to 80% in-browser.',
+    intro: 'Encode heavy PNGs to next-gen Google WebP format while preserving transparent backgrounds for faster websites.',
+    category: 'convert',
+    matchingSubToolIds: ['png-to-webp'],
+    faqs: [
+      {
+        question: 'Does PNG to WebP keep transparent backgrounds?',
+        answer: 'Yes. WebP supports full alpha transparency at a fraction of PNG file size.'
+      }
+    ],
+  }),
+
+  'webp-to-jpg': buildConciseToolSeo({
+    id: 'webp-to-jpg',
+    toolName: 'WebP to JPG Converter',
+    title: 'WebP to JPG Converter Online Free - Universal JPEG | FileWala',
+    description: 'Convert WebP images to universally compatible JPG format in seconds directly in your browser with zero cloud uploads.',
+    intro: 'Decode modern WebP files into standard JPEG images ready for WhatsApp, job portals, and all photo viewers.',
+    category: 'convert',
+    matchingSubToolIds: ['webp-to-jpg'],
+    faqs: [
+      {
+        question: 'Why convert WebP to JPG?',
+        answer: 'Many government portals, older apps, and editors only accept JPG/JPEG instead of WebP.'
+      }
+    ],
+  }),
 };
 
 /**

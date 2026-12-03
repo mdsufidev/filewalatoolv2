@@ -1,7 +1,9 @@
+import Link from 'next/link';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { resolveRouteFromUrl } from '@/core/urlRoutes';
 import { getFlagshipSeoForTool } from '@/core/flagshipSeoData';
+import { PROGRAMMATIC_SEO_PAGES, getProgrammaticSeoPage } from '@/core/programmaticSeoData';
 import { getImageToolContent } from '@/core/imageToolsContent';
 import { ALL_TOOLS } from '@/core/toolsData';
 import { ToolWorkspace } from '@/components/tools/ToolWorkspace';
@@ -45,6 +47,7 @@ export const TOOL_SLUGS = [
   'batch-image-cropper',
   'filter-adjust',
   'cyber-cafe-ai-studio',
+  ...Object.keys(PROGRAMMATIC_SEO_PAGES),
 ];
 
 export async function generateStaticParams() {
@@ -66,7 +69,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
 
   const { section, subToolId } = resolved.activeTool;
-  const seo = getFlagshipSeoForTool(section, subToolId);
+  const progSeo = getProgrammaticSeoPage(slug);
+  const seo = progSeo || getFlagshipSeoForTool(section, subToolId);
   const matchedTool = ALL_TOOLS.find((t) => t.subToolId === subToolId || t.id === subToolId);
 
   const rawTitle = seo?.title || `${matchedTool?.name || subToolId} - Free In-Browser Tool | FileWala`;
@@ -112,12 +116,13 @@ export default async function ToolPage({ params }: Props) {
     notFound();
   }
 
-  const { section, subToolId } = resolved.activeTool;
-  const seo = getFlagshipSeoForTool(section, subToolId);
+  const { section, subToolId, defaultTargetKb } = resolved.activeTool;
+  const progSeo = getProgrammaticSeoPage(slug);
+  const seo = progSeo || getFlagshipSeoForTool(section, subToolId);
   const matchedTool = ALL_TOOLS.find((t) => t.subToolId === subToolId || t.id === subToolId);
   const imageContent = section === 'image-tools' || section === 'convert' ? getImageToolContent(slug) : undefined;
 
-  const displayName = matchedTool?.name || seo?.toolName || slug.replace(/-/g, ' ');
+  const displayName = progSeo?.toolName || matchedTool?.name || seo?.toolName || slug.replace(/-/g, ' ');
   const summaryText = seo?.intro || imageContent?.whatItDoes || matchedTool?.description;
   const faqs = seo?.faqs?.length ? seo.faqs : imageContent?.faqs || [];
 
@@ -129,7 +134,13 @@ export default async function ToolPage({ params }: Props) {
           dangerouslySetInnerHTML={{ __html: JSON.stringify(seo.schema) }}
         />
       )}
-      <ToolWorkspace section={section} subToolId={subToolId} />
+      <ToolWorkspace
+        section={section}
+        subToolId={subToolId}
+        defaultTargetKb={defaultTargetKb}
+        customTitle={progSeo?.toolName}
+        canonicalPath={progSeo ? `/${slug}` : undefined}
+      />
 
       {(summaryText || faqs.length > 0) && (
         <section className="w-full max-w-3xl mx-auto px-4 pb-8">
@@ -147,6 +158,20 @@ export default async function ToolPage({ params }: Props) {
                       <h2 className="font-semibold text-zinc-800 dark:text-zinc-200">{faq.question}</h2>
                       <p className="mt-0.5">{faq.answer}</p>
                     </div>
+                  ))}
+                </div>
+              )}
+              {(subToolId === 'compressor' || subToolId === 'gov-compressor' || subToolId === 'compress-pdf') && (
+                <div className="pt-2 border-t border-zinc-200/60 dark:border-zinc-800/60 flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] font-medium text-zinc-500">Quick limits:</span>
+                  {Object.keys(PROGRAMMATIC_SEO_PAGES).map((kbSlug) => (
+                    <Link
+                      key={kbSlug}
+                      href={`/${kbSlug}`}
+                      className="px-2 py-0.5 rounded-md bg-white dark:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-700 text-[11px] hover:border-zinc-400 transition-colors"
+                    >
+                      {PROGRAMMATIC_SEO_PAGES[kbSlug].toolName}
+                    </Link>
                   ))}
                 </div>
               )}

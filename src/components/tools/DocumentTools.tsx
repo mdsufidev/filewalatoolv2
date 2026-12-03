@@ -95,6 +95,8 @@ export const GOV_DOCUMENT_TOOLS: GovDocumentToolMeta[] = [
 interface DocumentToolsProps {
   initialTab?: GovDocumentToolId;
   initialFiles?: File[] | null;
+  defaultTargetKb?: number;
+  customTitle?: string;
   onClearPendingFiles?: () => void;
   onNotify: (title: string, desc?: string, type?: 'success' | 'error' | 'info') => void;
 }
@@ -102,6 +104,8 @@ interface DocumentToolsProps {
 export const DocumentTools: React.FC<DocumentToolsProps> = ({
   initialTab = 'pan-photo-resize',
   initialFiles,
+  defaultTargetKb,
+  customTitle,
   onClearPendingFiles,
   onNotify,
 }) => {
@@ -149,6 +153,8 @@ export const DocumentTools: React.FC<DocumentToolsProps> = ({
         {activeTool === 'gov-compressor' && (
           <GovCompressor
             initialFile={initialFiles && initialFiles.length > 0 ? initialFiles[0] : null}
+            initialTargetKb={defaultTargetKb}
+            customTitle={customTitle}
             onNotify={onNotify}
           />
         )}
