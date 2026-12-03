@@ -870,23 +870,9 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
                   <h3 className="text-sm sm:text-[15px] font-semibold text-zinc-900 dark:text-zinc-100">
                     Drop image or click to browse
                   </h3>
-                  <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                  <p className="sr-only">
                     JPG, PNG, WebP, AVIF, HEIC · Ctrl+V
                   </p>
-                </div>
-
-                <div className="pt-0.5">
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleLoadSample();
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-zinc-50 hover:bg-zinc-100 dark:bg-zinc-800 dark:hover:bg-zinc-750 text-zinc-700 dark:text-zinc-300 transition-colors cursor-pointer border border-zinc-200 dark:border-zinc-700"
-                  >
-                    <ImageIcon className="w-3.5 h-3.5 text-zinc-500" />
-                    <span>Sample Image</span>
-                  </button>
                 </div>
               </div>
             )}

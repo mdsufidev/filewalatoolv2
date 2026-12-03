@@ -212,28 +212,10 @@ export const Dropzone: React.FC<DropzoneProps> = ({
             </h3>
 
             {displayDesc && (
-              <p className={`text-xs mt-1 max-w-sm ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>
+              <p className="sr-only">
                 {displayDesc}
               </p>
             )}
-
-            <div
-              className={`flex items-center justify-center gap-2 mt-3 text-[11px] font-mono ${
-                isDark ? 'text-zinc-500' : 'text-zinc-400'
-              }`}
-            >
-              <span>
-                {language === 'hi'
-                  ? 'पेस्ट करने के लिए Ctrl+V दबाएं'
-                  : 'Press Ctrl+V to paste'}
-              </span>
-              <span>·</span>
-              <span className="text-emerald-600 dark:text-emerald-400 font-medium">
-                {language === 'hi'
-                  ? '🔒 100% प्राइवेट (डिवाइस में)'
-                  : '🔒 100% Private (In-Browser)'}
-              </span>
-            </div>
           </div>
         )}
       </div>
