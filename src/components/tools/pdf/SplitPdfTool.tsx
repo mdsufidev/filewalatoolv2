@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { PDFDocument } from 'pdf-lib';
 import { pdfjsLib, ensurePdfWorkerInitialized } from '../../../core/pdfWorker';
 import JSZip from 'jszip';
@@ -26,6 +26,7 @@ import { Button } from '../../ui/Button';
 import { Dropzone } from '../../ui/Dropzone';
 import { PdfPreviewModal } from './PdfPreviewModal';
 import { PdfToolGuideSection } from './PdfToolGuideSection';
+import { SendToToolBar } from '../common/SendToToolBar';
 import {
   formatBytes,
   triggerFileDownload,
@@ -46,13 +47,15 @@ interface PageThumbnail {
 
 interface SplitPdfToolProps {
   onNotify: (title: string, desc?: string, type?: 'success' | 'error' | 'info') => void;
+  initialFile?: File | null;
 }
 
-export const SplitPdfTool: React.FC<SplitPdfToolProps> = ({ onNotify }) => {
+export const SplitPdfTool: React.FC<SplitPdfToolProps> = ({ onNotify, initialFile }) => {
   const { theme } = useTheme();
   const isDark = theme === 'dark';
 
   const [file, setFile] = useState<File | null>(null);
+  const loadedInitialFileRef = useRef<File | null>(null);
   const [totalPages, setTotalPages] = useState<number>(0);
   const [splitMode, setSplitMode] = useState<SplitMode>('range');
   const [rangeInput, setRangeInput] = useState<string>('1-2');
@@ -185,6 +188,14 @@ export const SplitPdfTool: React.FC<SplitPdfToolProps> = ({ onNotify }) => {
       setLoadingProgress(100);
     }
   };
+
+  // Accept initialFile passed from pipeline or global drop
+  useEffect(() => {
+    if (initialFile && initialFile !== loadedInitialFileRef.current) {
+      loadedInitialFileRef.current = initialFile;
+      void handlePdfLoaded(initialFile);
+    }
+  });
 
   // Toggle selection on a card
   const togglePageSelection = (pageNum: number) => {
@@ -350,7 +361,7 @@ export const SplitPdfTool: React.FC<SplitPdfToolProps> = ({ onNotify }) => {
           {/* Active File Header */}
           <div
             className={`p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
-              isDark ? 'bg-slate-900/80 border-slate-800' : 'bg-slate-50 border-slate-200'
+              isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-zinc-50 border-zinc-200'
             }`}
           >
             <div className="flex items-center gap-3">
@@ -362,15 +373,15 @@ export const SplitPdfTool: React.FC<SplitPdfToolProps> = ({ onNotify }) => {
                 <Scissors className="w-5 h-5" />
               </div>
               <div>
-                <h4 className={`text-sm font-semibold ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                <h4 className={`text-sm font-semibold ${isDark ? 'text-white' : 'text-zinc-900'}`}>
                   {file.name}
                 </h4>
-                <div className="flex items-center gap-3 text-xs text-slate-500 mt-0.5">
+                <div className="flex items-center gap-3 text-xs text-zinc-500 mt-0.5">
                   <span>{totalPages} Total Pages</span>
                   <span>•</span>
                   <span>{formatBytes(file.size)}</span>
                   <span>•</span>
-                  <span className="text-emerald-400 font-medium">
+                  <span className="text-emerald-600 dark:text-emerald-400 font-medium">
                     {parsedPageIndices.length} Selected to Extract
                   </span>
                 </div>
@@ -378,15 +389,15 @@ export const SplitPdfTool: React.FC<SplitPdfToolProps> = ({ onNotify }) => {
             </div>
 
             {/* Split Mode Selector */}
-            <div className={`flex items-center gap-1.5 p-1 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-100 border-slate-200'}`}>
+            <div className={`flex items-center gap-1.5 p-1 rounded-xl border ${isDark ? 'bg-zinc-950 border-zinc-800' : 'bg-zinc-100 border-zinc-200'}`}>
               <button
                 onClick={() => setSplitMode('range')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-all ${
                   splitMode === 'range'
-                    ? 'bg-blue-600 text-white shadow-xs'
+                    ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 shadow-xs'
                     : isDark
-                      ? 'text-slate-400 hover:text-white'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'text-zinc-400 hover:text-white'
+                      : 'text-zinc-600 hover:text-zinc-900'
                 }`}
               >
                 Range Syntax
@@ -395,10 +406,10 @@ export const SplitPdfTool: React.FC<SplitPdfToolProps> = ({ onNotify }) => {
                 onClick={() => setSplitMode('custom-select')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-all ${
                   splitMode === 'custom-select'
-                    ? 'bg-blue-600 text-white shadow-xs'
+                    ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 shadow-xs'
                     : isDark
-                      ? 'text-slate-400 hover:text-white'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'text-zinc-400 hover:text-white'
+                      : 'text-zinc-600 hover:text-zinc-900'
                 }`}
               >
                 Select via Grid
@@ -407,10 +418,10 @@ export const SplitPdfTool: React.FC<SplitPdfToolProps> = ({ onNotify }) => {
                 onClick={() => setSplitMode('extract-all')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-all ${
                   splitMode === 'extract-all'
-                    ? 'bg-blue-600 text-white shadow-xs'
+                    ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 shadow-xs'
                     : isDark
-                      ? 'text-slate-400 hover:text-white'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'text-zinc-400 hover:text-white'
+                      : 'text-zinc-600 hover:text-zinc-900'
                 }`}
               >
                 Split All Pages (ZIP)
@@ -422,11 +433,11 @@ export const SplitPdfTool: React.FC<SplitPdfToolProps> = ({ onNotify }) => {
           {splitMode === 'range' && (
             <div
               className={`p-4 rounded-xl border flex flex-col md:flex-row md:items-center justify-between gap-4 ${
-                isDark ? 'bg-slate-900/50 border-slate-800' : 'bg-white border-slate-200'
+                isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-white border-zinc-200'
               }`}
             >
               <div className="space-y-1">
-                <label className={`text-xs font-semibold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+                <label className={`text-xs font-semibold ${isDark ? 'text-zinc-300' : 'text-zinc-700'}`}>
                   Enter Page Numbers or Ranges (e.g. 1-3, 5, 8-10)
                 </label>
                 <div className="flex items-center gap-2">
@@ -435,11 +446,11 @@ export const SplitPdfTool: React.FC<SplitPdfToolProps> = ({ onNotify }) => {
                     value={rangeInput}
                     onChange={(e) => setRangeInput(e.target.value)}
                     placeholder={`e.g. 1-${Math.min(2, totalPages)}`}
-                    className={`text-xs rounded-lg px-3 py-2 border w-64 focus:outline-none focus:ring-1 focus:ring-blue-500 font-mono ${
-                      isDark ? 'bg-slate-950 border-slate-800 text-white' : 'bg-white border-slate-300 text-slate-900'
+                    className={`text-xs rounded-lg px-3 py-2 border w-64 focus:outline-none focus:ring-1 focus:ring-red-500 font-mono ${
+                      isDark ? 'bg-zinc-950 border-zinc-800 text-white' : 'bg-white border-zinc-300 text-zinc-900'
                     }`}
                   />
-                  <span className="text-[11px] text-slate-500">
+                  <span className="text-[11px] text-zinc-500">
                     Max: {totalPages} pages
                   </span>
                 </div>
@@ -471,20 +482,20 @@ export const SplitPdfTool: React.FC<SplitPdfToolProps> = ({ onNotify }) => {
 
           {splitMode === 'custom-select' && (
             <div className="flex items-center justify-between px-1">
-              <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+              <span className={`text-xs ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
                 Click any page card to toggle selection ({parsedPageIndices.length} of {totalPages} selected)
               </span>
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => selectAllPages(true)}
-                  className="text-xs text-blue-400 hover:underline cursor-pointer"
+                  className="text-xs text-zinc-700 dark:text-zinc-300 font-medium hover:underline cursor-pointer"
                 >
                   Select All
                 </button>
-                <span className="text-slate-600">•</span>
+                <span className="text-zinc-500">•</span>
                 <button
                   onClick={() => selectAllPages(false)}
-                  className="text-xs text-slate-400 hover:underline cursor-pointer"
+                  className="text-xs text-zinc-500 hover:underline cursor-pointer"
                 >
                   Deselect All
                 </button>
@@ -495,7 +506,7 @@ export const SplitPdfTool: React.FC<SplitPdfToolProps> = ({ onNotify }) => {
           {splitMode === 'extract-all' && (
             <div
               className={`p-4 rounded-xl border flex items-center justify-between ${
-                isDark ? 'bg-blue-950/30 border-blue-900/40 text-blue-300' : 'bg-blue-50 border-blue-200 text-blue-900'
+                isDark ? 'bg-zinc-900 border-zinc-800 text-zinc-200' : 'bg-zinc-50 border-zinc-200 text-zinc-900'
               }`}
             >
               <div className="text-xs">
@@ -517,32 +528,46 @@ export const SplitPdfTool: React.FC<SplitPdfToolProps> = ({ onNotify }) => {
           {isProcessing && (
             <div
               className={`p-4 rounded-xl border ${
-                isDark ? 'bg-slate-900 border-slate-800' : 'bg-blue-50 border-blue-200'
+                isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-zinc-50 border-zinc-200'
               }`}
             >
               <div className="flex items-center justify-between text-xs font-semibold mb-2">
-                <span className="flex items-center gap-1.5 text-blue-400">
-                  <RefreshCw className="w-3.5 h-3.5 animate-spin" /> Extracting pages client-side...
+                <span className="flex items-center gap-1.5 text-zinc-700 dark:text-zinc-300">
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin text-red-500" /> Extracting pages client-side...
                 </span>
-                <span className="font-mono text-blue-400">{processProgress}%</span>
+                <span className="font-mono text-zinc-600 dark:text-zinc-400">{processProgress}%</span>
               </div>
-              <div className="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+              <div className="w-full h-2 rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
                 <div
-                  className="h-full bg-blue-500 transition-all duration-300 rounded-full"
+                  className="h-full bg-red-600 transition-all duration-300 rounded-full"
                   style={{ width: `${processProgress}%` }}
                 />
               </div>
             </div>
           )}
 
+          {extractedPdfBlob && !isProcessing && (
+            <div className={`p-3 rounded-xl border ${isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-white border-zinc-200'}`}>
+              <SendToToolBar
+                currentToolId="split-pdf"
+                mode="pdf"
+                getFiles={() => [
+                  new File([extractedPdfBlob], `${file.name.replace(/\.[^/.]+$/, '')}-extracted.pdf`, {
+                    type: 'application/pdf',
+                  }),
+                ]}
+              />
+            </div>
+          )}
+
           {/* Interactive Page Thumbnails Grid */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <span className={`text-xs font-semibold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+              <span className={`text-xs font-semibold ${isDark ? 'text-zinc-300' : 'text-zinc-700'}`}>
                 Document Page Grid ({totalPages} Pages)
               </span>
               {isLoadingThumbnails && (
-                <span className="text-xs text-blue-400 flex items-center gap-1">
+                <span className="text-xs text-zinc-500 flex items-center gap-1">
                   <RefreshCw className="w-3 h-3 animate-spin" /> Rendering page previews ({loadingProgress}%)...
                 </span>
               )}
@@ -563,31 +588,31 @@ export const SplitPdfTool: React.FC<SplitPdfToolProps> = ({ onNotify }) => {
                     className={`relative rounded-xl border p-2 flex flex-col justify-between transition-all cursor-pointer ${
                       isSelected
                         ? isDark
-                          ? 'bg-blue-950/30 border-blue-500 shadow-md ring-1 ring-blue-500/50'
-                          : 'bg-blue-50/80 border-blue-500 shadow-sm ring-1 ring-blue-500'
+                          ? 'bg-zinc-800/80 border-red-500 shadow-xs ring-1 ring-red-500/40'
+                          : 'bg-red-50/40 border-red-500 shadow-xs ring-1 ring-red-500/40'
                         : isDark
-                        ? 'bg-slate-900/60 border-slate-800 hover:border-slate-700 opacity-60'
-                        : 'bg-white border-slate-200 hover:border-slate-300 opacity-70'
+                        ? 'bg-zinc-900/60 border-zinc-800 hover:border-zinc-700 opacity-60'
+                        : 'bg-white border-zinc-200 hover:border-zinc-300 opacity-70'
                     }`}
                   >
                     <div className="flex items-center justify-between mb-1.5 px-0.5">
-                      <span className="text-[10px] font-mono font-bold text-slate-400">
+                      <span className="text-[10px] font-mono font-bold text-zinc-400">
                         Page {p.pageNum}
                       </span>
                       <div
                         className={`w-4 h-4 rounded flex items-center justify-center text-[10px] ${
                           isSelected
-                            ? 'bg-blue-500 text-white'
+                            ? 'bg-red-600 text-white'
                             : isDark
-                            ? 'bg-slate-800 text-transparent border border-slate-700'
-                            : 'bg-slate-200 text-transparent'
+                            ? 'bg-zinc-800 text-transparent border border-zinc-700'
+                            : 'bg-zinc-200 text-transparent'
                         }`}
                       >
                         <Check className="w-3 h-3" />
                       </div>
                     </div>
 
-                    <div className={`relative aspect-3/4 rounded-lg overflow-hidden flex items-center justify-center border ${isDark ? 'bg-slate-950 border-slate-800/60' : 'bg-slate-100 border-slate-200'}`}>
+                    <div className={`relative aspect-3/4 rounded-lg overflow-hidden flex items-center justify-center border ${isDark ? 'bg-zinc-950 border-zinc-800/60' : 'bg-zinc-100 border-zinc-200'}`}>
                       {p.dataUrl ? (
                         <img
                           src={p.dataUrl}
@@ -595,7 +620,7 @@ export const SplitPdfTool: React.FC<SplitPdfToolProps> = ({ onNotify }) => {
                           className="max-h-full max-w-full object-contain"
                         />
                       ) : (
-                        <div className="text-slate-600 text-xs font-mono">
+                        <div className="text-zinc-500 text-xs font-mono">
                           Page {p.pageNum}
                         </div>
                       )}

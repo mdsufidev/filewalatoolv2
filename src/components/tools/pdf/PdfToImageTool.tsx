@@ -63,14 +63,16 @@ export interface RenderedPageItem {
 
 interface PdfToImageToolProps {
   onNotify?: (title: string, desc?: string, type?: 'success' | 'error' | 'info') => void;
+  initialFile?: File | null;
 }
 
-export const PdfToImageTool: React.FC<PdfToImageToolProps> = ({ onNotify }) => {
+export const PdfToImageTool: React.FC<PdfToImageToolProps> = ({ onNotify, initialFile }) => {
   const { theme } = useTheme();
   const isDark = theme === 'dark';
 
   // File state
   const [file, setFile] = useState<File | null>(null);
+  const loadedInitialFileRef = useRef<File | null>(null);
   const [pageCount, setPageCount] = useState<number | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -241,10 +243,17 @@ export const PdfToImageTool: React.FC<PdfToImageToolProps> = ({ onNotify }) => {
       setFile(incomingFile);
       setErrorMessage(null);
       await inspectPdf(incomingFile);
-      onNotify?.('PDF Loaded', `Loaded ${incomingFile.name}`, 'info');
     },
-    [clearAllRenderedUrls, inspectPdf, onNotify]
+    [clearAllRenderedUrls, inspectPdf]
   );
+
+  // Accept initialFile passed from pipeline or global drop
+  useEffect(() => {
+    if (initialFile && initialFile !== loadedInitialFileRef.current) {
+      loadedInitialFileRef.current = initialFile;
+      void handleFileSelected(initialFile);
+    }
+  }, [initialFile, handleFileSelected]);
 
   // Drag and drop handlers
   const handleDragOver = (e: React.DragEvent) => {

@@ -33,6 +33,7 @@ import { Dropzone } from '../../ui/Dropzone';
 import { PdfPreviewModal } from './PdfPreviewModal';
 import { PdfToolGuideSection } from './PdfToolGuideSection';
 import { MobileStickyBar } from '../common/MobileStickyBar';
+import { SendToToolBar } from '../common/SendToToolBar';
 
 // Ensure unified PDF.js worker is ready
 ensurePdfWorkerInitialized();
@@ -869,6 +870,16 @@ export const CompressPdfTool: React.FC<CompressPdfToolProps> = ({ onNotify, init
               <span>Compress Another PDF</span>
             </button>
           </div>
+
+          <SendToToolBar
+            currentToolId="compress-pdf"
+            mode="pdf"
+            getFiles={() =>
+              result
+                ? [new File([result.blob], result.filename, { type: 'application/pdf' })]
+                : null
+            }
+          />
         </div>
       ) : (
         /* WORKSPACE: DROPZONE & CONFIGURATION */

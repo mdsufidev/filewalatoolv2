@@ -77,6 +77,7 @@ export interface ConvertedWordResult {
 
 interface PdfToWordToolProps {
   onNotify?: (title: string, desc?: string, type?: 'success' | 'error' | 'info') => void;
+  initialFile?: File | null;
 }
 
 interface RawSpan {
@@ -96,12 +97,13 @@ interface GroupedLine {
   spans: RawSpan[];
 }
 
-export const PdfToWordTool: React.FC<PdfToWordToolProps> = ({ onNotify }) => {
+export const PdfToWordTool: React.FC<PdfToWordToolProps> = ({ onNotify, initialFile }) => {
   const { theme } = useTheme();
   const isDark = theme === 'dark';
 
   // File state
   const [file, setFile] = useState<File | null>(null);
+  const loadedInitialFileRef = useRef<File | null>(null);
   const [pageCount, setPageCount] = useState<number | null>(null);
   const [fileThumbnailUrl, setFileThumbnailUrl] = useState<string | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
@@ -277,6 +279,14 @@ export const PdfToWordTool: React.FC<PdfToWordToolProps> = ({ onNotify }) => {
     },
     [fileThumbnailUrl, result, registerTrackedUrl, revokeTrackedUrl, onNotify]
   );
+
+  // Accept initialFile passed from pipeline or global drop
+  useEffect(() => {
+    if (initialFile && initialFile !== loadedInitialFileRef.current) {
+      loadedInitialFileRef.current = initialFile;
+      void handleProcessFile(initialFile);
+    }
+  }, [initialFile, handleProcessFile]);
 
   // Generate high quality sample PDF for 1-click evaluation (exact UX as MergePdfTool)
   const handleLoadSamplePdf = useCallback(async () => {

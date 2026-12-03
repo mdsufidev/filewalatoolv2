@@ -210,6 +210,8 @@ export const PdfTools: React.FC<PdfToolsProps> = ({
 
   const activeMeta = PDF_TOOLS.find((t) => t.id === activeTool) || PDF_TOOLS[0];
 
+  const primaryFile = initialFiles && initialFiles.length > 0 ? initialFiles[0] : null;
+
   if (activeTool === 'merge-pdf') {
     return <MergePdfTool onNotify={onNotify} initialFiles={initialFiles} />;
   }
@@ -218,33 +220,33 @@ export const PdfTools: React.FC<PdfToolsProps> = ({
     return (
       <CompressPdfTool
         onNotify={onNotify}
-        initialFile={initialFiles && initialFiles.length > 0 ? initialFiles[0] : null}
+        initialFile={primaryFile}
       />
     );
   }
 
   if (activeTool === 'pdf-to-word') {
-    return <PdfToWordTool onNotify={onNotify} />;
+    return <PdfToWordTool onNotify={onNotify} initialFile={primaryFile} />;
   }
 
   if (activeTool === 'pdf-to-text') {
-    return <PdfOcrTool onNotify={onNotify} />;
+    return <PdfOcrTool onNotify={onNotify} initialFile={primaryFile} />;
   }
 
   if (activeTool === 'pdf-to-jpg') {
-    return <PdfToImageTool onNotify={onNotify} />;
+    return <PdfToImageTool onNotify={onNotify} initialFile={primaryFile} />;
   }
 
   if (activeTool === 'image-to-pdf') {
-    return <ImageToPdfTool onNotify={onNotify} />;
+    return <ImageToPdfTool onNotify={onNotify} initialFiles={initialFiles} />;
   }
 
   if (activeTool === 'split-pdf') {
-    return <SplitPdfTool onNotify={onNotify} />;
+    return <SplitPdfTool onNotify={onNotify} initialFile={primaryFile} />;
   }
 
   if (activeTool === 'rotate-pdf') {
-    return <RotatePdfTool onNotify={onNotify} />;
+    return <RotatePdfTool onNotify={onNotify} initialFile={primaryFile} />;
   }
 
   return (

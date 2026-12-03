@@ -26,6 +26,7 @@ import { Button } from '../../ui/Button';
 import { Dropzone } from '../../ui/Dropzone';
 import { PdfPreviewModal } from './PdfPreviewModal';
 import { PdfToolGuideSection } from './PdfToolGuideSection';
+import { SendToToolBar } from '../common/SendToToolBar';
 import { formatBytes, triggerFileDownload, createSafeObjectURL, revokeSafeObjectURL } from '../../../utils/memory';
 import { useTheme } from '../../../core/themeContext';
 import { CanvasEngine } from '../../../core/engine/CanvasEngine';
@@ -47,13 +48,15 @@ interface ImageItem {
 
 interface ImageToPdfToolProps {
   onNotify: (title: string, desc?: string, type?: 'success' | 'error' | 'info') => void;
+  initialFiles?: File[] | null;
 }
 
-export const ImageToPdfTool: React.FC<ImageToPdfToolProps> = ({ onNotify }) => {
+export const ImageToPdfTool: React.FC<ImageToPdfToolProps> = ({ onNotify, initialFiles }) => {
   const { theme } = useTheme();
   const isDark = theme === 'dark';
 
   const [images, setImages] = useState<ImageItem[]>([]);
+  const loadedInitialFilesRef = useRef<File[] | null>(null);
   const [pageSize, setPageSize] = useState<PageSizeOption>('a4');
   const [orientation, setOrientation] = useState<OrientationOption>('portrait');
   const [margin, setMargin] = useState<MarginOption>('none');
@@ -119,6 +122,14 @@ export const ImageToPdfTool: React.FC<ImageToPdfToolProps> = ({ onNotify }) => {
     },
     [onNotify]
   );
+
+  // Accept initialFiles passed via pipeline or global drop
+  useEffect(() => {
+    if (initialFiles && initialFiles.length > 0 && initialFiles !== loadedInitialFilesRef.current) {
+      loadedInitialFilesRef.current = initialFiles;
+      void handleFilesAdded(initialFiles);
+    }
+  }, [initialFiles, handleFilesAdded]);
 
   // Actions on images
   const moveImage = (index: number, direction: 'left' | 'right') => {
@@ -432,12 +443,12 @@ export const ImageToPdfTool: React.FC<ImageToPdfToolProps> = ({ onNotify }) => {
           {/* Controls Bar */}
           <div
             className={`p-2.5 sm:p-3 rounded-xl border grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3 ${
-              isDark ? 'bg-slate-900/80 border-slate-800' : 'bg-slate-50 border-slate-200'
+              isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-zinc-50 border-zinc-200'
             }`}
           >
             {/* Page Size */}
             <div className="space-y-1.5">
-              <label className={`text-xs font-semibold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+              <label className={`text-xs font-semibold ${isDark ? 'text-zinc-300' : 'text-zinc-700'}`}>
                 Page Size
               </label>
               <div className="grid grid-cols-3 gap-1.5">
@@ -447,12 +458,10 @@ export const ImageToPdfTool: React.FC<ImageToPdfToolProps> = ({ onNotify }) => {
                     onClick={() => setPageSize(sz)}
                     className={`py-1.5 text-xs font-medium rounded-lg border transition-all cursor-pointer ${
                       pageSize === sz
-                        ? isDark
-                          ? 'bg-blue-600 border-blue-500 text-white'
-                          : 'bg-slate-900 border-slate-900 text-white'
+                        ? 'bg-zinc-900 border-zinc-900 text-white dark:bg-zinc-100 dark:border-zinc-100 dark:text-zinc-900 font-semibold'
                         : isDark
-                        ? 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
-                        : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-100'
+                        ? 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200'
+                        : 'bg-white border-zinc-300 text-zinc-700 hover:bg-zinc-100'
                     }`}
                   >
                     {sz === 'fit' ? 'Fit Image' : sz.toUpperCase()}
@@ -463,7 +472,7 @@ export const ImageToPdfTool: React.FC<ImageToPdfToolProps> = ({ onNotify }) => {
 
             {/* Orientation */}
             <div className="space-y-1.5">
-              <label className={`text-xs font-semibold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+              <label className={`text-xs font-semibold ${isDark ? 'text-zinc-300' : 'text-zinc-700'}`}>
                 Orientation
               </label>
               <div className="grid grid-cols-3 gap-1.5">
@@ -476,12 +485,10 @@ export const ImageToPdfTool: React.FC<ImageToPdfToolProps> = ({ onNotify }) => {
                       pageSize === 'fit' ? 'opacity-40 cursor-not-allowed' : ''
                     } ${
                       orientation === ori && pageSize !== 'fit'
-                        ? isDark
-                          ? 'bg-blue-600 border-blue-500 text-white'
-                          : 'bg-slate-900 border-slate-900 text-white'
+                        ? 'bg-zinc-900 border-zinc-900 text-white dark:bg-zinc-100 dark:border-zinc-100 dark:text-zinc-900 font-semibold'
                         : isDark
-                        ? 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
-                        : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-100'
+                        ? 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200'
+                        : 'bg-white border-zinc-300 text-zinc-700 hover:bg-zinc-100'
                     }`}
                   >
                     {ori}
@@ -492,7 +499,7 @@ export const ImageToPdfTool: React.FC<ImageToPdfToolProps> = ({ onNotify }) => {
 
             {/* Margins */}
             <div className="space-y-1.5">
-              <label className={`text-xs font-semibold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+              <label className={`text-xs font-semibold ${isDark ? 'text-zinc-300' : 'text-zinc-700'}`}>
                 Margins
               </label>
               <div className="grid grid-cols-3 gap-1.5">
@@ -502,12 +509,10 @@ export const ImageToPdfTool: React.FC<ImageToPdfToolProps> = ({ onNotify }) => {
                     onClick={() => setMargin(m)}
                     className={`py-1.5 text-xs font-medium rounded-lg border transition-all cursor-pointer capitalize ${
                       margin === m
-                        ? isDark
-                          ? 'bg-blue-600 border-blue-500 text-white'
-                          : 'bg-slate-900 border-slate-900 text-white'
+                        ? 'bg-zinc-900 border-zinc-900 text-white dark:bg-zinc-100 dark:border-zinc-100 dark:text-zinc-900 font-semibold'
                         : isDark
-                        ? 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
-                        : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-100'
+                        ? 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200'
+                        : 'bg-white border-zinc-300 text-zinc-700 hover:bg-zinc-100'
                     }`}
                   >
                     {m}
@@ -521,18 +526,18 @@ export const ImageToPdfTool: React.FC<ImageToPdfToolProps> = ({ onNotify }) => {
           {isCompiling && (
             <div
               className={`p-4 rounded-xl border ${
-                isDark ? 'bg-slate-900 border-slate-800' : 'bg-blue-50 border-blue-200'
+                isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-zinc-50 border-zinc-200'
               }`}
             >
               <div className="flex items-center justify-between text-xs font-semibold mb-2">
-                <span className="flex items-center gap-1.5 text-blue-400">
-                  <RefreshCw className="w-3.5 h-3.5 animate-spin" /> Compiling PDF pages client-side...
+                <span className="flex items-center gap-1.5 text-zinc-700 dark:text-zinc-300">
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin text-red-500" /> Compiling PDF pages client-side...
                 </span>
-                <span className="font-mono text-blue-400">{compileProgress}%</span>
+                <span className="font-mono text-zinc-600 dark:text-zinc-400">{compileProgress}%</span>
               </div>
-              <div className="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+              <div className="w-full h-2 rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
                 <div
-                  className="h-full bg-blue-500 transition-all duration-300 rounded-full"
+                  className="h-full bg-red-600 transition-all duration-300 rounded-full"
                   style={{ width: `${compileProgress}%` }}
                 />
               </div>
@@ -542,47 +547,60 @@ export const ImageToPdfTool: React.FC<ImageToPdfToolProps> = ({ onNotify }) => {
           {/* Generated PDF Ready CTA Banner */}
           {generatedPdfBlob && !isCompiling && (
             <div
-              className={`p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-in fade-in ${
-                isDark ? 'bg-emerald-950/40 border-emerald-800/80 text-emerald-200' : 'bg-emerald-50 border-emerald-200 text-emerald-900'
+              className={`p-4 rounded-xl border space-y-3 animate-in fade-in ${
+                isDark ? 'bg-zinc-900 border-zinc-800 text-zinc-100' : 'bg-white border-zinc-200 text-zinc-900'
               }`}
             >
-              <div className="flex items-center gap-3">
-                <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
-                <div>
-                  <h4 className="text-sm font-semibold">PDF Document Ready ({formatBytes(generatedPdfBlob.size)})</h4>
-                  <p className="text-xs text-emerald-400/80">
-                    Compiled from {images.length} images. Ready for preview or instant download.
-                  </p>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
+                  <div>
+                    <h4 className="text-sm font-semibold">PDF Document Ready ({formatBytes(generatedPdfBlob.size)})</h4>
+                    <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                      Compiled from {images.length} images. Ready for preview or download.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setPreviewModalOpen(true)}
+                    className="text-xs"
+                  >
+                    <Eye className="w-3.5 h-3.5 mr-1.5" /> Preview PDF
+                  </Button>
+                  <button
+                    type="button"
+                    onClick={handleDownloadPdf}
+                    className="py-1.5 px-3 rounded-lg text-xs font-semibold bg-red-600 hover:bg-red-700 active:scale-[0.99] text-white flex items-center justify-center gap-1.5 transition-all shadow-xs cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Download PDF</span>
+                  </button>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setPreviewModalOpen(true)}
-                  className="text-xs border-emerald-700/60 hover:bg-emerald-900/30"
-                >
-                  <Eye className="w-3.5 h-3.5 mr-1.5" /> Preview PDF
-                </Button>
-                <button
-                  type="button"
-                  onClick={handleDownloadPdf}
-                  className="py-1.5 px-3 rounded-lg text-xs font-semibold bg-red-600 hover:bg-red-700 active:scale-[0.99] text-white flex items-center justify-center gap-1.5 transition-all shadow-xs cursor-pointer"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>Download PDF</span>
-                </button>
-              </div>
+
+              <SendToToolBar
+                currentToolId="image-to-pdf"
+                mode="pdf"
+                targets={['compress-pdf', 'split-pdf', 'rotate-pdf', 'pdf-to-jpg']}
+                getFiles={() =>
+                  generatedPdfBlob
+                    ? [new File([generatedPdfBlob], `images-${images.length}.pdf`, { type: 'application/pdf' })]
+                    : null
+                }
+              />
             </div>
           )}
 
           {/* Image Thumbnails Grid */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <span className={`text-xs font-semibold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+              <span className={`text-xs font-semibold ${isDark ? 'text-zinc-300' : 'text-zinc-700'}`}>
                 Queue Sequence ({images.length} Image{images.length > 1 ? 's' : ''})
               </span>
-              <label className="text-xs text-blue-400 hover:underline cursor-pointer flex items-center gap-1">
+              <label className="text-xs text-zinc-700 dark:text-zinc-300 font-medium hover:underline cursor-pointer flex items-center gap-1">
                 <FilePlus className="w-3.5 h-3.5" /> Add More Photos
                 <input
                   type="file"
@@ -603,18 +621,18 @@ export const ImageToPdfTool: React.FC<ImageToPdfToolProps> = ({ onNotify }) => {
                   key={item.id}
                   className={`relative group rounded-xl border p-2 flex flex-col justify-between transition-all ${
                     isDark
-                      ? 'bg-slate-900/60 border-slate-800 hover:border-slate-700'
-                      : 'bg-white border-slate-200 hover:border-slate-300 shadow-xs'
+                      ? 'bg-zinc-900/60 border-zinc-800 hover:border-zinc-700'
+                      : 'bg-white border-zinc-200 hover:border-zinc-300 shadow-xs'
                   }`}
                 >
                   {/* Sequence Badge */}
                   <div className="flex items-center justify-between mb-1.5 px-1">
-                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-400 font-semibold border border-blue-500/20">
+                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 font-semibold border border-zinc-200 dark:border-zinc-700">
                       Page {idx + 1}
                     </span>
                     <button
                       onClick={() => removeImage(idx)}
-                      className="text-slate-500 hover:text-rose-400 transition-colors p-1"
+                      className="text-zinc-400 hover:text-rose-500 transition-colors p-1"
                       title="Remove image"
                     >
                       <Trash2 className="w-3 h-3" />
@@ -622,7 +640,7 @@ export const ImageToPdfTool: React.FC<ImageToPdfToolProps> = ({ onNotify }) => {
                   </div>
 
                   {/* Thumbnail */}
-                  <div className="relative aspect-3/4 rounded-lg overflow-hidden bg-slate-950 flex items-center justify-center border border-slate-800/60">
+                  <div className="relative aspect-3/4 rounded-lg overflow-hidden bg-zinc-100 dark:bg-zinc-950 flex items-center justify-center border border-zinc-200/80 dark:border-zinc-800/60">
                     <img
                       src={item.previewUrl}
                       alt={item.file.name}
@@ -635,10 +653,10 @@ export const ImageToPdfTool: React.FC<ImageToPdfToolProps> = ({ onNotify }) => {
 
                   {/* Filename & Dimensions */}
                   <div className="mt-2 px-1">
-                    <div className={`text-[11px] font-medium truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                    <div className={`text-[11px] font-medium truncate ${isDark ? 'text-white' : 'text-zinc-900'}`}>
                       {item.file.name}
                     </div>
-                    <div className="text-[10px] text-slate-500 flex items-center justify-between mt-0.5">
+                    <div className="text-[10px] text-zinc-500 flex items-center justify-between mt-0.5">
                       <span>{formatBytes(item.file.size)}</span>
                       <span>
                         {item.width}×{item.height}
@@ -647,12 +665,12 @@ export const ImageToPdfTool: React.FC<ImageToPdfToolProps> = ({ onNotify }) => {
                   </div>
 
                   {/* Card Actions */}
-                  <div className="mt-2 pt-2 border-t border-slate-800/60 flex items-center justify-between">
+                  <div className="mt-2 pt-2 border-t border-zinc-200 dark:border-zinc-800/60 flex items-center justify-between">
                     <div className="flex items-center gap-0.5">
                       <button
                         onClick={() => moveImage(idx, 'left')}
                         disabled={idx === 0}
-                        className={`p-1 rounded text-slate-400 hover:text-white hover:bg-slate-800 disabled:opacity-20 cursor-pointer`}
+                        className="p-1 rounded text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-20 cursor-pointer"
                         title="Move Left / Earlier in PDF"
                       >
                         <MoveLeft className="w-3 h-3" />
@@ -660,7 +678,7 @@ export const ImageToPdfTool: React.FC<ImageToPdfToolProps> = ({ onNotify }) => {
                       <button
                         onClick={() => moveImage(idx, 'right')}
                         disabled={idx === images.length - 1}
-                        className={`p-1 rounded text-slate-400 hover:text-white hover:bg-slate-800 disabled:opacity-20 cursor-pointer`}
+                        className="p-1 rounded text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-20 cursor-pointer"
                         title="Move Right / Later in PDF"
                       >
                         <MoveRight className="w-3 h-3" />
@@ -669,7 +687,7 @@ export const ImageToPdfTool: React.FC<ImageToPdfToolProps> = ({ onNotify }) => {
 
                     <button
                       onClick={() => rotateImageItem(idx)}
-                      className="p-1 rounded text-slate-400 hover:text-blue-400 hover:bg-slate-800 transition-colors text-[10px] flex items-center gap-1 cursor-pointer"
+                      className="p-1 rounded text-zinc-500 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors text-[10px] flex items-center gap-1 cursor-pointer"
                       title="Rotate 90° CW"
                     >
                       <RotateCw className="w-3 h-3" />

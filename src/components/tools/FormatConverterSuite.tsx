@@ -28,6 +28,7 @@ import {
 import { useTheme } from '../../core/themeContext';
 import { ImageToolGuideSection } from './image/ImageToolGuideSection';
 import { MobileStickyBar } from './common/MobileStickyBar';
+import { SendToToolBar } from './common/SendToToolBar';
 
 export type ConverterToolId =
   | 'png-to-webp'
@@ -380,15 +381,6 @@ export const FormatConverterSuite: React.FC<FormatConverterSuiteProps> = ({
       const tag = (e.target as HTMLElement)?.tagName?.toLowerCase();
       if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
 
-      if (e.key === 'n' || e.key === 'N' || e.key === 'Escape') {
-        if (sourceFile) {
-          e.preventDefault();
-          handleReset();
-          onNotify('Reset', 'Cleared workspace.', 'info');
-          return;
-        }
-      }
-
       if (e.key === 'd' || e.key === 'D') {
         if (convertedBlob) {
           e.preventDefault();
@@ -693,8 +685,8 @@ export const FormatConverterSuite: React.FC<FormatConverterSuiteProps> = ({
                 </div>
               </div>
 
-              {/* Download CTA Button (Red Brand CTA) */}
-              <div className="pt-2 shrink-0">
+              {/* Download CTA Button + Tool Pipeline */}
+              <div className="pt-2 space-y-2.5 shrink-0">
                 <button
                   type="button"
                   onClick={handleDownload}
@@ -708,6 +700,21 @@ export const FormatConverterSuite: React.FC<FormatConverterSuiteProps> = ({
                       : 'Converting...'}
                   </span>
                 </button>
+
+                <SendToToolBar
+                  currentToolId="compressor"
+                  targets={['compressor', 'resizer', 'cropper', 'bg-remover', 'image-to-pdf', 'gov-compressor']}
+                  disabled={!convertedBlob || isProcessing}
+                  getFiles={() => {
+                    if (!convertedBlob || !sourceFile) return null;
+                    const baseName = sourceFile.name.replace(/\.[^/.]+$/, '');
+                    return [
+                      new File([convertedBlob], `${baseName}.${activeMeta.extension}`, {
+                        type: convertedBlob.type || activeMeta.targetFormat,
+                      }),
+                    ];
+                  }}
+                />
               </div>
             </div>
           </div>

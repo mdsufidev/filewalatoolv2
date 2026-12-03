@@ -46,6 +46,8 @@ import { formatBytes, triggerFileDownload, createSafeObjectURL, revokeSafeObject
 import { CanvasEngine, ImageFormat } from '../../core/engine/CanvasEngine';
 import { copyImageToClipboard, shareFileOrBlob } from '../../utils/clipboardAndShare';
 import { MobileStickyBar } from './common/MobileStickyBar';
+import { WorkbenchHeader } from './common/WorkbenchHeader';
+import { SendToToolBar } from './common/SendToToolBar';
 
 interface ResizerToolProps {
   onNotify: (title: string, desc?: string, type?: 'success' | 'error' | 'info') => void;
@@ -139,6 +141,7 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile 
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isDragOver, setIsDragOver] = useState<boolean>(false);
   const [isWorkspaceDragOver, setIsWorkspaceDragOver] = useState<boolean>(false);
+  const [isCopied, setIsCopied] = useState<boolean>(false);
 
   // Resize Settings
   const [width, setWidth] = useState<number>(1920);
@@ -630,7 +633,7 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile 
     );
   };
 
-  // Copy to clipboard
+  // Copy to clipboard (inline feedback, no popup toast)
   const handleCopyToClipboard = async () => {
     if (!resizedResult) return;
     const res = await copyImageToClipboard(resizedResult.blob, {
@@ -638,7 +641,8 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile 
       height: resizedResult.height,
     });
     if (res.success) {
-      onNotify('Copied to Clipboard', 'Resized image copied to clipboard!', 'success');
+      setIsCopied(true);
+      setTimeout(() => setIsCopied(false), 1500);
     } else {
       onNotify('Copy Failed', res.error || 'Clipboard copy not supported in this browser.', 'error');
     }
@@ -845,37 +849,13 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile 
         </div>
       )}
 
-      {/* Hero Title & Top Action Bar Row (Ultra-Compact Viewport-Safe) */}
-      <div className="flex items-center justify-between gap-3 pt-0 pb-0.5">
-        <div className="flex items-center gap-2">
-          <h1 className="text-base sm:text-lg font-bold tracking-tight text-zinc-950 dark:text-white leading-tight">
-            Image Resizer
-          </h1>
-          <span className="hidden sm:inline-block text-zinc-300 dark:text-zinc-700">·</span>
-          <p className="text-xs text-zinc-500 dark:text-zinc-400 hidden sm:inline-block">
-            Scale dimensions and change aspect ratios instantly in RAM.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={handleReset}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-750 text-xs font-medium text-zinc-700 dark:text-zinc-300 transition-colors cursor-pointer"
-          >
-            <RefreshCw className="w-3 h-3 text-zinc-500" />
-            <span>Reset</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => workspaceFileInputRef.current?.click()}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-750 text-xs font-medium text-zinc-800 dark:text-zinc-200 transition-colors shadow-2xs cursor-pointer"
-          >
-            <UploadCloud className="w-3.5 h-3.5 text-zinc-500" />
-            <span>Change image</span>
-          </button>
-        </div>
-      </div>
+      {/* Compact Top Workbench Header */}
+      <WorkbenchHeader
+        title="Image Resizer"
+        onReset={handleReset}
+        onReplace={() => workspaceFileInputRef.current?.click()}
+        replaceLabel="Change image"
+      />
 
       {/* Main Grid: Left Preview Card (8 cols) / Right Parameters & CTA (4 cols) - Equal Height */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4 items-stretch">
@@ -941,11 +921,9 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile 
               }}
             >
               {isProcessing && (
-                <div className="absolute inset-0 z-20 bg-zinc-950/60 backdrop-blur-xs flex flex-col items-center justify-center space-y-2">
-                  <RefreshCw className="w-6 h-6 text-red-500 animate-spin" />
-                  <span className="text-xs font-mono font-medium text-zinc-200 bg-zinc-900 px-3 py-1 rounded">
-                    Rendering canvas...
-                  </span>
+                <div className="absolute top-2.5 right-2.5 z-20 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-zinc-900/80 text-zinc-100 backdrop-blur-xs pointer-events-none">
+                  <Loader2 className="w-3 h-3 animate-spin text-red-400" />
+                  <span>Updating...</span>
                 </div>
               )}
 
@@ -958,11 +936,8 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile 
             </div>
 
             {/* Quick Action footer inside left card */}
-            <div className="flex flex-wrap items-center justify-between text-xs text-zinc-500 px-0.5 pt-0.5 gap-2 shrink-0">
-              <span className="flex items-center gap-1 text-[10px] font-mono text-zinc-400">
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-                <span>Zero Server Latency · 100% Client-Side</span>
-              </span>
+            <div className="flex items-center justify-end text-xs text-zinc-500 px-0.5 pt-0.5 gap-2 shrink-0">
+              <span className="sr-only">Processed locally in browser</span>
 
               <div className="flex items-center gap-1.5">
                 <button
@@ -976,7 +951,7 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile 
                   }`}
                 >
                   <Copy className="w-3 h-3 text-zinc-500" />
-                  <span>Copy</span>
+                  <span>{isCopied ? 'Copied' : 'Copy'}</span>
                 </button>
 
                 {typeof navigator !== 'undefined' && 'share' in navigator && (
@@ -1306,8 +1281,8 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile 
             )}
             </div>
 
-            {/* Primary Action: Single Authoritative Download Button (Red CTA) */}
-            <div className="pt-2 shrink-0">
+            {/* Primary Action: Download Button + Tool Pipeline */}
+            <div className="pt-2 space-y-2.5 shrink-0">
               <button
                 type="button"
                 disabled={isProcessing}
@@ -1317,7 +1292,7 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile 
                 {isProcessing ? (
                   <>
                     <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                    <span>Processing Canvas...</span>
+                    <span>Resizing...</span>
                   </>
                 ) : (
                   <>
@@ -1329,6 +1304,20 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile 
                   </>
                 )}
               </button>
+
+              <SendToToolBar
+                currentToolId="resizer"
+                disabled={isProcessing}
+                getFiles={async () => {
+                  const res = resizedResult || (await executeResize(true));
+                  if (!res || !sourceImage) return null;
+                  return [
+                    new File([res.blob], getSuggestedFilename(), {
+                      type: res.format,
+                    }),
+                  ];
+                }}
+              />
             </div>
           </div>
         </div>

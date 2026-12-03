@@ -58,6 +58,7 @@ import {
 import { GovToolGuideSection } from './gov/GovToolGuideSection';
 import { CyberCafeAiStudio } from './gov/CyberCafeAiStudio';
 import { HumanLoadingOverlay } from '../ui/HumanLoadingOverlay';
+import { SendToToolBar } from './common/SendToToolBar';
 
 export type PhotoPortalPreset = 'protean-197x276' | 'utiitsl-213x213' | 'custom';
 
@@ -115,12 +116,14 @@ const PHOTO_PRESETS: Record<PhotoPortalPreset, PhotoPresetConfig> = {
 
 interface PanPhotoResizerProps {
   onNotify: (title: string, desc?: string, type?: 'success' | 'error' | 'info') => void;
+  initialFile?: File | null;
 }
 
-export const PanPhotoResizer: React.FC<PanPhotoResizerProps> = ({ onNotify }) => {
+export const PanPhotoResizer: React.FC<PanPhotoResizerProps> = ({ onNotify, initialFile }) => {
   const { theme } = useTheme();
   const isDark = theme === 'dark';
   const { t, language } = useLanguage();
+  const loadedInitialFileRef = useRef<File | null>(null);
 
   // Selected preset
   const [selectedPreset, setSelectedPreset] = useState<PhotoPortalPreset>('protean-197x276');
@@ -268,6 +271,14 @@ export const PanPhotoResizer: React.FC<PanPhotoResizerProps> = ({ onNotify }) =>
       onNotify('Error Loading Image', 'Could not parse the selected image file.', 'error');
     });
   }, [resultUrl, onNotify]);
+
+  // Accept initialFile passed from pipeline or global drop
+  useEffect(() => {
+    if (initialFile && initialFile !== loadedInitialFileRef.current) {
+      loadedInitialFileRef.current = initialFile;
+      handleFileSelected([initialFile]);
+    }
+  }, [initialFile, handleFileSelected]);
 
   // Reset transforms
   const handleResetViewport = useCallback(() => {
@@ -1133,26 +1144,41 @@ export const PanPhotoResizer: React.FC<PanPhotoResizerProps> = ({ onNotify }) =>
               </button>
 
               {resultBlob && (
-                <div className="grid grid-cols-2 gap-1.5 pt-1.5">
-                  <button
-                    type="button"
-                    onClick={handleCopyImage}
-                    className="py-1 px-2 rounded-lg text-[11px] font-medium flex items-center justify-center gap-1 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-750 text-zinc-700 dark:text-zinc-300 transition cursor-pointer"
-                  >
-                    <Copy className="w-3 h-3 text-zinc-400" />
-                    <span>Copy</span>
-                  </button>
-                  {isShareSupported() && (
+                <>
+                  <div className="grid grid-cols-2 gap-1.5 pt-1.5">
                     <button
                       type="button"
-                      onClick={handleShareImage}
+                      onClick={handleCopyImage}
                       className="py-1 px-2 rounded-lg text-[11px] font-medium flex items-center justify-center gap-1 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-750 text-zinc-700 dark:text-zinc-300 transition cursor-pointer"
                     >
-                      <Share2 className="w-3 h-3 text-zinc-400" />
-                      <span>Share</span>
+                      <Copy className="w-3 h-3 text-zinc-400" />
+                      <span>Copy</span>
                     </button>
-                  )}
-                </div>
+                    {isShareSupported() && (
+                      <button
+                        type="button"
+                        onClick={handleShareImage}
+                        className="py-1 px-2 rounded-lg text-[11px] font-medium flex items-center justify-center gap-1 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-750 text-zinc-700 dark:text-zinc-300 transition cursor-pointer"
+                      >
+                        <Share2 className="w-3 h-3 text-zinc-400" />
+                        <span>Share</span>
+                      </button>
+                    )}
+                  </div>
+                  <div className="pt-2">
+                    <SendToToolBar
+                      currentToolId="pan-photo-resize"
+                      targets={['compressor', 'resizer', 'image-to-pdf', 'gov-compressor']}
+                      getFiles={() => [
+                        new File(
+                          [resultBlob],
+                          `${sourceFile?.name.replace(/\.[^/.]+$/, '') || 'pan'}-photo.jpg`,
+                          { type: 'image/jpeg' }
+                        ),
+                      ]}
+                    />
+                  </div>
+                </>
               )}
             </div>
           </div>

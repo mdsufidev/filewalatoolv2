@@ -82,14 +82,16 @@ export interface DocumentOcrResult {
 
 interface PdfOcrToolProps {
   onNotify?: (title: string, desc?: string, type?: 'success' | 'error' | 'info') => void;
+  initialFile?: File | null;
 }
 
-export const PdfOcrTool: React.FC<PdfOcrToolProps> = ({ onNotify }) => {
+export const PdfOcrTool: React.FC<PdfOcrToolProps> = ({ onNotify, initialFile }) => {
   const { theme } = useTheme();
   const isDark = theme === 'dark';
 
   // File state
   const [file, setFile] = useState<File | null>(null);
+  const loadedInitialFileRef = useRef<File | null>(null);
   const [pageCount, setPageCount] = useState<number | null>(null);
   const [fileThumbnailUrl, setFileThumbnailUrl] = useState<string | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
@@ -289,6 +291,14 @@ export const PdfOcrTool: React.FC<PdfOcrToolProps> = ({ onNotify }) => {
     },
     [fileThumbnailUrl, result, registerTrackedUrl, revokeTrackedUrl, onNotify]
   );
+
+  // Accept initialFile passed from pipeline or global drop
+  useEffect(() => {
+    if (initialFile && initialFile !== loadedInitialFileRef.current) {
+      loadedInitialFileRef.current = initialFile;
+      void handleProcessFile(initialFile);
+    }
+  }, [initialFile, handleProcessFile]);
 
   // Drag and drop handlers
   const handleDragOver = (e: React.DragEvent) => {

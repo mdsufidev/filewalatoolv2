@@ -31,6 +31,7 @@ import { Dropzone } from '../../ui/Dropzone';
 import { PdfPreviewModal } from './PdfPreviewModal';
 import { PdfToolGuideSection } from './PdfToolGuideSection';
 import { MobileStickyBar } from '../common/MobileStickyBar';
+import { SendToToolBar } from '../common/SendToToolBar';
 
 export interface MergePdfFileItem {
   id: string;
@@ -746,6 +747,16 @@ export const MergePdfTool: React.FC<MergePdfToolProps> = ({ onNotify, initialFil
               <span>Merge Another</span>
             </button>
           </div>
+
+          <SendToToolBar
+            currentToolId="merge-pdf"
+            mode="pdf"
+            getFiles={() =>
+              mergedResult
+                ? [new File([mergedResult.blob], mergedResult.filename, { type: 'application/pdf' })]
+                : null
+            }
+          />
         </div>
       ) : (
         /* WORKSPACE: DROPZONE & QUEUE MANAGEMENT */

@@ -128,12 +128,14 @@ export const DocumentTools: React.FC<DocumentToolsProps> = ({
     }
   }, [initialTab]);
 
+  const primaryFile = initialFiles && initialFiles.length > 0 ? initialFiles[0] : null;
+
   return (
     <div className="w-full max-w-7xl mx-auto space-y-10 select-none animate-in fade-in duration-150">
       {/* Render Selected Standalone Tool Page */}
       <div className="w-full">
         {activeTool === 'pan-photo-resize' && (
-          <PanPhotoResizer onNotify={onNotify} />
+          <PanPhotoResizer onNotify={onNotify} initialFile={primaryFile} />
         )}
         {activeTool === 'signature-resize' && (
           <SignatureResizer onNotify={onNotify} />

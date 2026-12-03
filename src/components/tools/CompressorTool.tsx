@@ -43,6 +43,8 @@ import { embedJpegDpi } from '../../utils/jpegDpi';
 import { CanvasEngine } from '../../core/engine/CanvasEngine';
 import { copyImageToClipboard, shareFileOrBlob } from '../../utils/clipboardAndShare';
 import { MobileStickyBar } from './common/MobileStickyBar';
+import { WorkbenchHeader } from './common/WorkbenchHeader';
+import { SendToToolBar } from './common/SendToToolBar';
 
 interface CompressorToolProps {
   onNotify?: (title: string, desc?: string, type?: 'success' | 'error' | 'info') => void;
@@ -894,13 +896,13 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
         </div>
       )}
 
-      {/* Compact Title Row */}
-      <div className="flex items-center justify-between gap-3 pt-0 pb-0.5">
-        <h1 className="text-base sm:text-lg font-bold tracking-tight text-zinc-950 dark:text-white leading-tight">
-          {customTitle || (initialTargetKb ? `Compress Image to ${initialTargetKb}KB` : 'Image Compressor')}
-          <span className="sr-only"> — Online Browser Tool</span>
-        </h1>
-      </div>
+      {/* Compact Top Workbench Header */}
+      <WorkbenchHeader
+        title={customTitle || (initialTargetKb ? `Compress Image to ${initialTargetKb}KB` : 'Image Compressor')}
+        onReset={handleReset}
+        onReplace={() => workspaceFileInputRef.current?.click()}
+        replaceLabel="Change image"
+      />
 
       {/* Main Grid: Left Comparison Preview / Right Stacked Cards (Equal Height) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4 items-stretch">
@@ -933,35 +935,6 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
                     <span className="font-semibold">{formatFileSize(sourceImage.originalSize)}</span>
                   </div>
                 </div>
-              </div>
-
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={handleReset}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer border ${
-                    isDark
-                      ? 'border-zinc-750 bg-zinc-800 text-zinc-300 hover:text-white hover:bg-zinc-750'
-                      : 'border-zinc-200 bg-zinc-50 text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100'
-                  }`}
-                  title="Clear image and return to dropzone"
-                >
-                  <RefreshCw className="w-3 h-3 text-zinc-500" />
-                  <span>Reset</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => workspaceFileInputRef.current?.click()}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer border ${
-                    isDark
-                      ? 'border-zinc-700 bg-zinc-800 text-zinc-200 hover:bg-zinc-750'
-                      : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100'
-                  }`}
-                >
-                  <UploadCloud className="w-3 h-3 text-zinc-500" />
-                  <span>Replace</span>
-                </button>
               </div>
             </div>
 
@@ -1353,8 +1326,8 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
             </div>
           </div>
 
-          {/* Primary Action: Download Button (Clean Flat UI/UX Designer CTA) */}
-          <div className="pt-2 shrink-0">
+          {/* Primary Action: Download Button + Tool Pipeline */}
+          <div className="pt-2 space-y-2.5 shrink-0">
               <button
                 type="button"
                 disabled={!compressedResult || isProcessing}
@@ -1373,6 +1346,26 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
                   </>
                 )}
               </button>
+
+              <SendToToolBar
+                currentToolId="compressor"
+                disabled={!compressedResult || isProcessing}
+                getFiles={() => {
+                  if (!compressedResult || !sourceImage) return null;
+                  const baseName = sourceImage.name.replace(/\.[^/.]+$/, '');
+                  const ext =
+                    compressedResult.format === 'image/webp'
+                      ? 'webp'
+                      : compressedResult.format === 'image/png'
+                        ? 'png'
+                        : 'jpg';
+                  return [
+                    new File([compressedResult.blob], `${baseName}-compressed.${ext}`, {
+                      type: compressedResult.format,
+                    }),
+                  ];
+                }}
+              />
             </div>
           </div>
         </div>

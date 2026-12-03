@@ -29,6 +29,8 @@ import {
   isShareSupported,
 } from '../../utils/clipboardAndShare';
 import { MobileStickyBar } from './common/MobileStickyBar';
+import { WorkbenchHeader } from './common/WorkbenchHeader';
+import { SendToToolBar } from './common/SendToToolBar';
 
 interface CropRotateToolProps {
   onNotify: (title: string, desc?: string, type?: 'success' | 'error' | 'info') => void;
@@ -123,6 +125,7 @@ export const CropRotateTool: React.FC<CropRotateToolProps> = ({ onNotify, initia
 
   // Processing & Live Preview
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
+  const [isCopied, setIsCopied] = useState<boolean>(false);
   const [uploadingFileMeta, setUploadingFileMeta] = useState<{ name: string; size: number } | null>(null);
   const [previewBlobUrl, setPreviewBlobUrl] = useState<string | null>(null);
   const [previewSizeBytes, setPreviewSizeBytes] = useState<number | null>(null);
@@ -905,7 +908,8 @@ export const CropRotateTool: React.FC<CropRotateToolProps> = ({ onNotify, initia
     }
     const ok = await copyImageToClipboard(blob);
     if (ok.success) {
-      onNotify('Copied to Clipboard', 'Cropped image copied. You can now paste (Ctrl+V) it anywhere.', 'success');
+      setIsCopied(true);
+      setTimeout(() => setIsCopied(false), 1500);
     } else {
       onNotify('Copy Failed', ok.error || 'Your browser could not copy image directly to clipboard.', 'error');
     }
@@ -952,15 +956,6 @@ export const CropRotateTool: React.FC<CropRotateToolProps> = ({ onNotify, initia
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName?.toLowerCase();
       if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-
-      if (e.key === 'n' || e.key === 'N' || e.key === 'Escape') {
-        if (sourceImage) {
-          e.preventDefault();
-          handleFullReset();
-          onNotify('Reset', 'Cleared image.', 'info');
-          return;
-        }
-      }
 
       if (e.key === 'r' || e.key === 'R') {
         if (sourceImage) {
@@ -1110,37 +1105,14 @@ export const CropRotateTool: React.FC<CropRotateToolProps> = ({ onNotify, initia
         }}
       />
 
-      {/* Hero Title & Action Bar Row (Ultra-Compact Viewport-Safe) */}
-      <div className="flex items-center justify-between gap-3 pt-0 pb-0.5">
-        <div className="flex items-center gap-2">
-          <h1 className="text-base sm:text-lg font-bold tracking-tight text-zinc-950 dark:text-white leading-tight">
-            Crop & Rotate Tool
-          </h1>
-          <span className="hidden sm:inline-block text-zinc-300 dark:text-zinc-700">·</span>
-          <p className="text-xs text-zinc-500 dark:text-zinc-400 hidden sm:inline-block">
-            Crop and rotate orientation with real-time in-browser canvas.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={handleResetAdjustments}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-750 text-xs font-medium text-zinc-700 dark:text-zinc-300 transition-colors cursor-pointer"
-          >
-            <RefreshCw className="w-3 h-3 text-zinc-500" />
-            <span>Reset Crop</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-750 text-xs font-medium text-zinc-800 dark:text-zinc-200 transition-colors shadow-2xs cursor-pointer"
-          >
-            <UploadCloud className="w-3.5 h-3.5 text-zinc-500" />
-            <span>Change image</span>
-          </button>
-        </div>
-      </div>
+      {/* Compact Top Workbench Header */}
+      <WorkbenchHeader
+        title="Crop & Rotate Tool"
+        onReset={handleResetAdjustments}
+        resetLabel="Reset Crop"
+        onReplace={() => fileInputRef.current?.click()}
+        replaceLabel="Change image"
+      />
 
       {/* Main Grid: Left Interactive Stage (8 cols) / Right Controls & Single CTA (4 cols) - Equal Height */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4 items-stretch">
@@ -1294,11 +1266,8 @@ export const CropRotateTool: React.FC<CropRotateToolProps> = ({ onNotify, initia
             </div>
 
             {/* Quick Action footer inside left card */}
-            <div className="flex flex-wrap items-center justify-between text-xs text-zinc-500 px-0.5 pt-0.5 gap-2">
-              <span className="flex items-center gap-1 text-[10px] font-mono text-zinc-400">
-                <ShieldCheck className="w-3 h-3 text-emerald-500" />
-                <span>Zero Server Latency · 100% Client-Side Canvas</span>
-              </span>
+            <div className="flex items-center justify-end text-xs text-zinc-500 px-0.5 pt-0.5 gap-2">
+              <span className="sr-only">Processed locally in browser</span>
 
               <div className="flex items-center gap-1.5">
                 <button
@@ -1311,8 +1280,8 @@ export const CropRotateTool: React.FC<CropRotateToolProps> = ({ onNotify, initia
                       : 'bg-zinc-100 text-zinc-700 hover:text-zinc-900 hover:bg-zinc-200'
                   }`}
                 >
-                  <Copy className="w-3 h-3 text-blue-500" />
-                  <span>Copy</span>
+                  <Copy className="w-3 h-3 text-zinc-500" />
+                  <span>{isCopied ? 'Copied' : 'Copy'}</span>
                 </button>
 
                 {isShareSupported() && (
@@ -1554,8 +1523,8 @@ export const CropRotateTool: React.FC<CropRotateToolProps> = ({ onNotify, initia
             )}
             </div>
 
-            {/* Primary Action Button: Crop & Download (Red Brand CTA) */}
-            <div className="pt-2 shrink-0">
+            {/* Primary Action Button: Crop & Download + Tool Pipeline */}
+            <div className="pt-2 space-y-2.5 shrink-0">
               <button
                 type="button"
                 disabled={isProcessing}
@@ -1577,6 +1546,29 @@ export const CropRotateTool: React.FC<CropRotateToolProps> = ({ onNotify, initia
                   </>
                 )}
               </button>
+
+              <SendToToolBar
+                currentToolId="cropper"
+                disabled={isProcessing}
+                getFiles={async () => {
+                  if (!lastCroppedBlob) {
+                    await updateCropPreview();
+                  }
+                  if (!lastCroppedBlob || !sourceImage) return null;
+                  const baseName = sourceImage.name.replace(/\.[^/.]+$/, '');
+                  const ext =
+                    outputFormat === 'image/png'
+                      ? 'png'
+                      : outputFormat === 'image/webp'
+                        ? 'webp'
+                        : 'jpg';
+                  return [
+                    new File([lastCroppedBlob], `${baseName}-cropped-${cropPixelW}x${cropPixelH}.${ext}`, {
+                      type: outputFormat,
+                    }),
+                  ];
+                }}
+              />
             </div>
           </div>
         </div>
