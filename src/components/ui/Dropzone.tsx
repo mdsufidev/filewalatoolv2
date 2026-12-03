@@ -156,34 +156,13 @@ export const Dropzone: React.FC<DropzoneProps> = ({
         />
 
         {isLoading || uploadingMeta ? (
-          <div className="flex flex-col items-center text-center max-w-md animate-in fade-in duration-200 py-1">
-            <div
-              className={`rounded-xl border flex items-center justify-center transition-colors mb-3 relative ${
-                compact ? 'w-10 h-10' : 'w-12 h-12'
-              } bg-red-500/10 dark:bg-red-500/20 border-red-500/30 text-red-600 dark:text-red-400`}
-            >
-              <Loader2 className={`${compact ? 'w-5 h-5' : 'w-6 h-6'} animate-spin`} />
-              <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-red-500 rounded-full animate-ping" />
-            </div>
-
-            <div className="space-y-1">
-              <div className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold uppercase tracking-wider text-red-600 dark:text-red-400">
-                <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
-                <span>Loading into browser memory...</span>
-              </div>
-              <h4 className="text-sm font-semibold truncate max-w-[280px] sm:max-w-xs text-zinc-900 dark:text-zinc-100">
-                {uploadingMeta?.name || 'Selected file'}
-              </h4>
-              {uploadingMeta?.size ? (
-                <p className="text-[11px] font-mono text-zinc-400">
-                  {(uploadingMeta.size / (1024 * 1024)).toFixed(2)} MB · 100% Client-Side RAM
-                </p>
-              ) : null}
-            </div>
-
-            <div className="w-44 sm:w-52 h-1.5 bg-zinc-200 dark:bg-zinc-800 rounded-full overflow-hidden mt-3 relative">
-              <div className="h-full bg-red-600 rounded-full w-full animate-pulse transition-all duration-300" />
-            </div>
+          <div className="flex flex-col items-center justify-center space-y-2.5 max-w-sm animate-in fade-in duration-150">
+            <Loader2 className={`${compact ? 'w-5 h-5' : 'w-6 h-6'} animate-spin text-zinc-500 dark:text-zinc-400`} />
+            {uploadingMeta?.name && (
+              <p className="text-xs font-medium truncate max-w-[260px] text-zinc-600 dark:text-zinc-400">
+                {uploadingMeta.name}
+              </p>
+            )}
           </div>
         ) : (
           <div className="flex flex-col items-center text-center max-w-md">

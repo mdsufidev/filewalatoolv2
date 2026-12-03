@@ -20,6 +20,7 @@ import { getToolRouteUrl, getCategoryRouteUrl, resolveRouteFromUrl } from '../..
 import { DetectedToolTarget, DetectedFileSummary } from '../../utils/fileTypeDetector';
 import { useLanguage } from '../../core/languageContext';
 import { useToast } from '../../core/toastContext';
+import { useFileTransfer } from '../../core/fileTransferContext';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -35,6 +36,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [isShortcutsHelpOpen, setIsShortcutsHelpOpen] = useState(false);
   const { showToast } = useToast();
+  const { setPendingFiles } = useFileTransfer();
   const [toolSelectorData, setToolSelectorData] = useState<{
     files: File[];
     summary: DetectedFileSummary;
@@ -48,7 +50,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  // Determine active section from pathname
+  // Determine active section and whether user is inside a specific tool route
+  const isOnToolPage = useMemo<boolean>(() => {
+    if (!pathname || pathname === '/') return false;
+    return Boolean(resolveRouteFromUrl(pathname).activeTool);
+  }, [pathname]);
+
   const activeSection = useMemo<MainNavSection | null>(() => {
     if (!pathname || pathname === '/') return null;
     if (pathname.startsWith('/image-tools')) return 'image-tools';
@@ -90,17 +97,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const handleLaunchTarget = useCallback((target: DetectedToolTarget, files: File[]) => {
     setToolSelectorData(null);
+    setPendingFiles(files);
     const url = getToolRouteUrl(target.section, target.subToolId);
     router.push(url);
-    const name = files[0]?.name || 'document';
-    showToast(
-      'success',
-      `Launched ${target.name}`,
-      `Loaded "${name}" (${files.length} file${files.length > 1 ? 's' : ''}) directly into workspace.`
-    );
-  }, [router, showToast]);
+  }, [router, setPendingFiles]);
 
-  // Global File Drop Setup
+  // Global File Drop Setup (disabled inside individual tool workspaces so local drops never hijack)
   const handleFilesDropped = useCallback((files: File[], summary: DetectedFileSummary) => {
     setToolSelectorData({ files, summary });
   }, []);
@@ -116,7 +118,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const { isDragging, detectedSummary, droppedFiles, cancelDrop } = useGlobalFileDrop({
     onFilesDropped: handleFilesDropped,
-    disabled: isAnyModalOpen,
+    disabled: isAnyModalOpen || isOnToolPage,
   });
 
   // Global Keyboard Shortcuts

@@ -201,11 +201,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           {/* Desktop Direct Links: Govt & Exam Forms & Image Tools */}
           <div className="hidden md:flex items-center gap-5 lg:gap-7 h-full">
             {/* Govt & Exam Forms */}
-            <div
-              className="relative flex items-center h-full"
-              onMouseEnter={() => handleMouseEnterCategory('document-tools')}
-              onMouseLeave={handleMouseLeaveCategory}
-            >
+            <div className="relative flex items-center h-full">
               <a
                 href="/document-tools"
                 onClick={(e) => {
@@ -223,11 +219,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
 
             {/* Image Tools */}
-            <div
-              className="relative flex items-center h-full"
-              onMouseEnter={() => handleMouseEnterCategory('image-tools')}
-              onMouseLeave={handleMouseLeaveCategory}
-            >
+            <div className="relative flex items-center h-full">
               <a
                 href="/image-tools"
                 onClick={(e) => {
@@ -433,11 +425,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         {/* ALL TOOLS DROPDOWN (Desktop: 2-Card Cascading Flyout, Mobile: Floating Card) */}
         {/* ========================================================= */}
         {isMasterNavOpen && (
-          <div
-            className="absolute top-full right-3 sm:right-6 lg:right-8 pt-2 z-50 animate-in fade-in-0 zoom-in-95 duration-150"
-            onMouseEnter={handleMenuMouseEnter}
-            onMouseLeave={handleMouseLeaveCategory}
-          >
+          <div className="absolute top-full right-3 sm:right-6 lg:right-8 pt-2 z-50 animate-in fade-in-0 zoom-in-95 duration-150">
             <MasterDetailNavMenu
               initialCategory={masterNavCategory}
               activeToolId={activeToolId}

@@ -126,6 +126,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isDragOver, setIsDragOver] = useState<boolean>(false);
   const [isWorkspaceDragOver, setIsWorkspaceDragOver] = useState<boolean>(false);
+  const [isCopied, setIsCopied] = useState<boolean>(false);
 
   // File input ref
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -187,7 +188,6 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
 
     if (isHeic) {
       setIsProcessing(true);
-      onNotify?.('Decoding iPhone Photo', 'Converting HEIC in local browser RAM...', 'info');
       try {
         const jpegBlob = await convertHeicToJpeg(file);
         const convertedFile = new File(
@@ -275,10 +275,6 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
 
       setUploadingFileMeta(null);
       setIsProcessing(false);
-      // Defer toast so root App re-render does not collide with workspace CSS entry animation
-      setTimeout(() => {
-        onNotify?.('Image Loaded', `${file.name} (${formatFileSize(file.size)}) ready to compress.`, 'info');
-      }, 300);
     } catch (err: any) {
       setUploadingFileMeta(null);
       setIsProcessing(false);
@@ -319,8 +315,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
     isInitialCompressRef.current = true;
     if (fileInputRef.current) fileInputRef.current.value = '';
     if (workspaceFileInputRef.current) workspaceFileInputRef.current.value = '';
-    onNotify?.('Reset', 'Cleared loaded image and cache.', 'info');
-  }, [revokeTrackedUrl, onNotify]);
+  }, [revokeTrackedUrl]);
 
   // Robust HTML5 Canvas client-side compression engine with race-condition guard
   const executeCompression = useCallback(async () => {
@@ -553,14 +548,6 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
 
       setCompressedResult(resultObj);
       setIsProcessing(false);
-
-      if (wasDownscaled) {
-        onNotify?.(
-          'Dimensions Auto-Adjusted',
-          `Resolution reduced to ${targetW}×${targetH}px to strictly meet the ${targetKb} KB limit.`,
-          'info'
-        );
-      }
     } catch (err: unknown) {
       if (currentTaskId !== executionIdRef.current) return;
       setIsProcessing(false);
@@ -613,11 +600,9 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
       toolId: 'compressor',
       toolSection: 'image-tools',
     });
+  }, [compressedResult, sourceImage]);
 
-    onNotify?.('Downloaded', `Saved ${filename} (${formatFileSize(compressedResult.size)})`, 'success');
-  }, [compressedResult, sourceImage, onNotify]);
-
-  // Copy compressed image to clipboard
+  // Copy compressed image to clipboard (inline button state, no popup toast)
   const handleCopyToClipboard = useCallback(async () => {
     if (!compressedResult) return;
     const res = await copyImageToClipboard(compressedResult.blob, {
@@ -625,7 +610,8 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
       height: compressedResult.height,
     });
     if (res.success) {
-      onNotify?.('Copied to Clipboard', 'Compressed image copied to clipboard!', 'success');
+      setIsCopied(true);
+      setTimeout(() => setIsCopied(false), 1500);
     } else {
       onNotify?.('Copy Failed', res.error || 'Clipboard copy not supported in this browser.', 'error');
     }
@@ -636,16 +622,13 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
     if (!compressedResult || !sourceImage) return;
     const ext = compressedResult.format === 'image/webp' ? 'webp' : compressedResult.format === 'image/png' ? 'png' : 'jpg';
     const filename = `compressed-${sourceImage.name.replace(/\.[^/.]+$/, '')}.${ext}`;
-    const shared = await shareFileOrBlob({
+    await shareFileOrBlob({
       blob: compressedResult.blob,
       filename,
       title: 'Compressed Image',
       text: `Compressed image (${formatFileSize(compressedResult.size)}) via FileWala`,
     });
-    if (shared.shared) {
-      onNotify?.('Shared Successfully', '', 'success');
-    }
-  }, [compressedResult, sourceImage, onNotify]);
+  }, [compressedResult, sourceImage]);
 
   // Load a crisp sample test image
   const handleLoadSample = useCallback(() => {
@@ -835,30 +818,13 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
             />
 
             {uploadingFileMeta || isProcessing ? (
-              <div className="flex flex-col items-center justify-center space-y-3 max-w-sm animate-in fade-in duration-200">
-                <div className="relative w-12 h-12 rounded-2xl bg-red-500/10 dark:bg-red-500/20 text-red-600 dark:text-red-400 flex items-center justify-center border border-red-500/30">
-                  <Loader2 className="w-6 h-6 animate-spin text-red-600 dark:text-red-400" />
-                  <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-red-500 rounded-full animate-ping" />
-                </div>
-
-                <div className="space-y-1 text-center">
-                  <div className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold uppercase tracking-wider text-red-600 dark:text-red-400">
-                    <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
-                    <span>Loading into browser memory...</span>
-                  </div>
-                  <h3 className="text-sm font-semibold truncate max-w-[280px] sm:max-w-xs text-zinc-900 dark:text-zinc-100">
-                    {uploadingFileMeta?.name || 'Selected image'}
-                  </h3>
-                  {uploadingFileMeta?.size ? (
-                    <p className="text-[11px] font-mono text-zinc-400">
-                      {formatFileSize(uploadingFileMeta.size)} · 100% Client-Side RAM
-                    </p>
-                  ) : null}
-                </div>
-
-                <div className="w-48 sm:w-56 h-1.5 bg-zinc-100 dark:bg-zinc-800 rounded-full overflow-hidden relative">
-                  <div className="h-full bg-red-600 rounded-full w-full animate-pulse transition-all duration-300" />
-                </div>
+              <div className="flex flex-col items-center justify-center space-y-2.5 max-w-sm animate-in fade-in duration-150">
+                <Loader2 className="w-6 h-6 animate-spin text-zinc-500 dark:text-zinc-400" />
+                {uploadingFileMeta?.name && (
+                  <p className="text-xs font-medium truncate max-w-[260px] text-zinc-600 dark:text-zinc-400">
+                    {uploadingFileMeta.name}
+                  </p>
+                )}
               </div>
             ) : (
               <div className="flex flex-col items-center justify-center space-y-2.5 max-w-sm">
@@ -1010,11 +976,9 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
               }}
             >
               {isProcessing && (
-                <div className="absolute inset-0 z-20 bg-zinc-950/60 backdrop-blur-xs flex flex-col items-center justify-center space-y-3">
-                  <div className="w-8 h-8 border-2 border-red-500 border-t-transparent rounded-full animate-spin" />
-                  <span className="text-xs font-mono font-medium text-zinc-200 bg-zinc-900 px-3 py-1 rounded-md">
-                    Compressing image...
-                  </span>
+                <div className="absolute top-2.5 right-2.5 z-20 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-zinc-900/80 text-zinc-100 backdrop-blur-xs pointer-events-none">
+                  <Loader2 className="w-3 h-3 animate-spin text-red-400" />
+                  <span>Updating...</span>
                 </div>
               )}
 
@@ -1044,7 +1008,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
                   }`}
                 >
                   <Copy className="w-3 h-3 text-zinc-500" />
-                  <span>Copy</span>
+                  <span>{isCopied ? 'Copied' : 'Copy'}</span>
                 </button>
 
                 {typeof navigator !== 'undefined' && 'share' in navigator && (
@@ -1162,6 +1126,12 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
                 <span>Larger than original. Lower quality or switch to WebP.</span>
               </div>
             ) : null}
+
+            {compressedResult?.wasDownscaled && (
+              <div className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400 pt-0.5">
+                Auto-scaled to {compressedResult.width}×{compressedResult.height} px to meet {targetKb} KB
+              </div>
+            )}
           </div>
 
           {/* Card 2: Settings */}

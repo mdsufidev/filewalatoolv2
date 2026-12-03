@@ -28,12 +28,12 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const showToast = useCallback(
     (type: 'success' | 'error' | 'info', title: string, description?: string) => {
       const id = Date.now().toString() + Math.random().toString(36).slice(2, 6);
-      setToasts((prev) => [...prev.slice(-3), { id, type, title, description }]);
+      setToasts((prev) => [...prev.slice(-1), { id, type, title, description }]);
 
-      // Auto-dismiss after 4 seconds
+      // Auto-dismiss after 3.5 seconds
       const timer = setTimeout(() => {
         dismissToast(id);
-      }, 4000);
+      }, 3500);
       timersRef.current.set(id, timer);
     },
     [dismissToast]

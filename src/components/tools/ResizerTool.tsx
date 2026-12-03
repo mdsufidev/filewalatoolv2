@@ -773,30 +773,13 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile 
             />
 
             {uploadingFileMeta || isProcessing ? (
-              <div className="flex flex-col items-center justify-center space-y-3 max-w-sm animate-in fade-in duration-200">
-                <div className="relative w-12 h-12 rounded-2xl bg-blue-500/10 dark:bg-blue-500/20 text-blue-600 dark:text-blue-400 flex items-center justify-center border border-blue-500/30">
-                  <Loader2 className="w-6 h-6 animate-spin text-blue-600 dark:text-blue-400" />
-                  <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-blue-500 rounded-full animate-ping" />
-                </div>
-
-                <div className="space-y-1 text-center">
-                  <div className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">
-                    <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
-                    <span>Loading into browser memory...</span>
-                  </div>
-                  <h3 className="text-sm font-semibold truncate max-w-[280px] sm:max-w-xs text-zinc-900 dark:text-zinc-100">
-                    {uploadingFileMeta?.name || 'Selected image'}
-                  </h3>
-                  {uploadingFileMeta?.size ? (
-                    <p className="text-[11px] font-mono text-zinc-400">
-                      {formatBytes(uploadingFileMeta.size)} · 100% Client-Side RAM
-                    </p>
-                  ) : null}
-                </div>
-
-                <div className="w-48 sm:w-56 h-1.5 bg-zinc-100 dark:bg-zinc-800 rounded-full overflow-hidden relative">
-                  <div className="h-full bg-blue-600 rounded-full w-full animate-pulse transition-all duration-300" />
-                </div>
+              <div className="flex flex-col items-center justify-center space-y-2.5 max-w-sm animate-in fade-in duration-150">
+                <Loader2 className="w-6 h-6 animate-spin text-zinc-500 dark:text-zinc-400" />
+                {uploadingFileMeta?.name && (
+                  <p className="text-xs font-medium truncate max-w-[260px] text-zinc-600 dark:text-zinc-400">
+                    {uploadingFileMeta.name}
+                  </p>
+                )}
               </div>
             ) : (
               <div className="flex flex-col items-center justify-center space-y-2.5 max-w-sm">

@@ -6,6 +6,7 @@ import { Loader2 } from 'lucide-react';
 import { AppErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { Breadcrumbs } from '@/components/navigation/Breadcrumbs';
 import { useToast } from '@/core/toastContext';
+import { useFileTransfer } from '@/core/fileTransferContext';
 import { ALL_TOOLS } from '@/core/toolsData';
 import type { OptimizerToolId } from '@/components/tools/ImageToolsWrapper';
 import type { PdfToolId } from '@/components/tools/PdfTools';
@@ -76,12 +77,27 @@ export function ToolWorkspace({
   const [pendingFiles, setPendingFiles] = useState<File[] | null>(initialFiles);
   const [isMounted, setIsMounted] = useState(false);
   const { onNotify: contextNotify } = useToast();
-  const notify = onNotify || contextNotify;
+  const { consumePendingFiles } = useFileTransfer();
+  const baseNotify = onNotify || contextNotify;
+  const notify = useCallback(
+    (title: string, desc?: string, type: 'success' | 'error' | 'info' = 'info') => {
+      // Suppress redundant info/success toasts inside active tools; surface genuine errors only
+      if (type !== 'error') return;
+      baseNotify(title, desc, type);
+    },
+    [baseNotify]
+  );
   const matchedTool = ALL_TOOLS.find((t) => t.subToolId === subToolId || t.id === subToolId);
 
   useEffect(() => {
     setIsMounted(true);
-  }, []);
+    if (!initialFiles) {
+      const transferred = consumePendingFiles();
+      if (transferred && transferred.length > 0) {
+        setPendingFiles(transferred);
+      }
+    }
+  }, [consumePendingFiles, initialFiles]);
 
   const handleClearFiles = useCallback(() => {
     setPendingFiles(null);
