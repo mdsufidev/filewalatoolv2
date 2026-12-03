@@ -788,14 +788,14 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
 
         {/* Error notification if any */}
         {errorMessage && (
-          <div className="max-w-[770px] mx-auto p-2.5 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-500 text-xs flex items-center gap-2">
+          <div className="max-w-[700px] mx-auto p-2.5 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-500 text-xs flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{errorMessage}</span>
           </div>
         )}
 
-        {/* Minimalist 2D Flat Dropzone (UI/UX Designer Proportion) */}
-        <div className="w-full max-w-[770px] mx-auto">
+        {/* Minimalist 2D Flat Dropzone (Matched to Resizer Dropzone Box: 700px × 280px) */}
+        <div className="w-full max-w-[700px] mx-auto">
           <div
             onDragOver={handleDragOver}
             onDragLeave={handleDragLeave}
@@ -809,7 +809,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
               }
             }}
             aria-label="Upload image to compress"
-            className={`relative group border-2 border-dashed rounded-2xl h-[200px] sm:h-[220px] flex flex-col items-center justify-center p-6 text-center cursor-pointer transition-all duration-150 select-none outline-none ${
+            className={`relative group border-2 border-dashed rounded-2xl h-[240px] sm:h-[260px] lg:h-[280px] flex flex-col items-center justify-center p-5 text-center cursor-pointer transition-all duration-150 select-none outline-none ${
               isDragOver
                 ? isDark
                   ? 'border-red-500 bg-red-500/10'
