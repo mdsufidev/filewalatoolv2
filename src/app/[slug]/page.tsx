@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { resolveRouteFromUrl } from '@/core/urlRoutes';
 import { getFlagshipSeoForTool } from '@/core/flagshipSeoData';
+import { getImageToolContent } from '@/core/imageToolsContent';
 import { ALL_TOOLS } from '@/core/toolsData';
 import { ToolWorkspace } from '@/components/tools/ToolWorkspace';
 
@@ -60,7 +61,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   if (!resolved.activeTool) {
     return {
-      title: 'Tool Not Found | FileWala Tool',
+      title: 'Tool Not Found',
     };
   }
 
@@ -68,7 +69,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const seo = getFlagshipSeoForTool(section, subToolId);
   const matchedTool = ALL_TOOLS.find((t) => t.subToolId === subToolId || t.id === subToolId);
 
-  const title = seo?.title || `${matchedTool?.name || subToolId} - Free In-Browser Tool | FileWala`;
+  const rawTitle = seo?.title || `${matchedTool?.name || subToolId} - Free In-Browser Tool | FileWala`;
   const description =
     seo?.description ||
     matchedTool?.description ||
@@ -76,13 +77,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const canonicalUrl = seo?.canonicalUrl || `https://www.filewalatool.com/${slug}`;
 
   return {
-    title,
+    title: /filewala/i.test(rawTitle) ? { absolute: rawTitle } : rawTitle,
     description,
     alternates: {
       canonical: canonicalUrl,
     },
     openGraph: {
-      title,
+      title: rawTitle,
       description,
       url: canonicalUrl,
       images: [
@@ -90,13 +91,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
           url: '/og-image.png',
           width: 1200,
           height: 630,
-          alt: `${title} - FileWala Tool`,
+          alt: rawTitle,
         },
       ],
     },
     twitter: {
       card: 'summary_large_image',
-      title,
+      title: rawTitle,
       description,
       images: ['/og-image.png'],
     },
@@ -113,6 +114,12 @@ export default async function ToolPage({ params }: Props) {
 
   const { section, subToolId } = resolved.activeTool;
   const seo = getFlagshipSeoForTool(section, subToolId);
+  const matchedTool = ALL_TOOLS.find((t) => t.subToolId === subToolId || t.id === subToolId);
+  const imageContent = section === 'image-tools' || section === 'convert' ? getImageToolContent(slug) : undefined;
+
+  const displayName = matchedTool?.name || seo?.toolName || slug.replace(/-/g, ' ');
+  const summaryText = seo?.intro || imageContent?.whatItDoes || matchedTool?.description;
+  const faqs = seo?.faqs?.length ? seo.faqs : imageContent?.faqs || [];
 
   return (
     <main className="min-h-screen">
@@ -123,6 +130,30 @@ export default async function ToolPage({ params }: Props) {
         />
       )}
       <ToolWorkspace section={section} subToolId={subToolId} />
+
+      {(summaryText || faqs.length > 0) && (
+        <section className="w-full max-w-3xl mx-auto px-4 pb-8">
+          <details className="group rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/40">
+            <summary className="flex items-center justify-between px-4 py-2.5 text-xs font-medium text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 cursor-pointer list-none [&::-webkit-details-marker]:hidden select-none">
+              <span>About {displayName} &amp; FAQs</span>
+              <span className="text-[11px] text-zinc-400 transition-transform group-open:rotate-180">▾</span>
+            </summary>
+            <div className="px-4 pb-4 pt-2.5 border-t border-zinc-200/60 dark:border-zinc-800/60 space-y-3 text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
+              {summaryText && <p>{summaryText}</p>}
+              {faqs.length > 0 && (
+                <div className="space-y-2.5 pt-1">
+                  {faqs.map((faq, idx) => (
+                    <div key={idx}>
+                      <h2 className="font-semibold text-zinc-800 dark:text-zinc-200">{faq.question}</h2>
+                      <p className="mt-0.5">{faq.answer}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </details>
+        </section>
+      )}
     </main>
   );
 }

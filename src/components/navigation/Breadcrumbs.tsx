@@ -3,6 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { ALL_TOOLS } from '@/core/toolsData';
+import { getToolRouteUrl } from '@/core/urlRoutes';
 
 interface BreadcrumbsProps {
   section: 'image-tools' | 'pdf-tools' | 'convert' | 'document-tools';
@@ -20,6 +21,7 @@ export const Breadcrumbs: React.FC<BreadcrumbsProps> = ({ section, subToolId }) 
   const sectionMeta = SECTION_LABELS[section] || { label: 'Tools', href: '/tools' };
   const matchedTool = ALL_TOOLS.find((t) => t.subToolId === subToolId || t.id === subToolId);
   const toolName = matchedTool?.name || subToolId.replace(/-/g, ' ');
+  const toolPath = getToolRouteUrl(section, subToolId);
 
   const breadcrumbSchema = {
     '@context': 'https://schema.org',
@@ -41,7 +43,7 @@ export const Breadcrumbs: React.FC<BreadcrumbsProps> = ({ section, subToolId }) 
         '@type': 'ListItem',
         position: 3,
         name: toolName,
-        item: `https://www.filewalatool.com/${subToolId}`,
+        item: `https://www.filewalatool.com${toolPath}`,
       },
     ],
   };

@@ -1,11 +1,12 @@
 'use client';
 
-import React, { Suspense, useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import dynamic from 'next/dynamic';
 import { Loader2 } from 'lucide-react';
 import { AppErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { Breadcrumbs } from '@/components/navigation/Breadcrumbs';
 import { useToast } from '@/core/toastContext';
+import { ALL_TOOLS } from '@/core/toolsData';
 import type { OptimizerToolId } from '@/components/tools/ImageToolsWrapper';
 import type { PdfToolId } from '@/components/tools/PdfTools';
 import type { ConverterToolId } from '@/components/tools/FormatConverterSuite';
@@ -67,8 +68,14 @@ export function ToolWorkspace({
   onNotify,
 }: ToolWorkspaceProps) {
   const [pendingFiles, setPendingFiles] = useState<File[] | null>(initialFiles);
+  const [isMounted, setIsMounted] = useState(false);
   const { onNotify: contextNotify } = useToast();
   const notify = onNotify || contextNotify;
+  const matchedTool = ALL_TOOLS.find((t) => t.subToolId === subToolId || t.id === subToolId);
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
 
   const handleClearFiles = useCallback(() => {
     setPendingFiles(null);
@@ -77,6 +84,11 @@ export function ToolWorkspace({
   return (
     <div className="w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-5">
       <Breadcrumbs section={section} subToolId={subToolId} />
+      {!isMounted && (
+        <h1 className="sr-only">
+          {matchedTool?.name || subToolId.replace(/-/g, ' ')}
+        </h1>
+      )}
       <AppErrorBoundary fallbackTitle="Tool Engine Error">
         {section === 'image-tools' && (
           <ImageToolsWrapper
