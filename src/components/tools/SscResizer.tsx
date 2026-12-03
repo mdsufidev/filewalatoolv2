@@ -671,69 +671,27 @@ export const SscResizer: React.FC<SscResizerProps> = ({
   ------------------------------------------------------------- */
   if (!imageElement) {
     return (
-      <div className="w-full max-w-6xl mx-auto space-y-2 sm:space-y-2.5 animate-in fade-in duration-200 select-none">
-        <div className="space-y-3 sm:space-y-3.5">
-          {/* Header Section */}
-          <div className="text-center space-y-1 max-w-lg mx-auto">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-medium uppercase tracking-wider text-zinc-600 dark:text-zinc-400 bg-zinc-100 dark:bg-zinc-800">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-              <span>SSC.gov.in Official Specs</span>
-            </div>
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
-              SSC Photo &amp; Signature Resizer
-            </h1>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400 max-w-sm mx-auto leading-relaxed">
-              Format official SSC photos (20–50 KB) and signatures (10–20 KB) with guaranteed portal pass.
-            </p>
-          </div>
-
-          {/* Photo vs Signature Toggle Bar */}
-          <div className="flex justify-center">
-            <div className="inline-flex items-center gap-1 p-0.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 border border-zinc-200/90 dark:border-zinc-700">
-              <button
-                type="button"
-                onClick={() => handleSwitchType('photo')}
-                className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer ${
-                  itemType === 'photo'
-                    ? 'bg-white dark:bg-zinc-900 text-zinc-950 dark:text-white font-semibold shadow-xs'
-                    : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'
-                }`}
-              >
-                <Camera className="w-3.5 h-3.5" />
-                <span>Photo (20–50 KB)</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSwitchType('signature')}
-                className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer ${
-                  itemType === 'signature'
-                    ? 'bg-white dark:bg-zinc-900 text-zinc-950 dark:text-white font-semibold shadow-xs'
-                    : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'
-                }`}
-              >
-                <PenTool className="w-3.5 h-3.5" />
-                <span>Signature (10–20 KB)</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Direct Dropzone */}
-          <div className="max-w-[700px] mx-auto">
-            <Dropzone
-              onFilesSelected={handleFileSelected}
-              accept="image/*"
-              multiple={false}
-              title={`Upload SSC ${itemType === 'photo' ? 'Photograph' : 'Signature'}`}
-              description="Drag & drop or click to browse. Automatically formats to official SSC standards."
-              className="h-[230px] sm:h-[260px] lg:h-[280px]"
-            />
-          </div>
+      <div className="w-full max-w-6xl mx-auto space-y-3 sm:space-y-3.5 animate-in fade-in duration-200 select-none">
+        <div className="text-center">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
+            SSC Photo &amp; Signature Resizer
+          </h1>
+          <p className="sr-only">
+            Format official SSC photos (20–50 KB) and signatures (10–20 KB) with guaranteed portal pass.
+          </p>
         </div>
 
-        {/* Verified Guide */}
-        <div className="pt-2">
-          <GovToolGuideSection toolId="ssc-photo-signature" />
+        <div className="max-w-[700px] mx-auto">
+          <Dropzone
+            onFilesSelected={handleFileSelected}
+            accept="image/*"
+            multiple={false}
+            title={`Drop SSC ${itemType === 'photo' ? 'photo' : 'signature'} here or browse`}
+            description="Drag & drop or click to browse. Automatically formats to official SSC standards."
+          />
         </div>
+
+        <GovToolGuideSection toolId="ssc-photo-signature" />
       </div>
     );
   }

@@ -809,43 +809,14 @@ export const GovCompressor: React.FC<GovCompressorProps> = ({
   ------------------------------------------------------------- */
   if (!sourceFile) {
     return (
-      <div className="w-full max-w-6xl mx-auto space-y-3 sm:space-y-4 animate-in fade-in duration-200 select-none">
-        {/* Preset Target Tabs (Clean Pill Bar) */}
-        <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-          <div className="flex items-center gap-2">
-            <h1 className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-              {customTitle || 'General Gov Form Document Compressor'}
-            </h1>
-            <span className="text-[10px] font-mono text-zinc-400 hidden sm:inline-block">
-              PDF · JPG · PNG
-            </span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1">
-            {(Object.keys(GOV_PRESETS) as GovPortalPreset[]).map((presetKey, idx) => {
-              const isSelected = selectedPreset === presetKey;
-              const config = GOV_PRESETS[presetKey];
-              const shortcutKey = idx < 5 ? idx + 1 : null;
-              return (
-                <button
-                  key={presetKey}
-                  type="button"
-                  onClick={() => setSelectedPreset(presetKey)}
-                  className={`px-2 py-0.5 rounded text-[10px] font-mono transition-colors cursor-pointer flex items-center gap-1 ${
-                    isSelected
-                      ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 font-semibold'
-                      : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 hover:text-zinc-900 dark:hover:text-white'
-                  }`}
-                >
-                  {shortcutKey && (
-                    <kbd className="opacity-70">{shortcutKey}</kbd>
-                  )}
-                  <span>{config.name}</span>
-                </button>
-              );
-            })}
-          </div>
+      <div className="w-full max-w-6xl mx-auto space-y-3 sm:space-y-3.5 animate-in fade-in duration-200 select-none">
+        <div className="text-center">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
+            {customTitle || 'General Gov Form Document Compressor'}
+          </h1>
+          <p className="sr-only">
+            Compress PDF, JPG, or PNG documents under exact KB limits 100% locally in browser RAM.
+          </p>
         </div>
 
         {/* Clamped Direct Dropzone */}
@@ -854,16 +825,12 @@ export const GovCompressor: React.FC<GovCompressorProps> = ({
             onFilesSelected={handleFileSelected}
             accept="image/*,application/pdf"
             multiple={false}
-            title={`Upload Document to Compress Under ${maxKb} KB`}
+            title={`Drop PDF, JPG, or PNG here or browse`}
             description="Drag & drop PDF, JPG, or PNG. Processed 100% locally in browser RAM."
-            className="h-[230px] sm:h-[260px] lg:h-[280px]"
           />
         </div>
 
-        {/* Verified Guide */}
-        <div className="pt-2">
-          <GovToolGuideSection toolId="kb-resizer" />
-        </div>
+        <GovToolGuideSection toolId="kb-resizer" />
       </div>
     );
   }

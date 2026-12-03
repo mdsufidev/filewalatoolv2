@@ -243,34 +243,49 @@ export const RotatePdfTool: React.FC<RotatePdfToolProps> = ({ onNotify }) => {
   }, [file, rotateAllPages, handleSaveRotatedPdf]);
 
   return (
-    <div className="w-full max-w-6xl mx-auto space-y-2 sm:space-y-2.5 animate-in fade-in duration-200 select-none">
+    <div
+      className={`w-full max-w-6xl mx-auto animate-in fade-in duration-200 select-none ${
+        !file ? 'space-y-3 sm:space-y-3.5' : 'space-y-2 sm:space-y-2.5'
+      }`}
+    >
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1 py-0.5">
-        <div className="flex items-center gap-2">
-          <h1 className="text-xs sm:text-sm font-bold tracking-tight text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
-            <RotateCw className="w-3.5 h-3.5 text-purple-500" />
+      {!file ? (
+        <div className="text-center">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
             Rotate PDF Pages
           </h1>
-          <span className="text-[10px] font-mono text-zinc-400 hidden sm:inline-block">
-            Permanently reorient PDF pages
-          </span>
+          <p className="sr-only">
+            Permanently reorient individual or all PDF pages directly in your browser.
+          </p>
         </div>
-        {file && (
+      ) : (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1 py-0.5">
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={handleReset} className="text-xs py-1 px-2.5 h-auto">
-              <span>Change PDF</span>
-            </Button>
-            <button
-              onClick={handleSaveRotatedPdf}
-              disabled={isSaving}
-              className="py-1.5 px-3.5 rounded-xl text-xs font-semibold bg-red-600 hover:bg-red-700 active:scale-[0.99] text-white flex items-center justify-center gap-1.5 transition-all shadow-xs cursor-pointer disabled:opacity-50"
-            >
-              <RotateCw className="w-3.5 h-3.5" />
-              <span>Save Rotated PDF</span>
-            </button>
+            <h1 className="text-xs sm:text-sm font-bold tracking-tight text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
+              <RotateCw className="w-3.5 h-3.5 text-purple-500" />
+              Rotate PDF Pages
+            </h1>
+            <span className="text-[10px] font-mono text-zinc-400 hidden sm:inline-block">
+              Permanently reorient PDF pages
+            </span>
           </div>
-        )}
-      </div>
+          {file && (
+            <div className="flex items-center gap-2">
+              <Button variant="outline" size="sm" onClick={handleReset} className="text-xs py-1 px-2.5 h-auto">
+                <span>Change PDF</span>
+              </Button>
+              <button
+                onClick={handleSaveRotatedPdf}
+                disabled={isSaving}
+                className="py-1.5 px-3.5 rounded-xl text-xs font-semibold bg-red-600 hover:bg-red-700 active:scale-[0.99] text-white flex items-center justify-center gap-1.5 transition-all shadow-xs cursor-pointer disabled:opacity-50"
+              >
+                <RotateCw className="w-3.5 h-3.5" />
+                <span>Save Rotated PDF</span>
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Direct Clean Dropzone */}
       {!file ? (
@@ -278,9 +293,8 @@ export const RotatePdfTool: React.FC<RotatePdfToolProps> = ({ onNotify }) => {
           <Dropzone
             onFilesSelected={(files) => handlePdfLoaded(files[0])}
             accept="application/pdf,.pdf"
-            title="Upload PDF to Rotate Pages"
+            title="Drop PDF here or browse"
             description="Drag & drop or click to browse. Fix orientation 100% in browser RAM."
-            className="h-[230px] sm:h-[260px] lg:h-[280px]"
           />
         </div>
       ) : (

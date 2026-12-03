@@ -674,71 +674,27 @@ export const PassportPhotoResizer: React.FC<PassportPhotoResizerProps> = ({ onNo
   ------------------------------------------------------------- */
   if (!imageElement) {
     return (
-      <div className="w-full max-w-6xl mx-auto space-y-2 sm:space-y-2.5 animate-in fade-in duration-200 select-none">
-        <div className="space-y-3 sm:space-y-3.5">
-          {/* Header Section */}
-          <div className="text-center space-y-1 max-w-lg mx-auto">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-medium uppercase tracking-wider text-zinc-600 dark:text-zinc-400 bg-zinc-100 dark:bg-zinc-800">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-              <span>Ministry of External Affairs (MEA) Specs</span>
-            </div>
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
-              Passport Seva Photo Resizer
-            </h1>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400 max-w-sm mx-auto leading-relaxed">
-              Prepare official 630×810 px digital upload or 35×45 mm, 10–250 KB, 300 DPI biometric passport photos.
-            </p>
-          </div>
-
-          {/* Mode Selector Tabs (Clean Pill Bar) */}
-          <div className="flex flex-wrap justify-center gap-1.5 max-w-[700px] mx-auto">
-            {(Object.keys(PASSPORT_MODES) as PassportUploadMode[]).map((key) => {
-              const mode = PASSPORT_MODES[key];
-              const isSelected = selectedMode === key;
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => {
-                    setSelectedMode(key);
-                    if (resultUrl) {
-                      revokeSafeObjectURL(resultUrl);
-                      setResultUrl(null);
-                      setResultBlob(null);
-                    }
-                  }}
-                  className={`px-2.5 py-1 rounded-md text-xs font-medium border transition-colors cursor-pointer flex items-center gap-1.5 ${
-                    isSelected
-                      ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 border-zinc-900 dark:border-zinc-100 font-semibold shadow-xs'
-                      : isDark
-                        ? 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800'
-                        : 'bg-white border-zinc-200 text-zinc-600 hover:text-zinc-900 hover:bg-zinc-50'
-                  }`}
-                >
-                  <span>{mode.name}</span>
-                  <span className="text-[10px] opacity-70">({mode.width}×{mode.height})</span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Direct Dropzone */}
-          <div className="max-w-[700px] mx-auto">
-            <Dropzone
-              onFilesSelected={handleFileSelected}
-              accept="image/*"
-              multiple={false}
-              title="Upload Passport Photo"
-              description="Drag & drop or click to browse. Auto-formats to official MEA passport standards."
-              className="h-[230px] sm:h-[260px] lg:h-[280px]"
-            />
-          </div>
+      <div className="w-full max-w-6xl mx-auto space-y-3 sm:space-y-3.5 animate-in fade-in duration-200 select-none">
+        <div className="text-center">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
+            Passport Seva Photo Resizer
+          </h1>
+          <p className="sr-only">
+            Prepare official 630×810 px digital upload or 35×45 mm, 10–250 KB, 300 DPI biometric passport photos.
+          </p>
         </div>
 
-        {/* Verified Guide */}
-        <div className="pt-2">
-          <GovToolGuideSection toolId="passport-photo" />
+        <div className="max-w-[700px] mx-auto">
+          <Dropzone
+            onFilesSelected={handleFileSelected}
+            accept="image/*"
+            multiple={false}
+            title="Drop photo here or browse"
+            description="Drag & drop or click to browse. Auto-formats to official MEA passport standards."
+          />
         </div>
+
+        <GovToolGuideSection toolId="passport-photo" />
       </div>
     );
   }

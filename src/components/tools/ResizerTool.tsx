@@ -713,17 +713,13 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile 
   if (!sourceImage) {
     return (
       <div className="w-full max-w-6xl mx-auto space-y-3 sm:space-y-3.5 animate-in fade-in duration-300 select-none">
-        {/* Header Section */}
-        <div className="text-center space-y-1 max-w-lg mx-auto">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-medium uppercase tracking-wider text-zinc-600 dark:text-zinc-400 bg-zinc-100 dark:bg-zinc-850">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-            <span>100% Client-Side Engine · Zero Uploads</span>
-          </div>
-
+        {/* Clean, Focused Header */}
+        <div className="text-center max-w-lg mx-auto">
+          <span className="sr-only">100% Client-Side Engine · Zero Uploads</span>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
             Image Resizer
           </h1>
-          <p className="text-xs text-zinc-500 dark:text-zinc-400 max-w-sm mx-auto leading-relaxed">
+          <p className="sr-only">
             Scale and resize images by exact pixel dimensions or percentage with aspect ratio lock.
           </p>
         </div>
@@ -819,21 +815,6 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile 
               </div>
             )}
           </div>
-        </div>
-
-        {/* Compact Popular Resolutions Strip (Soft Chips) */}
-        <div className="w-full max-w-[700px] mx-auto flex flex-wrap items-center justify-center gap-1.5 text-[11px] text-zinc-500">
-          <span className="text-[10px] uppercase font-mono tracking-wider font-semibold mr-1">Popular Presets:</span>
-          {POPULAR_PRESETS.slice(0, 5).map((p) => (
-            <span
-              key={p.label}
-              className={`px-2 py-0.5 rounded-md border text-[11px] font-mono ${
-                isDark ? 'border-zinc-800 bg-zinc-900/60 text-zinc-300' : 'border-zinc-200 bg-zinc-50 text-zinc-700'
-              }`}
-            >
-              {p.label.split(' ')[0]} ({p.width}×{p.height})
-            </span>
-          ))}
         </div>
 
         {/* Detailed Reference, Format Matrix, Presets Guide & FAQ */}

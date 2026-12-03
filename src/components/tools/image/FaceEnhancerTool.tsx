@@ -616,16 +616,13 @@ export const FaceEnhancerTool: React.FC<FaceEnhancerToolProps> = ({ onNotify, in
     <div className="w-full max-w-6xl mx-auto space-y-2 sm:space-y-2.5 animate-in fade-in duration-200 select-none">
       {!currentImage ? (
         <div className="space-y-3 sm:space-y-3.5">
-          {/* Header Section */}
-          <div className="text-center space-y-1 max-w-lg mx-auto">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-medium uppercase tracking-wider text-zinc-600 dark:text-zinc-400 bg-zinc-100 dark:bg-zinc-800">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-              <span>100% Client-Side Engine · Zero Uploads</span>
-            </div>
+          {/* Clean Header */}
+          <div className="text-center max-w-lg mx-auto">
+            <span className="sr-only">100% Client-Side Engine · Zero Uploads</span>
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
-              AI Face Enhancer &amp; Photo Retouch
+              Face Enhancer &amp; Photo Retouch
             </h1>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400 max-w-sm mx-auto leading-relaxed">
+            <p className="sr-only">
               Instant in-browser portrait enhancement, skin smoothing &amp; eye clarity with zero server uploads.
             </p>
           </div>
@@ -643,37 +640,11 @@ export const FaceEnhancerTool: React.FC<FaceEnhancerToolProps> = ({ onNotify, in
                 onFilesSelected={(files) => {
                   if (files.length > 0) loadFile(files[0]);
                 }}
-                title="Upload Portrait, Selfie, or ID Photo"
+                title="Drop photo or click to browse"
                 description="Drag & drop or click to enhance facial clarity, smooth skin, and unblur eyes"
                 accept="image/*"
-                className="h-[230px] sm:h-[260px] lg:h-[280px]"
               />
             )}
-          </div>
-
-          {/* Quick Features Highlight - Single compact row */}
-          <div className="max-w-[700px] mx-auto grid grid-cols-3 gap-2">
-            <div className="p-2 rounded-lg border text-center bg-zinc-50 dark:bg-zinc-900/60 border-zinc-200 dark:border-zinc-800">
-              <div className="text-xs font-semibold text-zinc-900 dark:text-white flex items-center justify-center gap-1">
-                <Wand2 className="w-3.5 h-3.5 text-rose-500" />
-                <span>Skin Soften</span>
-              </div>
-              <p className="text-[10px] text-zinc-500 mt-0.5 truncate">Smooth pores &amp; blemishes</p>
-            </div>
-            <div className="p-2 rounded-lg border text-center bg-zinc-50 dark:bg-zinc-900/60 border-zinc-200 dark:border-zinc-800">
-              <div className="text-xs font-semibold text-zinc-900 dark:text-white flex items-center justify-center gap-1">
-                <Eye className="w-3.5 h-3.5 text-blue-500" />
-                <span>Eye &amp; Smile</span>
-              </div>
-              <p className="text-[10px] text-zinc-500 mt-0.5 truncate">Sharp iris &amp; bright teeth</p>
-            </div>
-            <div className="p-2 rounded-lg border text-center bg-zinc-50 dark:bg-zinc-900/60 border-zinc-200 dark:border-zinc-800">
-              <div className="text-xs font-semibold text-zinc-900 dark:text-white flex items-center justify-center gap-1">
-                <Layers className="w-3.5 h-3.5 text-emerald-500" />
-                <span>HD Upscale</span>
-              </div>
-              <p className="text-[10px] text-zinc-500 mt-0.5 truncate">2x / 4x super-resolution</p>
-            </div>
           </div>
         </div>
       ) : (

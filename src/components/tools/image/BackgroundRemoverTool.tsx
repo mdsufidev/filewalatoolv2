@@ -1462,58 +1462,15 @@ export const BackgroundRemoverTool: React.FC<BackgroundRemoverToolProps> = ({
     <div className="w-full max-w-6xl mx-auto space-y-2 sm:space-y-2.5 animate-in fade-in duration-200 select-none">
       {!currentImage ? (
         <div className="space-y-3 sm:space-y-3.5">
-          {/* Header Section */}
-          <div className="text-center space-y-1 max-w-lg mx-auto">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-medium uppercase tracking-wider text-zinc-600 dark:text-zinc-400 bg-zinc-100 dark:bg-zinc-800">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-              <span>100% Client-Side Engine · Zero Uploads</span>
-            </div>
+          {/* Clean Header */}
+          <div className="text-center max-w-lg mx-auto">
+            <span className="sr-only">100% Client-Side Engine · Zero Uploads</span>
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
-              Instant Background Remover
+              Background Remover
             </h1>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400 max-w-sm mx-auto leading-relaxed">
+            <p className="sr-only">
               Desktop-grade cutout studio with WebGPU AI, tactile Zoom &amp; Pan, undo history, and 8-bit soft alpha.
             </p>
-          </div>
-
-          {/* Dual-Model Engine Mode Toggle */}
-          <div className="max-w-[700px] mx-auto flex items-center justify-between flex-wrap gap-2 p-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">
-            <div className="flex items-center gap-1 w-full sm:w-auto">
-              <button
-                type="button"
-                onClick={() => {
-                  setEngineMode('ai');
-                }}
-                className={`flex-1 sm:flex-none py-1 px-2.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                  engineMode === 'ai'
-                    ? 'bg-white dark:bg-zinc-800 text-zinc-950 dark:text-white shadow-xs'
-                    : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'
-                }`}
-              >
-                <Sparkles className="w-3 h-3 text-blue-500" />
-                <span>BRIA RMBG-1.4 AI</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setEngineMode('fast');
-                }}
-                className={`flex-1 sm:flex-none py-1 px-2.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                  engineMode === 'fast'
-                    ? 'bg-white dark:bg-zinc-800 text-zinc-950 dark:text-white shadow-xs'
-                    : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'
-                }`}
-              >
-                <Zap className="w-3 h-3 text-amber-500" />
-                <span>Flat Color Keyer</span>
-              </button>
-            </div>
-
-            <div className="flex items-center gap-1.5 text-[11px] font-mono text-zinc-500 px-1">
-              <Cpu className="w-3 h-3 text-emerald-500" />
-              <span>{hasWebGPU ? 'WebGPU ⚡' : 'WASM Threads'}</span>
-            </div>
           </div>
 
           {/* Upload Zone (When no image is loaded) */}
@@ -1531,7 +1488,7 @@ export const BackgroundRemoverTool: React.FC<BackgroundRemoverToolProps> = ({
                   if (files.length > 0) loadFile(files[0]);
                 }}
                 accept="image/*"
-                title="Drop image here for background removal"
+                title="Drop image or click to browse"
                 description="100% In-Browser Engine · Zero Uploads · Supports PNG, JPG, WebP, HEIC"
               />
             )}

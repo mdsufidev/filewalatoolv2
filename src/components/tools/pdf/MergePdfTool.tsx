@@ -579,32 +579,49 @@ export const MergePdfTool: React.FC<MergePdfToolProps> = ({ onNotify, initialFil
   const totalKnownPages = files.reduce((acc, f) => acc + (f.pageCount || 0), 0);
   const allPagesResolved = files.every((f) => f.pageCount !== null);
 
+  const isEmpty = !mergedResult && files.length === 0;
+
   return (
-    <div className="w-full max-w-7xl mx-auto space-y-8 animate-in fade-in duration-300 pb-16 lg:pb-0">
+    <div
+      className={`w-full mx-auto animate-in fade-in duration-200 select-none ${
+        isEmpty ? 'max-w-6xl space-y-3 sm:space-y-3.5' : 'max-w-7xl space-y-8 pb-16 lg:pb-0'
+      }`}
+    >
       {/* Tool Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1">
-        <div className="flex items-center gap-2">
-          <h1 className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
-            <Layers className="w-3.5 h-3.5 text-indigo-500" />
+      {isEmpty ? (
+        <div className="text-center">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
             Merge PDF Files
           </h1>
-          <span className="text-[10px] font-mono text-zinc-400 hidden sm:inline-block">
-            100% In-Browser · Fast & Private
-          </span>
+          <p className="sr-only">
+            Combine multiple PDF files in your browser with 100% privacy and zero uploads.
+          </p>
         </div>
-
-        <div className="flex items-center gap-2">
-          {files.length > 0 && (
-            <span className="text-[10px] font-mono px-2 py-0.5 rounded border bg-zinc-100 dark:bg-zinc-800 border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-400">
-              {files.length} Files · {allPagesResolved ? `${totalKnownPages} Pages` : 'Calculating...'}
+      ) : (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1">
+          <div className="flex items-center gap-2">
+            <h1 className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
+              <Layers className="w-3.5 h-3.5 text-indigo-500" />
+              Merge PDF Files
+            </h1>
+            <span className="text-[10px] font-mono text-zinc-400 hidden sm:inline-block">
+              100% In-Browser · Fast & Private
             </span>
-          )}
-          <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/30">
-            <ShieldCheck className="w-3 h-3" />
-            <span>Zero Uploads</span>
-          </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {files.length > 0 && (
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded border bg-zinc-100 dark:bg-zinc-800 border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-400">
+                {files.length} Files · {allPagesResolved ? `${totalKnownPages} Pages` : 'Calculating...'}
+              </span>
+            )}
+            <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/30">
+              <ShieldCheck className="w-3 h-3" />
+              <span>Zero Uploads</span>
+            </span>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Error Banner */}
       {errorMessage && (
@@ -739,9 +756,8 @@ export const MergePdfTool: React.FC<MergePdfToolProps> = ({ onNotify, initialFil
                 onFilesSelected={(files: File[]) => handleAddFiles(files)}
                 multiple
                 accept="application/pdf,.pdf"
-                title="Select PDF Files to Merge"
+                title="Drop PDFs here or browse"
                 description="Drag & drop or click to browse. Select 2 or more PDF documents."
-                className="h-[230px] sm:h-[260px] lg:h-[280px]"
               />
             </div>
           ) : (

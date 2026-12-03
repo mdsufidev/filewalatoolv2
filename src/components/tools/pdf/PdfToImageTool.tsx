@@ -693,41 +693,56 @@ export const PdfToImageTool: React.FC<PdfToImageToolProps> = ({ onNotify }) => {
   const totalRenderedSize = renderedPages.reduce((acc, curr) => acc + curr.size, 0);
 
   return (
-    <div className="w-full max-w-6xl mx-auto space-y-2 sm:space-y-2.5 animate-in fade-in duration-200 select-none">
+    <div
+      className={`w-full max-w-6xl mx-auto animate-in fade-in duration-200 select-none ${
+        !file ? 'space-y-3 sm:space-y-3.5' : 'space-y-2 sm:space-y-2.5'
+      }`}
+    >
       {/* Header Info */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1 py-0.5">
-        <div className="flex items-center gap-2">
-          <h1 className="text-xs sm:text-sm font-bold tracking-tight text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
-            <FileImage className="w-3.5 h-3.5 text-blue-500" />
+      {!file ? (
+        <div className="text-center">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
             PDF to Image Converter
           </h1>
-          <span className="text-[10px] font-mono text-zinc-400 hidden sm:inline-block">
-            Convert PDF pages to JPG, PNG, or WebP
-          </span>
+          <p className="sr-only">
+            Convert PDF pages to high-resolution JPG, PNG, or WebP images locally in your browser.
+          </p>
         </div>
-        {file && (
+      ) : (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1 py-0.5">
           <div className="flex items-center gap-2">
-            {renderedPages.length > 0 && (
+            <h1 className="text-xs sm:text-sm font-bold tracking-tight text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
+              <FileImage className="w-3.5 h-3.5 text-blue-500" />
+              PDF to Image Converter
+            </h1>
+            <span className="text-[10px] font-mono text-zinc-400 hidden sm:inline-block">
+              Convert PDF pages to JPG, PNG, or WebP
+            </span>
+          </div>
+          {file && (
+            <div className="flex items-center gap-2">
+              {renderedPages.length > 0 && (
+                <button
+                  type="button"
+                  disabled={isZipping}
+                  onClick={handleDownloadAllZip}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer transition-colors disabled:opacity-50"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>{isZipping ? `ZIP (${zipProgress || 0}%)` : `Download All (${renderedPages.length})`}</span>
+                </button>
+              )}
               <button
                 type="button"
-                disabled={isZipping}
-                onClick={handleDownloadAllZip}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer transition-colors disabled:opacity-50"
+                onClick={handleReset}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs text-rose-500 hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
               >
-                <Download className="w-3.5 h-3.5" />
-                <span>{isZipping ? `ZIP (${zipProgress || 0}%)` : `Download All (${renderedPages.length})`}</span>
+                <X className="w-3.5 h-3.5" /> Clear
               </button>
-            )}
-            <button
-              type="button"
-              onClick={handleReset}
-              className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs text-rose-500 hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
-            >
-              <X className="w-3.5 h-3.5" /> Clear
-            </button>
-          </div>
-        )}
-      </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* ERROR BANNER */}
       {errorMessage && (
@@ -759,9 +774,8 @@ export const PdfToImageTool: React.FC<PdfToImageToolProps> = ({ onNotify }) => {
             <Dropzone
               onFilesSelected={(files: File[]) => handleFileSelected(files[0])}
               accept="application/pdf,.pdf"
-              title="Upload PDF to Convert to Images"
+              title="Drop PDF here or browse"
               description="Drag & drop or click to browse. Converts pages to JPG, PNG, or WebP."
-              className="h-[230px] sm:h-[260px] lg:h-[280px]"
             />
           </div>
         ) : (

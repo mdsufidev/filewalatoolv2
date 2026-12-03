@@ -415,45 +415,63 @@ export const FormatConverterSuite: React.FC<FormatConverterSuiteProps> = ({
       : 0;
 
   return (
-    <div className="w-full max-w-6xl mx-auto space-y-2 sm:space-y-2.5 animate-in fade-in duration-200 select-none pb-16 lg:pb-0">
-      {/* Top Inline Hero Row */}
-      <div className="flex items-center justify-between gap-2 px-1 py-0.5">
-        <div className="flex items-center gap-2 min-w-0">
-          <h1 className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-zinc-100 truncate flex items-center gap-1.5">
-            <Layers className="w-3.5 h-3.5 text-zinc-500" />
-            {activeMeta.name} Converter
-          </h1>
-          {/* Format Switch Pills */}
-          <div className="hidden sm:flex items-center gap-1 overflow-x-auto no-scrollbar">
-            {CONVERTER_TOOLS.map((t) => {
-              const isSelected = activeToolId === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => handleToolChange(t.id)}
-                  className={`px-2 py-0.5 rounded text-[10px] font-mono transition-colors cursor-pointer shrink-0 ${
-                    isSelected
-                      ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 font-semibold'
-                      : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 hover:text-zinc-900 dark:hover:text-white'
-                  }`}
-                >
-                  {t.from}→{t.to}
-                </button>
-              );
-            })}
+    <div className="w-full max-w-6xl mx-auto space-y-3 sm:space-y-3.5 animate-in fade-in duration-200 select-none pb-16 lg:pb-0">
+      {/* Workspace: Empty Dropzone (clean centered like Image Compressor) or Active State */}
+      {!sourceFile ? (
+        <div className="space-y-3 sm:space-y-3.5">
+          <div className="text-center max-w-lg mx-auto">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
+              {activeMeta.name} Converter
+            </h1>
+            <p className="sr-only">
+              {activeMeta.description}
+            </p>
           </div>
-          {sourceFile && (
-            <span className="text-[10px] font-mono text-zinc-400 hidden md:inline-block truncate max-w-[120px]">
-              {sourceFile.name}
-            </span>
-          )}
-        </div>
 
-        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-          {sourceFile ? (
-            <>
-              {/* Live Status Pill */}
+          <div className="max-w-[700px] mx-auto">
+            <Dropzone
+              onFilesSelected={handleFileLoaded}
+              accept={activeMeta.accept}
+              title={`Drop ${activeMeta.from} file or browse`}
+              description="Instant client-side encoding with zero server uploads"
+            />
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-2 sm:space-y-2.5">
+          {/* Top Inline Hero Row when file is active */}
+          <div className="flex items-center justify-between gap-2 px-1 py-0.5">
+            <div className="flex items-center gap-2 min-w-0">
+              <h1 className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-zinc-100 truncate flex items-center gap-1.5">
+                <Layers className="w-3.5 h-3.5 text-zinc-500" />
+                {activeMeta.name} Converter
+              </h1>
+              {/* Format Switch Pills */}
+              <div className="hidden sm:flex items-center gap-1 overflow-x-auto no-scrollbar">
+                {CONVERTER_TOOLS.map((t) => {
+                  const isSelected = activeToolId === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => handleToolChange(t.id)}
+                      className={`px-2 py-0.5 rounded text-[10px] font-mono transition-colors cursor-pointer shrink-0 ${
+                        isSelected
+                          ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 font-semibold'
+                          : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 hover:text-zinc-900 dark:hover:text-white'
+                      }`}
+                    >
+                      {t.from}→{t.to}
+                    </button>
+                  );
+                })}
+              </div>
+              <span className="text-[10px] font-mono text-zinc-400 hidden md:inline-block truncate max-w-[120px]">
+                {sourceFile.name}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1 sm:gap-2 shrink-0">
               <div className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-medium border bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400">
                 <CheckCircle2 className="w-3 h-3" />
                 <span>
@@ -472,53 +490,11 @@ export const FormatConverterSuite: React.FC<FormatConverterSuiteProps> = ({
                 <RefreshCw className="w-3 h-3" />
                 <span>New</span>
               </button>
-            </>
-          ) : (
-            <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/30">
-              <ShieldCheck className="w-3 h-3" />
-              <span>100% Client-Side</span>
-            </span>
-          )}
-        </div>
-      </div>
-
-      {/* Workspace: Empty Dropzone or Active State */}
-      {!sourceFile ? (
-        <div className="space-y-3 sm:space-y-4">
-          {/* Mobile Format Switch Pills */}
-          <div className="flex sm:hidden items-center gap-1 overflow-x-auto no-scrollbar py-1">
-            {CONVERTER_TOOLS.map((t) => {
-              const isSelected = activeToolId === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => handleToolChange(t.id)}
-                  className={`px-2 py-0.5 rounded text-[10px] font-mono transition-colors cursor-pointer shrink-0 ${
-                    isSelected
-                      ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 font-semibold'
-                      : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 hover:text-zinc-900 dark:hover:text-white'
-                  }`}
-                >
-                  {t.from}→{t.to}
-                </button>
-              );
-            })}
+            </div>
           </div>
 
-          <div className="max-w-[700px] mx-auto">
-            <Dropzone
-              onFilesSelected={handleFileLoaded}
-              accept={activeMeta.accept}
-              title={`Drop ${activeMeta.from} file to convert to ${activeMeta.to}`}
-              description="Instant client-side encoding with zero server uploads"
-              className="h-[230px] sm:h-[260px] lg:h-[280px]"
-            />
-          </div>
-        </div>
-      ) : (
-        /* Active Workspace: 2-Column Equal Height Layout */
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4 items-stretch">
+          {/* Active Workspace: 2-Column Equal Height Layout */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4 items-stretch">
           {/* Left Column: Canvas Preview & Tuning (lg:col-span-7 xl:col-span-8) */}
           <div className="lg:col-span-7 xl:col-span-8 flex flex-col h-full space-y-2">
             {/* Studio Canvas Preview */}
@@ -734,6 +710,7 @@ export const FormatConverterSuite: React.FC<FormatConverterSuiteProps> = ({
                 </button>
               </div>
             </div>
+          </div>
           </div>
         </div>
       )}

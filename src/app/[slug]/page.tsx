@@ -5,6 +5,8 @@ import { resolveRouteFromUrl } from '@/core/urlRoutes';
 import { getFlagshipSeoForTool } from '@/core/flagshipSeoData';
 import { PROGRAMMATIC_SEO_PAGES, getProgrammaticSeoPage } from '@/core/programmaticSeoData';
 import { getImageToolContent } from '@/core/imageToolsContent';
+import { PDF_TOOLS_CONTENT } from '@/core/pdfToolsContent';
+import { GOV_TOOLS_CONTENT } from '@/core/govToolsContent';
 import { ALL_TOOLS } from '@/core/toolsData';
 import { ToolWorkspace } from '@/components/tools/ToolWorkspace';
 
@@ -120,10 +122,19 @@ export default async function ToolPage({ params }: Props) {
   const seo = progSeo || getFlagshipSeoForTool(section, subToolId);
   const matchedTool = ALL_TOOLS.find((t) => t.subToolId === subToolId || t.id === subToolId);
   const imageContent = section === 'image-tools' || section === 'convert' ? getImageToolContent(slug) : undefined;
+  const pdfContent = section === 'pdf-tools' ? (PDF_TOOLS_CONTENT[slug] || PDF_TOOLS_CONTENT[subToolId]) : undefined;
+  const govContent = section === 'document-tools' ? (GOV_TOOLS_CONTENT[slug] || GOV_TOOLS_CONTENT[subToolId]) : undefined;
 
   const displayName = progSeo?.toolName || matchedTool?.name || seo?.toolName || slug.replace(/-/g, ' ');
-  const summaryText = seo?.intro || imageContent?.whatItDoes || matchedTool?.description;
-  const faqs = seo?.faqs?.length ? seo.faqs : imageContent?.faqs || [];
+  const summaryText =
+    seo?.intro ||
+    imageContent?.whatItDoes ||
+    pdfContent?.whatItDoes ||
+    govContent?.whatItDoes ||
+    matchedTool?.description;
+  const faqs = seo?.faqs?.length
+    ? seo.faqs
+    : imageContent?.faqs || pdfContent?.faqs || govContent?.faqs || [];
 
   return (
     <main className="min-h-screen">

@@ -162,16 +162,13 @@ export const FilterWatermarkTool: React.FC<{
   if (!currentImage) {
     return (
       <div className="w-full max-w-6xl mx-auto space-y-3 sm:space-y-3.5 animate-in fade-in duration-300 select-none">
-        {/* Header Section */}
-        <div className="text-center space-y-1 max-w-lg mx-auto">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-medium uppercase tracking-wider text-zinc-600 dark:text-zinc-400 bg-zinc-100 dark:bg-zinc-850">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-            <span>100% Client-Side Engine · Zero Uploads</span>
-          </div>
+        {/* Clean Header */}
+        <div className="text-center max-w-lg mx-auto">
+          <span className="sr-only">100% Client-Side Engine · Zero Uploads</span>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
-            Filters & Watermark
+            Filters &amp; Watermark
           </h1>
-          <p className="text-xs text-zinc-500 dark:text-zinc-400 max-w-sm mx-auto leading-relaxed">
+          <p className="sr-only">
             Fine-tune exposure, contrast, saturation, and add custom copyright watermarks with instant client-side canvas processing.
           </p>
         </div>

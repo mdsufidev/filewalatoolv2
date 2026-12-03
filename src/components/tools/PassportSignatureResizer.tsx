@@ -580,39 +580,27 @@ export const PassportSignatureResizer: React.FC<PassportSignatureResizerProps> =
   ------------------------------------------------------------- */
   if (!imageElement) {
     return (
-      <div className="w-full max-w-6xl mx-auto space-y-2 sm:space-y-2.5 animate-in fade-in duration-200 select-none">
-        <div className="space-y-3 sm:space-y-3.5">
-          {/* Header Section */}
-          <div className="text-center space-y-1 max-w-lg mx-auto">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-medium uppercase tracking-wider text-zinc-600 dark:text-zinc-400 bg-zinc-100 dark:bg-zinc-800">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-              <span>Ministry of External Affairs (MEA) Specs</span>
-            </div>
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
-              Passport Seva Signature Resizer
-            </h1>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400 max-w-sm mx-auto leading-relaxed">
-              Clean, whiten, and resize official passport signatures to strict 400×200 px (4×2 cm) and 300 DPI.
-            </p>
-          </div>
-
-          {/* Direct Dropzone */}
-          <div className="max-w-[700px] mx-auto">
-            <Dropzone
-              onFilesSelected={handleFileSelected}
-              accept="image/*"
-              multiple={false}
-              title="Upload Physical Signature Scan"
-              description="Drag & drop or click to browse. Formatted under 100 KB with 300 DPI metadata."
-              className="h-[230px] sm:h-[260px] lg:h-[280px]"
-            />
-          </div>
+      <div className="w-full max-w-6xl mx-auto space-y-3 sm:space-y-3.5 animate-in fade-in duration-200 select-none">
+        <div className="text-center">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
+            Passport Seva Signature Resizer
+          </h1>
+          <p className="sr-only">
+            Clean, whiten, and resize official passport signatures to strict 400×200 px (4×2 cm) and 300 DPI.
+          </p>
         </div>
 
-        {/* Verified Guide */}
-        <div className="pt-2">
-          <GovToolGuideSection toolId="passport-signature-resize" />
+        <div className="max-w-[700px] mx-auto">
+          <Dropzone
+            onFilesSelected={handleFileSelected}
+            accept="image/*"
+            multiple={false}
+            title="Drop signature image here or browse"
+            description="Drag & drop or click to browse. Formatted under 100 KB with 300 DPI metadata."
+          />
         </div>
+
+        <GovToolGuideSection toolId="passport-signature-resize" />
       </div>
     );
   }

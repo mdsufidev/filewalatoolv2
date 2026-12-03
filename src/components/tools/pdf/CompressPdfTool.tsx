@@ -636,8 +636,14 @@ export const CompressPdfTool: React.FC<CompressPdfToolProps> = ({ onNotify, init
     return () => window.removeEventListener('keydown', onWindowKeyDown);
   }, [file, result, handleDownloadResult, handleExecuteCompress, handleReset, onNotify]);
 
+  const isEmpty = !result && !file;
+
   return (
-    <div className="w-full max-w-7xl mx-auto space-y-8 animate-in fade-in duration-300 pb-16 lg:pb-0">
+    <div
+      className={`w-full mx-auto animate-in fade-in duration-200 select-none ${
+        isEmpty ? 'max-w-6xl space-y-3 sm:space-y-3.5' : 'max-w-7xl space-y-8 pb-16 lg:pb-0'
+      }`}
+    >
       {/* Hidden File Input */}
       <input
         ref={fileInputRef}
@@ -648,42 +654,53 @@ export const CompressPdfTool: React.FC<CompressPdfToolProps> = ({ onNotify, init
       />
 
       {/* Tool Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1">
-        <div className="flex items-center gap-2">
-          <h1 className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
-            <Minimize2 className="w-3.5 h-3.5 text-emerald-500" />
+      {isEmpty ? (
+        <div className="text-center">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
             Compress PDF Files
           </h1>
-          <span className="text-[10px] font-mono text-zinc-400 hidden sm:inline-block">
-            100% In-Browser · Fast & Private
-          </span>
+          <p className="sr-only">
+            Reduce PDF file size directly in your browser with client-side compression.
+          </p>
         </div>
+      ) : (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1">
+          <div className="flex items-center gap-2">
+            <h1 className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
+              <Minimize2 className="w-3.5 h-3.5 text-emerald-500" />
+              Compress PDF Files
+            </h1>
+            <span className="text-[10px] font-mono text-zinc-400 hidden sm:inline-block">
+              100% In-Browser · Fast & Private
+            </span>
+          </div>
 
-        {/* Preset Target Tabs (Clean Pill Bar) */}
-        <div className="flex flex-wrap items-center gap-1">
-          {(['extreme', 'recommended', 'low'] as CompressionPreset[]).map((pKey, idx) => {
-            const p = PRESETS[pKey];
-            const isSelected = selectedPreset === pKey;
-            const shortcutNum = idx + 1;
-            return (
-              <button
-                key={pKey}
-                type="button"
-                onClick={() => setSelectedPreset(pKey)}
-                className={`px-2 py-0.5 rounded text-[10px] font-mono transition-colors cursor-pointer flex items-center gap-1 ${
-                  isSelected
-                    ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 font-semibold'
-                    : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 hover:text-zinc-900 dark:hover:text-white'
-                }`}
-              >
-                <kbd className="opacity-70">{shortcutNum}</kbd>
-                <span>{p.title.split(' ')[0]}</span>
-                <span className="opacity-60 hidden sm:inline">({p.estimatedReduction.split(' ')[0]})</span>
-              </button>
-            );
-          })}
+          {/* Preset Target Tabs (Clean Pill Bar) */}
+          <div className="flex flex-wrap items-center gap-1">
+            {(['extreme', 'recommended', 'low'] as CompressionPreset[]).map((pKey, idx) => {
+              const p = PRESETS[pKey];
+              const isSelected = selectedPreset === pKey;
+              const shortcutNum = idx + 1;
+              return (
+                <button
+                  key={pKey}
+                  type="button"
+                  onClick={() => setSelectedPreset(pKey)}
+                  className={`px-2 py-0.5 rounded text-[10px] font-mono transition-colors cursor-pointer flex items-center gap-1 ${
+                    isSelected
+                      ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 font-semibold'
+                      : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 hover:text-zinc-900 dark:hover:text-white'
+                  }`}
+                >
+                  <kbd className="opacity-70">{shortcutNum}</kbd>
+                  <span>{p.title.split(' ')[0]}</span>
+                  <span className="opacity-60 hidden sm:inline">({p.estimatedReduction.split(' ')[0]})</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Error Banner */}
       {errorMessage && (
@@ -861,9 +878,8 @@ export const CompressPdfTool: React.FC<CompressPdfToolProps> = ({ onNotify, init
               <Dropzone
                 onFilesSelected={(files: File[]) => handleProcessFile(files[0])}
                 accept="application/pdf,.pdf"
-                title="Upload PDF Document to Compress"
+                title="Drop PDF here or browse"
                 description={`Drag & drop or click to browse. Selected: ${PRESETS[selectedPreset].title}.`}
-                className="h-[230px] sm:h-[260px] lg:h-[280px]"
               />
             </div>
           ) : (

@@ -121,16 +121,16 @@ export const Dropzone: React.FC<DropzoneProps> = ({
         onDragLeave={onDragLeave}
         onDrop={onDrop}
         onClick={() => fileInputRef.current?.click()}
-        className={`group relative flex flex-col items-center justify-center border border-dashed rounded-lg transition-colors duration-150 cursor-pointer ${
-          compact ? 'p-5 sm:p-6' : 'p-6 sm:p-8'
+        className={`group relative flex flex-col items-center justify-center border border-dashed rounded-xl transition-colors duration-150 cursor-pointer ${
+          compact ? 'p-5 sm:p-6' : 'h-[240px] sm:h-[260px] lg:h-[280px] p-5'
         } ${
           isDragOver
             ? isDark
               ? 'border-zinc-400 bg-zinc-800/60'
               : 'border-zinc-500 bg-zinc-100/70'
             : isDark
-              ? 'border-zinc-800 bg-zinc-900/30 hover:bg-zinc-900/60 hover:border-zinc-700'
-              : 'border-zinc-300 bg-zinc-50/50 hover:bg-zinc-50 hover:border-zinc-400'
+              ? 'border-zinc-800 bg-zinc-900/60 hover:bg-zinc-900 hover:border-zinc-700 shadow-xs'
+              : 'border-zinc-300 bg-white hover:bg-zinc-50/60 hover:border-zinc-400 shadow-xs'
         }`}
         role="button"
         tabIndex={0}

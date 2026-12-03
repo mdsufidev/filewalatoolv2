@@ -195,15 +195,12 @@ export const PaletteExtractorTool: React.FC<{
       {/* Header Section */}
       {!currentImage ? (
         <div className="space-y-3 sm:space-y-3.5">
-          <div className="text-center space-y-1 max-w-lg mx-auto">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-medium uppercase tracking-wider text-zinc-600 dark:text-zinc-400 bg-zinc-100 dark:bg-zinc-850">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-              <span>100% Client-Side Engine · Zero Uploads</span>
-            </div>
+          <div className="text-center max-w-lg mx-auto">
+            <span className="sr-only">100% Client-Side Engine · Zero Uploads</span>
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
               Color Palette Extractor
             </h1>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400 max-w-sm mx-auto leading-relaxed">
+            <p className="sr-only">
               Extract dominant color swatches, sample pixel colors with live eyedropper, and export ready-to-use CSS variables.
             </p>
           </div>
@@ -211,9 +208,8 @@ export const PaletteExtractorTool: React.FC<{
           <div className="max-w-[700px] mx-auto">
             <Dropzone
               onFilesSelected={(files) => loadFile(files[0])}
-              title="Drop image to extract color palette"
+              title="Drop image or click to browse"
               description="PNG, JPG, WebP, SVG supported · 100% Client-Side"
-              className="h-[230px] sm:h-[260px] lg:h-[280px]"
             />
           </div>
         </div>

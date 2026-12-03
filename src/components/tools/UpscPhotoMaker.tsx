@@ -644,39 +644,27 @@ export const UpscPhotoMaker: React.FC<UpscPhotoMakerProps> = ({ onNotify }) => {
   ------------------------------------------------------------- */
   if (!imageElement) {
     return (
-      <div className="w-full max-w-6xl mx-auto space-y-2 sm:space-y-2.5 animate-in fade-in duration-200 select-none">
-        <div className="space-y-3 sm:space-y-3.5">
-          {/* Header Section */}
-          <div className="text-center space-y-1 max-w-lg mx-auto">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-medium uppercase tracking-wider text-zinc-600 dark:text-zinc-400 bg-zinc-100 dark:bg-zinc-800">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-              <span>UPSC OTR &amp; CSE Specs (10-Day Rule)</span>
-            </div>
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
-              UPSC Photo Maker with Name &amp; Date
-            </h1>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400 max-w-sm mx-auto leading-relaxed">
-              Add candidate Name &amp; Date of Photo (DOP) on official 350×350 px, 20–300 KB UPSC photos.
-            </p>
-          </div>
-
-          {/* Direct Dropzone */}
-          <div className="max-w-[700px] mx-auto">
-            <Dropzone
-              onFilesSelected={handleFileSelected}
-              accept="image/*"
-              multiple={false}
-              title="Upload Photo for UPSC OTR"
-              description="Drag & drop or click to browse. Automatically formats to UPSC OTR standards."
-              className="h-[230px] sm:h-[260px] lg:h-[280px]"
-            />
-          </div>
+      <div className="w-full max-w-6xl mx-auto space-y-3 sm:space-y-3.5 animate-in fade-in duration-200 select-none">
+        <div className="text-center">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
+            UPSC Photo Maker with Name &amp; Date
+          </h1>
+          <p className="sr-only">
+            Add candidate Name &amp; Date of Photo (DOP) on official 350×350 px, 20–300 KB UPSC photos.
+          </p>
         </div>
 
-        {/* Verified Guide */}
-        <div className="pt-2">
-          <GovToolGuideSection toolId="upsc-photo-maker" />
+        <div className="max-w-[700px] mx-auto">
+          <Dropzone
+            onFilesSelected={handleFileSelected}
+            accept="image/*"
+            multiple={false}
+            title="Drop photo here or browse"
+            description="Drag & drop or click to browse. Automatically formats to UPSC OTR standards."
+          />
         </div>
+
+        <GovToolGuideSection toolId="upsc-photo-maker" />
       </div>
     );
   }

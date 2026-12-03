@@ -364,40 +364,57 @@ export const ImageToPdfTool: React.FC<ImageToPdfToolProps> = ({ onNotify }) => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [images.length, generatedPdfBlob, handleCompileToPdf, handleDownloadPdf, clearAllImages]);
 
+  const isEmpty = images.length === 0 && !generatedPdfBlob;
+
   return (
-    <div className="w-full max-w-6xl mx-auto space-y-2 sm:space-y-2.5 animate-in fade-in duration-200 select-none">
+    <div
+      className={`w-full max-w-6xl mx-auto animate-in fade-in duration-200 select-none ${
+        isEmpty ? 'space-y-3 sm:space-y-3.5' : 'space-y-2 sm:space-y-2.5'
+      }`}
+    >
       {/* Header Info */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1 py-0.5">
-        <div className="flex items-center gap-2">
-          <h1 className="text-xs sm:text-sm font-bold tracking-tight text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
-            <FilePlus className="w-3.5 h-3.5 text-blue-500" />
+      {isEmpty ? (
+        <div className="text-center">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
             Image to PDF Converter
           </h1>
-          <span className="text-[10px] font-mono text-zinc-400 hidden sm:inline-block">
-            Convert JPG, PNG, and WebP photos into PDF
-          </span>
+          <p className="sr-only">
+            Convert JPG, PNG, and WebP photos into a PDF document in your browser.
+          </p>
         </div>
-        {images.length > 0 && (
+      ) : (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1 py-0.5">
           <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={clearAllImages}
-              className="text-xs text-rose-500 hover:text-rose-400 py-1 px-2.5 h-auto"
-            >
-              <Trash2 className="w-3.5 h-3.5 mr-1" /> Clear
-            </Button>
-            <Button
-              onClick={handleCompileToPdf}
-              isLoading={isCompiling}
-              leftIcon={<FilePlus className="w-3.5 h-3.5" />}
-              className="text-xs py-1 px-3 h-auto"
-            >
-              <span>Compile {images.length} Image{images.length > 1 ? 's' : ''} to PDF</span>
-            </Button>
+            <h1 className="text-xs sm:text-sm font-bold tracking-tight text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
+              <FilePlus className="w-3.5 h-3.5 text-blue-500" />
+              Image to PDF Converter
+            </h1>
+            <span className="text-[10px] font-mono text-zinc-400 hidden sm:inline-block">
+              Convert JPG, PNG, and WebP photos into PDF
+            </span>
           </div>
-        )}
-      </div>
+          {images.length > 0 && (
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={clearAllImages}
+                className="text-xs text-rose-500 hover:text-rose-400 py-1 px-2.5 h-auto"
+              >
+                <Trash2 className="w-3.5 h-3.5 mr-1" /> Clear
+              </Button>
+              <Button
+                onClick={handleCompileToPdf}
+                isLoading={isCompiling}
+                leftIcon={<FilePlus className="w-3.5 h-3.5" />}
+                className="text-xs py-1 px-3 h-auto"
+              >
+                <span>Compile {images.length} Image{images.length > 1 ? 's' : ''} to PDF</span>
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Direct Clean Dropzone */}
       {images.length === 0 ? (
@@ -406,9 +423,8 @@ export const ImageToPdfTool: React.FC<ImageToPdfToolProps> = ({ onNotify }) => {
             onFilesSelected={handleFilesAdded}
             multiple
             accept="image/png,image/jpeg,image/webp,.jpg,.jpeg,.png,.webp"
-            title="Upload Images to Convert to PDF"
+            title="Drop images here or browse"
             description="Drag & drop or click to browse JPG, PNG, or WebP photos."
-            className="h-[230px] sm:h-[260px] lg:h-[280px]"
           />
         </div>
       ) : (

@@ -782,7 +782,11 @@ export const PdfOcrTool: React.FC<PdfOcrToolProps> = ({ onNotify }) => {
   }, [file, result, isProcessing, handleExecuteOcr, handleDownloadTxt, handleReset, onNotify]);
 
   return (
-    <div className="w-full max-w-6xl mx-auto space-y-2 sm:space-y-2.5 animate-in fade-in duration-200 select-none">
+    <div
+      className={`w-full max-w-6xl mx-auto animate-in fade-in duration-200 select-none ${
+        !file ? 'space-y-3 sm:space-y-3.5' : 'space-y-2 sm:space-y-2.5'
+      }`}
+    >
       {/* Hidden File Input */}
       <input
         ref={fileInputRef}
@@ -793,39 +797,50 @@ export const PdfOcrTool: React.FC<PdfOcrToolProps> = ({ onNotify }) => {
       />
 
       {/* Header Info */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1 py-0.5">
-        <div className="flex items-center gap-2">
-          <h1 className="text-xs sm:text-sm font-bold tracking-tight text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
-            <FileText className="w-3.5 h-3.5 text-cyan-500" />
+      {!file ? (
+        <div className="text-center">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
             PDF to Searchable Text (OCR)
           </h1>
-          <span className="text-[10px] font-mono text-zinc-400 hidden sm:inline-block">
-            Client-side Tesseract.js OCR extraction
-          </span>
+          <p className="sr-only">
+            Extract text from scanned PDF documents locally using client-side OCR.
+          </p>
         </div>
-        {file && (
+      ) : (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1 py-0.5">
           <div className="flex items-center gap-2">
-            {result && (
+            <h1 className="text-xs sm:text-sm font-bold tracking-tight text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
+              <FileText className="w-3.5 h-3.5 text-cyan-500" />
+              PDF to Searchable Text (OCR)
+            </h1>
+            <span className="text-[10px] font-mono text-zinc-400 hidden sm:inline-block">
+              Client-side Tesseract.js OCR extraction
+            </span>
+          </div>
+          {file && (
+            <div className="flex items-center gap-2">
+              {result && (
+                <button
+                  type="button"
+                  onClick={handleDownloadTxt}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer transition-colors"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Download .TXT</span>
+                </button>
+              )}
               <button
                 type="button"
-                onClick={handleDownloadTxt}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer transition-colors"
+                onClick={handleReset}
+                disabled={isProcessing}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs text-rose-500 hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer disabled:opacity-50"
               >
-                <Download className="w-3.5 h-3.5" />
-                <span>Download .TXT</span>
+                <RotateCcw className="w-3.5 h-3.5" /> Reset
               </button>
-            )}
-            <button
-              type="button"
-              onClick={handleReset}
-              disabled={isProcessing}
-              className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs text-rose-500 hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer disabled:opacity-50"
-            >
-              <RotateCcw className="w-3.5 h-3.5" /> Reset
-            </button>
-          </div>
-        )}
-      </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Main Workspace Body */}
       {!file ? (
@@ -834,9 +849,8 @@ export const PdfOcrTool: React.FC<PdfOcrToolProps> = ({ onNotify }) => {
             <Dropzone
               onFilesSelected={(files: File[]) => handleProcessFile(files[0])}
               accept="application/pdf,.pdf"
-              title="Upload PDF for OCR Text Extraction"
+              title="Drop PDF here or browse"
               description="Drag & drop or click to browse. Runs 100% locally in browser RAM."
-              className="h-[230px] sm:h-[260px] lg:h-[280px]"
             />
           </div>
 

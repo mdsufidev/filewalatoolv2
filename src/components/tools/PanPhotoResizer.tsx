@@ -753,74 +753,26 @@ export const PanPhotoResizer: React.FC<PanPhotoResizerProps> = ({ onNotify }) =>
   ------------------------------------------------------------- */
   if (!imageElement) {
     return (
-      <div className="w-full max-w-6xl mx-auto space-y-2 sm:space-y-2.5 animate-in fade-in duration-200 select-none">
-        <div className="space-y-3 sm:space-y-3.5">
-          {/* Header Section */}
-          <div className="text-center space-y-1 max-w-lg mx-auto">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-medium uppercase tracking-wider text-zinc-600 dark:text-zinc-400 bg-zinc-100 dark:bg-zinc-800">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-              <span>Protean (NSDL) &amp; UTIITSL Govt Specs</span>
-            </div>
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
-              PAN Photo Resizer &amp; DPI Formatter
-            </h1>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400 max-w-sm mx-auto leading-relaxed">
-              Crop, resize, and align photos with exact NSDL &amp; UTIITSL dimensions, 20–50 KB size, and 200/300 DPI.
-            </p>
-          </div>
-
-          {/* Preset Target Tabs (Clean Pill Bar) */}
-          <div className="flex flex-wrap justify-center gap-1.5 max-w-[700px] mx-auto">
-            {(Object.keys(PHOTO_PRESETS) as PhotoPortalPreset[]).map((key, index) => {
-              const preset = PHOTO_PRESETS[key];
-              const isSelected = selectedPreset === key;
-              const shortcutNum = index + 1;
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => {
-                    setSelectedPreset(key);
-                    if (resultUrl) {
-                      revokeSafeObjectURL(resultUrl);
-                      setResultUrl(null);
-                      setResultBlob(null);
-                    }
-                  }}
-                  className={`px-2.5 py-1 rounded-md text-xs font-medium border transition-colors cursor-pointer flex items-center gap-1.5 ${
-                    isSelected
-                      ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 border-zinc-900 dark:border-zinc-100 font-semibold shadow-xs'
-                      : isDark
-                        ? 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800'
-                        : 'bg-white border-zinc-200 text-zinc-600 hover:text-zinc-900 hover:bg-zinc-50'
-                  }`}
-                >
-                  <kbd className="px-1 py-0.2 rounded text-[10px] font-mono opacity-70">
-                    {shortcutNum}
-                  </kbd>
-                  <span>{preset.name}</span>
-                  <span className="text-[10px] opacity-70">({preset.width}×{preset.height})</span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Direct Dropzone */}
-          <div className="max-w-[700px] mx-auto">
-            <Dropzone
-              accept="image/jpeg,image/png,image/webp,image/jpg"
-              onFilesSelected={handleFileSelected}
-              title="Upload Passport Photo for PAN Card"
-              description="Drag & drop or click to browse. Auto-formats to official portal specs."
-              className="h-[230px] sm:h-[260px] lg:h-[280px]"
-            />
-          </div>
+      <div className="w-full max-w-6xl mx-auto space-y-3 sm:space-y-3.5 animate-in fade-in duration-200 select-none">
+        <div className="text-center">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
+            PAN Photo Resizer &amp; DPI Formatter
+          </h1>
+          <p className="sr-only">
+            Crop, resize, and align photos with exact NSDL &amp; UTIITSL dimensions, 20–50 KB size, and 200/300 DPI.
+          </p>
         </div>
 
-        {/* Verified Guide */}
-        <div className="pt-2">
-          <GovToolGuideSection toolId="pan-photo-resize" />
+        <div className="max-w-[700px] mx-auto">
+          <Dropzone
+            accept="image/jpeg,image/png,image/webp,image/jpg"
+            onFilesSelected={handleFileSelected}
+            title="Drop photo here or browse"
+            description="Drag & drop or click to browse. Auto-formats to official portal specs."
+          />
         </div>
+
+        <GovToolGuideSection toolId="pan-photo-resize" />
       </div>
     );
   }

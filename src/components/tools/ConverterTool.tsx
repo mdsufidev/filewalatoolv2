@@ -131,34 +131,22 @@ export const ConverterTool: React.FC<{
 
   if (!currentImage) {
     return (
-      <div className="max-w-4xl mx-auto space-y-8 animate-in fade-in duration-300">
-        <div className="text-center space-y-2 max-w-xl mx-auto">
-          <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-950">
+      <div className="w-full max-w-6xl mx-auto space-y-3 sm:space-y-3.5 animate-in fade-in duration-300 select-none">
+        <div className="text-center max-w-lg mx-auto">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
             Convert Image Formats
-          </h2>
-          <p className="text-sm text-zinc-500">
+          </h1>
+          <p className="sr-only">
             Switch between PNG, JPG, WebP, AVIF, and BMP in milliseconds. No file uploads, no watermarks, completely unlimited.
           </p>
         </div>
 
-        <Dropzone
-          onFilesSelected={(files) => loadFile(files[0])}
-          title="Drop image to convert"
-          description="Support for PNG, JPG, WebP, AVIF, BMP, GIF, and SVG"
-        />
-
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-zinc-200/80">
-          {FORMAT_OPTIONS.slice(0, 4).map((f) => (
-            <div
-              key={f.id}
-              className="p-3 bg-zinc-50 border border-zinc-200/80 rounded-xl"
-            >
-              <div className="font-bold text-xs text-zinc-900">{f.name}</div>
-              <p className="text-[11px] text-zinc-500 mt-1 line-clamp-2">
-                {f.idealFor}
-              </p>
-            </div>
-          ))}
+        <div className="max-w-[700px] mx-auto">
+          <Dropzone
+            onFilesSelected={(files) => loadFile(files[0])}
+            title="Drop image to convert"
+            description="Support for PNG, JPG, WebP, AVIF, BMP, GIF, and SVG"
+          />
         </div>
       </div>
     );
