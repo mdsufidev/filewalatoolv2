@@ -38,8 +38,10 @@ import {
   Share2,
   FileCheck,
   Info,
-  Loader2
+  Loader2,
+  Archive,
 } from 'lucide-react';
+import JSZip from 'jszip';
 import { useTheme } from '../../core/themeContext';
 import { ImageToolGuideSection } from './image/ImageToolGuideSection';
 import { formatBytes, triggerFileDownload, createSafeObjectURL, revokeSafeObjectURL } from '../../utils/memory';
@@ -48,10 +50,12 @@ import { copyImageToClipboard, shareFileOrBlob } from '../../utils/clipboardAndS
 import { MobileStickyBar } from './common/MobileStickyBar';
 import { WorkbenchHeader } from './common/WorkbenchHeader';
 import { SendToToolBar } from './common/SendToToolBar';
+import { ImageQueueStrip, QueueStripItem } from './common/ImageQueueStrip';
 
 interface ResizerToolProps {
   onNotify: (title: string, desc?: string, type?: 'success' | 'error' | 'info') => void;
   initialFile?: File | null;
+  initialFiles?: File[] | null;
 }
 
 export interface Preset {
@@ -132,7 +136,7 @@ const ResizerGuideAndFaq: React.FC<{ isDark?: boolean }> = () => {
   return <ImageToolGuideSection toolId="image-resizer" />;
 };
 
-export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile }) => {
+export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile, initialFiles }) => {
   const { theme } = useTheme();
   const isDark = theme === 'dark';
 
@@ -158,6 +162,10 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile 
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [uploadingFileMeta, setUploadingFileMeta] = useState<{ name: string; size: number } | null>(null);
   const [resizedResult, setResizedResult] = useState<ResizedResult | null>(null);
+  const [queue, setQueue] = useState<QueueStripItem[]>([]);
+  const [activeQueueId, setActiveQueueId] = useState<string | null>(null);
+  const [isZipping, setIsZipping] = useState<boolean>(false);
+  const [zipProgress, setZipProgress] = useState<{ done: number; total: number } | null>(null);
 
   // File input refs
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -166,7 +174,9 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile 
   // Concurrency & race condition guard
   const executionIdRef = useRef<number>(0);
   const loadedInitialFileRef = useRef<File | null>(null);
+  const loadedInitialFilesRef = useRef<File[] | null>(null);
   const lastResizedUrlRef = useRef<string | null>(null);
+  const queuePreviewUrlsRef = useRef<Set<string>>(new Set());
 
   // Memory management: registry of created object URLs to revoke cleanly
   const activeUrlsRef = useRef<Set<string>>(new Set());
@@ -200,8 +210,13 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile 
 
   // Cleanup on unmount
   useEffect(() => {
+    const queueUrls = queuePreviewUrlsRef.current;
     return () => {
       revokeAllTrackedUrls();
+      queueUrls.forEach((u) => {
+        try { URL.revokeObjectURL(u); } catch {}
+      });
+      queueUrls.clear();
     };
   }, [revokeAllTrackedUrls]);
 
@@ -282,13 +297,61 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile 
     [onNotify, registerObjectUrl, revokeAllTrackedUrls]
   );
 
-  // Load initial file if passed from global drop zone
+  // Enqueue 1 or more files into the unified resizer workspace
+  const enqueueFiles = useCallback(
+    async (incoming: File[], mode: 'replace' | 'append' = 'append') => {
+      const validTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/bmp'];
+      const accepted = incoming.filter(
+        (f) => f && f.size > 0 && (validTypes.includes(f.type) || /\.(jpe?g|png|webp|avif|bmp)$/i.test(f.name))
+      );
+
+      if (accepted.length === 0) {
+        const msg = 'Invalid file format. Please upload PNG, JPEG, WebP, or AVIF images.';
+        setErrorMessage(msg);
+        onNotify('Unsupported File', msg, 'error');
+        return;
+      }
+
+      const items: QueueStripItem[] = accepted.map((file, idx) => {
+        const previewUrl = URL.createObjectURL(file);
+        queuePreviewUrlsRef.current.add(previewUrl);
+        return {
+          id: `${file.name}-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+          file,
+          previewUrl,
+          name: file.name,
+        };
+      });
+
+      if (mode === 'replace') {
+        queuePreviewUrlsRef.current.forEach((u) => {
+          if (!items.some((it) => it.previewUrl === u)) {
+            try { URL.revokeObjectURL(u); } catch {}
+            queuePreviewUrlsRef.current.delete(u);
+          }
+        });
+        setQueue(items);
+        setActiveQueueId(items[0].id);
+        await validateAndLoadFile(items[0].file);
+      } else {
+        setQueue((prev) => [...prev, ...items]);
+        setActiveQueueId(items[0].id);
+        await validateAndLoadFile(items[0].file);
+      }
+    },
+    [onNotify, validateAndLoadFile]
+  );
+
+  // Load initial file(s) if passed from global drop zone or pipeline
   useEffect(() => {
-    if (initialFile && initialFile !== loadedInitialFileRef.current) {
+    if (initialFiles && initialFiles.length > 0 && initialFiles !== loadedInitialFilesRef.current) {
+      loadedInitialFilesRef.current = initialFiles;
+      void enqueueFiles(initialFiles, 'replace');
+    } else if (initialFile && initialFile !== loadedInitialFileRef.current) {
       loadedInitialFileRef.current = initialFile;
-      validateAndLoadFile(initialFile);
+      void enqueueFiles([initialFile], 'replace');
     }
-  }, [initialFile, validateAndLoadFile]);
+  }, [initialFile, initialFiles, enqueueFiles]);
 
   // Generate Sample Image for instant testing
   const handleLoadSample = useCallback(() => {
@@ -391,7 +454,7 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile 
     e.stopPropagation();
     setIsDragOver(false);
     if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      validateAndLoadFile(e.dataTransfer.files[0]);
+      void enqueueFiles(Array.from(e.dataTransfer.files), 'replace');
     }
   };
 
@@ -414,7 +477,7 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile 
     e.stopPropagation();
     setIsWorkspaceDragOver(false);
     if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      validateAndLoadFile(e.dataTransfer.files[0]);
+      void enqueueFiles(Array.from(e.dataTransfer.files), 'append');
     }
   };
 
@@ -571,6 +634,10 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile 
       };
 
       setResizedResult(res);
+      if (activeQueueId) {
+        const badge = `${width}×${height}`;
+        setQueue((prev) => prev.map((it) => (it.id === activeQueueId ? { ...it, badgeText: badge } : it)));
+      }
       return res;
     } catch (err: unknown) {
       if (currentTaskId !== executionIdRef.current) return null;
@@ -664,11 +731,91 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile 
     }
   };
 
+  // Batch resize & download all queued items as ZIP
+  const handleDownloadAllZip = useCallback(async () => {
+    if (queue.length === 0 || isZipping) return;
+    if (width <= 0 || height <= 0) {
+      onNotify('Invalid Dimensions', 'Width and height must be at least 1 pixel.', 'error');
+      return;
+    }
+
+    setIsZipping(true);
+    setZipProgress({ done: 0, total: queue.length });
+
+    try {
+      const zip = new JSZip();
+      const usedNames = new Set<string>();
+
+      for (let i = 0; i < queue.length; i++) {
+        const item = queue[i];
+        const img = await CanvasEngine.loadImage(item.file);
+        const origW = img.naturalWidth || 800;
+        const origH = img.naturalHeight || 600;
+
+        const targetW =
+          unitMode === 'percentage' ? Math.max(1, Math.round((origW * percentage) / 100)) : width;
+        const targetH =
+          unitMode === 'percentage' ? Math.max(1, Math.round((origH * percentage) / 100)) : height;
+
+        let resolvedFmt: ImageFormat;
+        if (outputFormat === 'original') {
+          resolvedFmt =
+            item.file.type === 'image/png'
+              ? 'image/png'
+              : item.file.type === 'image/webp'
+                ? 'image/webp'
+                : 'image/jpeg';
+        } else {
+          resolvedFmt = outputFormat as ImageFormat;
+        }
+
+        const blob = await CanvasEngine.resize(img, {
+          width: targetW,
+          height: targetH,
+          maintainAspectRatio: lockRatio,
+          fitMode,
+          format: resolvedFmt,
+          quality: quality / 100,
+          backgroundColor: '#FFFFFF',
+        });
+
+        const ext = resolvedFmt === 'image/png' ? 'png' : resolvedFmt === 'image/webp' ? 'webp' : 'jpg';
+        const baseName = item.file.name.replace(/\.[^/.]+$/, '');
+        let outName = `${baseName}-${targetW}x${targetH}.${ext}`;
+        let dup = 2;
+        while (usedNames.has(outName)) {
+          outName = `${baseName}-${targetW}x${targetH}-${dup++}.${ext}`;
+        }
+        usedNames.add(outName);
+        zip.file(outName, blob);
+        setZipProgress({ done: i + 1, total: queue.length });
+      }
+
+      const zipBlob = await zip.generateAsync({ type: 'blob' });
+      triggerFileDownload(zipBlob, `resized-${queue.length}-images.zip`);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Could not build ZIP archive.';
+      onNotify('ZIP Creation Failed', msg, 'error');
+    } finally {
+      setIsZipping(false);
+      setZipProgress(null);
+    }
+  }, [queue, isZipping, width, height, unitMode, percentage, outputFormat, lockRatio, fitMode, quality, onNotify]);
+
   // Reset to initial state
   const handleReset = useCallback(() => {
     revokeAllTrackedUrls();
     lastResizedUrlRef.current = null;
     loadedInitialFileRef.current = null;
+    loadedInitialFilesRef.current = null;
+
+    queuePreviewUrlsRef.current.forEach((u) => {
+      try { URL.revokeObjectURL(u); } catch {}
+    });
+    queuePreviewUrlsRef.current.clear();
+
+    setQueue([]);
+    setActiveQueueId(null);
     setSourceImage(null);
     setResizedResult(null);
     setErrorMessage(null);
@@ -676,20 +823,43 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile 
     if (workspaceFileInputRef.current) workspaceFileInputRef.current.value = '';
   }, [revokeAllTrackedUrls]);
 
+  const handleSelectQueueItem = useCallback(
+    async (id: string) => {
+      const target = queue.find((it) => it.id === id);
+      if (!target || id === activeQueueId) return;
+      setActiveQueueId(id);
+      await validateAndLoadFile(target.file);
+    },
+    [queue, activeQueueId, validateAndLoadFile]
+  );
+
+  const handleRemoveQueueItem = useCallback(
+    async (id: string) => {
+      const target = queue.find((it) => it.id === id);
+      if (target) {
+        try { URL.revokeObjectURL(target.previewUrl); } catch {}
+        queuePreviewUrlsRef.current.delete(target.previewUrl);
+      }
+      const remaining = queue.filter((it) => it.id !== id);
+      if (remaining.length === 0) {
+        handleReset();
+        return;
+      }
+      setQueue(remaining);
+      if (id === activeQueueId) {
+        const nextActive = remaining[0];
+        setActiveQueueId(nextActive.id);
+        await validateAndLoadFile(nextActive.file);
+      }
+    },
+    [queue, activeQueueId, handleReset, validateAndLoadFile]
+  );
+
   // Global Keyboard Navigation
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName?.toLowerCase();
       if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-
-      if (e.key === 'n' || e.key === 'N' || e.key === 'Escape') {
-        if (sourceImage) {
-          e.preventDefault();
-          handleReset();
-          onNotify('Reset', 'Cleared image.', 'info');
-          return;
-        }
-      }
 
       if (e.key === 'd' || e.key === 'D') {
         if (resizedResult) {
@@ -709,7 +879,7 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile 
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [sourceImage, resizedResult, handleDownload, handleReset, onNotify]);
+  }, [resizedResult, handleDownload]);
 
   /* -------------------------------------------------------------
      RENDER: EMPTY STATE (DROPZONE & FEATURE HIGHLIGHTS)
@@ -764,14 +934,15 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile 
             <input
               ref={fileInputRef}
               type="file"
+              multiple
               accept="image/jpeg,image/png,image/webp,image/avif,image/bmp"
               className="hidden"
               onClick={(e) => {
                 (e.target as HTMLInputElement).value = '';
               }}
               onChange={(e) => {
-                if (e.target.files && e.target.files[0]) {
-                  validateAndLoadFile(e.target.files[0]);
+                if (e.target.files && e.target.files.length > 0) {
+                  void enqueueFiles(Array.from(e.target.files), 'replace');
                 }
               }}
             />
@@ -820,31 +991,32 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile 
       onDrop={handleWorkspaceDrop}
       className="w-full max-w-6xl mx-auto space-y-2 sm:space-y-2.5 animate-in fade-in duration-200 relative select-none pb-16 lg:pb-0"
     >
-      {/* Hidden input for replacing image from workspace */}
+      {/* Hidden input for adding or replacing image(s) from workspace */}
       <input
         ref={workspaceFileInputRef}
         type="file"
+        multiple
         accept="image/jpeg,image/png,image/webp,image/avif,image/bmp"
         className="hidden"
         onClick={(e) => {
           (e.target as HTMLInputElement).value = '';
         }}
         onChange={(e) => {
-          if (e.target.files && e.target.files[0]) {
-            validateAndLoadFile(e.target.files[0]);
+          if (e.target.files && e.target.files.length > 0) {
+            void enqueueFiles(Array.from(e.target.files), 'append');
           }
         }}
       />
 
-      {/* Visual Drop Overlay when dragging a new file over active workspace */}
+      {/* Visual Drop Overlay when dragging new files over active workspace */}
       {isWorkspaceDragOver && (
-        <div className="absolute inset-0 z-50 rounded-2xl border-2 border-dashed border-blue-500 bg-zinc-950/85 backdrop-blur-xs flex flex-col items-center justify-center space-y-3 pointer-events-none">
-          <div className="w-12 h-12 rounded-xl bg-blue-500/10 text-blue-500 flex items-center justify-center border border-blue-500/30">
+        <div className="absolute inset-0 z-50 rounded-2xl border-2 border-dashed border-red-500 bg-zinc-950/85 backdrop-blur-xs flex flex-col items-center justify-center space-y-3 pointer-events-none">
+          <div className="w-12 h-12 rounded-xl bg-red-500/10 text-red-500 flex items-center justify-center border border-red-500/30">
             <UploadCloud className="w-6 h-6 stroke-[2]" />
           </div>
           <div className="text-center space-y-1">
-            <h4 className="text-sm font-bold text-white">Drop replacement image</h4>
-            <p className="text-xs text-zinc-400">Replaces current image immediately in local RAM</p>
+            <h4 className="text-sm font-bold text-white">Drop image(s) to add</h4>
+            <p className="text-xs text-zinc-400">Adds to workspace queue in browser RAM</p>
           </div>
         </div>
       )}
@@ -854,7 +1026,18 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile 
         title="Image Resizer"
         onReset={handleReset}
         onReplace={() => workspaceFileInputRef.current?.click()}
-        replaceLabel="Change image"
+        replaceLabel="Add / Change"
+      />
+
+      {/* Horizontal Batch Queue Filmstrip (auto-appears when 2+ images loaded) */}
+      <ImageQueueStrip
+        items={queue}
+        activeId={activeQueueId}
+        onSelect={handleSelectQueueItem}
+        onRemove={handleRemoveQueueItem}
+        onAddFiles={(files) => void enqueueFiles(files, 'append')}
+        accept="image/jpeg,image/png,image/webp,image/avif,image/bmp"
+        isDark={isDark}
       />
 
       {/* Main Grid: Left Preview Card (8 cols) / Right Parameters & CTA (4 cols) - Equal Height */}
@@ -1281,29 +1464,72 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile 
             )}
             </div>
 
-            {/* Primary Action: Download Button + Tool Pipeline */}
-            <div className="pt-2 space-y-2.5 shrink-0">
-              <button
-                type="button"
-                disabled={isProcessing}
-                onClick={handleDownload}
-                className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold bg-red-600 hover:bg-red-700 active:scale-[0.99] text-white flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {isProcessing ? (
-                  <>
-                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                    <span>Resizing...</span>
-                  </>
-                ) : (
-                  <>
-                    <Download className="w-4 h-4 stroke-[2.5]" />
+            {/* Primary Action: Download Resized OR Batch ZIP + Tool Pipeline */}
+            <div className="pt-2 space-y-2 shrink-0">
+              {queue.length > 1 ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={isZipping || isProcessing}
+                    onClick={handleDownloadAllZip}
+                    className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold bg-red-600 hover:bg-red-700 active:scale-[0.99] text-white flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {isZipping ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin text-white" />
+                        <span>
+                          Zipping {zipProgress ? `${zipProgress.done}/${zipProgress.total}` : '...'}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <Archive className="w-4 h-4 stroke-[2.2]" />
+                        <span>
+                          Download All ({queue.length}) · ZIP ({unitMode === 'percentage' ? `${percentage}%` : `${width}×${height}`})
+                        </span>
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isProcessing}
+                    onClick={handleDownload}
+                    className={`w-full py-1.5 px-3 rounded-lg text-xs font-medium border flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 ${
+                      isDark
+                        ? 'border-zinc-700 bg-zinc-800/80 text-zinc-200 hover:bg-zinc-800'
+                        : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100'
+                    }`}
+                  >
+                    <Download className="w-3.5 h-3.5" />
                     <span>
-                      Download Resized ({width}×{height}
+                      Save Current Only ({width}×{height}
                       {resizedResult ? ` · ${formatBytes(resizedResult.sizeBytes)}` : ''})
                     </span>
-                  </>
-                )}
-              </button>
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  disabled={isProcessing}
+                  onClick={handleDownload}
+                  className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold bg-red-600 hover:bg-red-700 active:scale-[0.99] text-white flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {isProcessing ? (
+                    <>
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                      <span>Resizing...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Download className="w-4 h-4 stroke-[2.5]" />
+                      <span>
+                        Download Resized ({width}×{height}
+                        {resizedResult ? ` · ${formatBytes(resizedResult.sizeBytes)}` : ''})
+                      </span>
+                    </>
+                  )}
+                </button>
+              )}
 
               <SendToToolBar
                 currentToolId="resizer"

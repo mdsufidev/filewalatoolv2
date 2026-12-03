@@ -32,8 +32,10 @@ import {
   Copy,
   Share2,
   Info,
-  Loader2
+  Loader2,
+  Archive,
 } from 'lucide-react';
+import JSZip from 'jszip';
 import { ComparisonSlider } from '../ui/ComparisonSlider';
 import { useTheme } from '../../core/themeContext';
 import { ImageToolGuideSection } from './image/ImageToolGuideSection';
@@ -45,10 +47,12 @@ import { copyImageToClipboard, shareFileOrBlob } from '../../utils/clipboardAndS
 import { MobileStickyBar } from './common/MobileStickyBar';
 import { WorkbenchHeader } from './common/WorkbenchHeader';
 import { SendToToolBar } from './common/SendToToolBar';
+import { ImageQueueStrip, QueueStripItem } from './common/ImageQueueStrip';
 
 interface CompressorToolProps {
   onNotify?: (title: string, desc?: string, type?: 'success' | 'error' | 'info') => void;
   initialFile?: File | null;
+  initialFiles?: File[] | null;
   initialTargetKb?: number;
   customTitle?: string;
 }
@@ -89,6 +93,211 @@ function formatFileSize(bytes: number): string {
   return `${val} ${sizes[i] || 'B'}`;
 }
 
+interface EncodedCompressionOutput {
+  blob: Blob;
+  width: number;
+  height: number;
+  format: string;
+  savedPercentage: number;
+  savedBytes: number;
+  qualityApplied: number;
+  wasDownscaled: boolean;
+}
+
+/** Shared client-side compression routine used for live preview and batch ZIP export. */
+async function compressImageWithOptions(
+  img: HTMLImageElement,
+  sourceWidth: number,
+  sourceHeight: number,
+  originalSize: number,
+  sourceFormat: string,
+  options: {
+    mode: CompressionMode;
+    quality: number;
+    targetKb: number;
+    outputFormat: OutputFormat;
+    scalePercentage: number;
+  }
+): Promise<EncodedCompressionOutput> {
+  const { mode, quality, targetKb, outputFormat, scalePercentage } = options;
+
+  let resolvedMime: string;
+  if (outputFormat === 'original') {
+    resolvedMime = sourceFormat || 'image/jpeg';
+    if (resolvedMime !== 'image/jpeg' && resolvedMime !== 'image/webp' && resolvedMime !== 'image/png') {
+      resolvedMime = 'image/jpeg';
+    }
+  } else {
+    resolvedMime = outputFormat;
+  }
+
+  const factor = Math.max(0.1, scalePercentage / 100);
+  let targetW = Math.max(1, Math.round(sourceWidth * factor));
+  let targetH = Math.max(1, Math.round(sourceHeight * factor));
+
+  const maxCanvasPixels = 16000000;
+  if (targetW * targetH > maxCanvasPixels) {
+    const reductionRatio = Math.sqrt(maxCanvasPixels / (targetW * targetH));
+    targetW = Math.max(1, Math.round(targetW * reductionRatio));
+    targetH = Math.max(1, Math.round(targetH * reductionRatio));
+  }
+
+  const renderAndEncode = (w: number, h: number, qFactor: number): Promise<Blob> => {
+    return new Promise((resolve, reject) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d', { alpha: resolvedMime !== 'image/jpeg' });
+      if (!ctx) {
+        reject(new Error('Could not initialize 2D canvas context'));
+        return;
+      }
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+
+      if (resolvedMime === 'image/jpeg') {
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, w, h);
+      }
+
+      ctx.drawImage(img, 0, 0, w, h);
+
+      if (resolvedMime === 'image/png' && qFactor < 0.95) {
+        try {
+          const imgData = ctx.getImageData(0, 0, w, h);
+          const data = imgData.data;
+          const bitShift = Math.min(5, Math.max(1, Math.floor((1 - qFactor) * 5)));
+          const mask = 0xff << bitShift;
+          for (let i = 0; i < data.length; i += 4) {
+            data[i] = data[i] & mask;
+            data[i + 1] = data[i + 1] & mask;
+            data[i + 2] = data[i + 2] & mask;
+          }
+          ctx.putImageData(imgData, 0, 0);
+        } catch {
+          // Ignore if context read error
+        }
+      }
+
+      canvas.toBlob(
+        async (b) => {
+          if (b) {
+            if (resolvedMime === 'image/jpeg') {
+              try {
+                const withDpi = await embedJpegDpi(b, 200);
+                resolve(withDpi);
+                return;
+              } catch {
+                // Fallback to raw blob
+              }
+            }
+            resolve(b);
+          } else {
+            reject(new Error('Canvas export failed'));
+          }
+        },
+        resolvedMime,
+        qFactor
+      );
+    });
+  };
+
+  let finalBlob: Blob;
+  let appliedQuality = quality;
+  let wasDownscaled = false;
+
+  if (mode === 'target-size') {
+    const targetBytes = targetKb * 1024;
+    const isSameFormat = outputFormat === 'original' || outputFormat === sourceFormat;
+    const effectiveTargetBytes = isSameFormat
+      ? Math.min(targetBytes, Math.max(1024, Math.round(originalSize * 0.98)))
+      : targetBytes;
+
+    if (resolvedMime === 'image/png') {
+      let curW = targetW;
+      let curH = targetH;
+      let blob = await renderAndEncode(curW, curH, 0.75);
+      let iterations = 0;
+      while (blob.size > effectiveTargetBytes && iterations < 6 && curW > 50 && curH > 50) {
+        iterations++;
+        wasDownscaled = true;
+        const shrinkRatio = Math.sqrt(effectiveTargetBytes / blob.size) * 0.93;
+        curW = Math.max(30, Math.round(curW * shrinkRatio));
+        curH = Math.max(30, Math.round(curH * shrinkRatio));
+        blob = await renderAndEncode(curW, curH, Math.max(0.4, 0.75 - iterations * 0.06));
+      }
+      finalBlob = blob;
+      targetW = curW;
+      targetH = curH;
+    } else {
+      let low = 0.05;
+      let high = 0.98;
+      let bestCompliantBlob: Blob | null = null;
+      let smallestCandidateBlob: Blob | null = null;
+      let bestQuality = 0.75;
+
+      for (let iter = 0; iter < 7; iter++) {
+        const mid = (low + high) / 2;
+        const candidateBlob = await renderAndEncode(targetW, targetH, mid);
+        if (!smallestCandidateBlob || candidateBlob.size < smallestCandidateBlob.size) {
+          smallestCandidateBlob = candidateBlob;
+        }
+        if (candidateBlob.size <= effectiveTargetBytes) {
+          bestCompliantBlob = candidateBlob;
+          bestQuality = mid;
+          low = mid;
+        } else {
+          high = mid;
+        }
+        if (candidateBlob.size <= effectiveTargetBytes && (effectiveTargetBytes - candidateBlob.size) / effectiveTargetBytes < 0.04) {
+          break;
+        }
+      }
+
+      if (bestCompliantBlob) {
+        finalBlob = bestCompliantBlob;
+        appliedQuality = Math.round(bestQuality * 100);
+      } else {
+        let curW = targetW;
+        let curH = targetH;
+        let baseBlob = smallestCandidateBlob || (await renderAndEncode(curW, curH, 0.05));
+        let iter = 0;
+        while (baseBlob.size > effectiveTargetBytes && iter < 5 && curW > 50 && curH > 50) {
+          iter++;
+          wasDownscaled = true;
+          const scaleRatio = Math.sqrt(effectiveTargetBytes / baseBlob.size) * 0.94;
+          curW = Math.max(30, Math.round(curW * scaleRatio));
+          curH = Math.max(30, Math.round(curH * scaleRatio));
+          baseBlob = await renderAndEncode(curW, curH, 0.65);
+        }
+        finalBlob = baseBlob;
+        targetW = curW;
+        targetH = curH;
+        appliedQuality = 65;
+      }
+    }
+  } else {
+    const qFactor = Math.min(1.0, Math.max(0.05, quality / 100));
+    appliedQuality = quality;
+    finalBlob = await renderAndEncode(targetW, targetH, qFactor);
+  }
+
+  const savedBytes = originalSize - finalBlob.size;
+  const originalBytes = Math.max(1, originalSize);
+  const savedPercentage = Math.round((savedBytes / originalBytes) * 100);
+
+  return {
+    blob: finalBlob,
+    width: targetW,
+    height: targetH,
+    format: resolvedMime,
+    savedPercentage,
+    savedBytes,
+    qualityApplied: appliedQuality,
+    wasDownscaled,
+  };
+}
+
 /**
  * Detailed Reference & Knowledge Base Component
  * Explains format differences, quality recommendations, government portal limits, and FAQs
@@ -103,6 +312,7 @@ const CompressionGuideAndFaq: React.FC<{ isDark?: boolean }> = () => {
 export const CompressorTool: React.FC<CompressorToolProps> = ({
   onNotify,
   initialFile,
+  initialFiles,
   initialTargetKb,
   customTitle,
 }) => {
@@ -129,6 +339,10 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
   const [isDragOver, setIsDragOver] = useState<boolean>(false);
   const [isWorkspaceDragOver, setIsWorkspaceDragOver] = useState<boolean>(false);
   const [isCopied, setIsCopied] = useState<boolean>(false);
+  const [queue, setQueue] = useState<QueueStripItem[]>([]);
+  const [activeQueueId, setActiveQueueId] = useState<string | null>(null);
+  const [isZipping, setIsZipping] = useState<boolean>(false);
+  const [zipProgress, setZipProgress] = useState<{ done: number; total: number } | null>(null);
 
   // File input ref
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -138,9 +352,11 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
   const executionIdRef = useRef<number>(0);
   const isInitialCompressRef = useRef<boolean>(true);
   const loadedInitialFileRef = useRef<File | null>(null);
+  const loadedInitialFilesRef = useRef<File[] | null>(null);
   const lastCompressedUrlRef = useRef<string | null>(null);
   const currentSourceUrlRef = useRef<string | null>(null);
   const imageElementRef = useRef<HTMLImageElement | null>(null);
+  const queuePreviewUrlsRef = useRef<Set<string>>(new Set());
 
   // Memory management: track all created object URLs to revoke them aggressively
   const activeUrlsRef = useRef<Set<string>>(new Set());
@@ -164,6 +380,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
   // Revoke all URLs on unmount
   useEffect(() => {
     const urls = activeUrlsRef.current;
+    const queueUrls = queuePreviewUrlsRef.current;
     return () => {
       urls.forEach((url) => {
         try {
@@ -173,6 +390,14 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
         }
       });
       urls.clear();
+      queueUrls.forEach((url) => {
+        try {
+          URL.revokeObjectURL(url);
+        } catch {
+          // ignore
+        }
+      });
+      queueUrls.clear();
     };
   }, []);
 
@@ -286,13 +511,70 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
     }
   }, [registerObjectUrl, revokeTrackedUrl, onNotify, initialTargetKb]);
 
-  // Load initial file if passed from global drop zone or parent
+  // Enqueue 1 or more incoming files (single-file mode when 1, queue strip when 2+)
+  const enqueueFiles = useCallback(
+    async (incoming: File[], mode: 'replace' | 'append' = 'append') => {
+      const validMimes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/avif'];
+      const validExts = /\.(jpe?g|png|webp|avif|heic|heif)$/i;
+      const accepted = incoming.filter(
+        (f) => f && f.size > 0 && (validMimes.includes(f.type.toLowerCase()) || validExts.test(f.name) || f.type.includes('heic') || f.type.includes('heif'))
+      );
+
+      if (accepted.length === 0) {
+        const msg = 'Invalid file format. Please upload JPG, PNG, WebP, AVIF, or HEIC images.';
+        setErrorMessage(msg);
+        onNotify?.('Invalid File Format', msg, 'error');
+        return;
+      }
+
+      const items: QueueStripItem[] = accepted.map((file, idx) => {
+        const previewUrl = URL.createObjectURL(file);
+        queuePreviewUrlsRef.current.add(previewUrl);
+        return {
+          id: `${file.name}-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+          file,
+          previewUrl,
+          name: file.name,
+        };
+      });
+
+      if (mode === 'replace') {
+        queuePreviewUrlsRef.current.forEach((u) => {
+          if (!items.some((it) => it.previewUrl === u)) {
+            try { URL.revokeObjectURL(u); } catch {}
+            queuePreviewUrlsRef.current.delete(u);
+          }
+        });
+        setQueue(items);
+        setActiveQueueId(items[0].id);
+        await validateAndLoadFile(items[0].file);
+      } else {
+        setQueue((prev) => {
+          const next = [...prev, ...items];
+          return next;
+        });
+        if (!sourceImage) {
+          setActiveQueueId(items[0].id);
+          await validateAndLoadFile(items[0].file);
+        } else {
+          setActiveQueueId(items[0].id);
+          await validateAndLoadFile(items[0].file);
+        }
+      }
+    },
+    [onNotify, sourceImage, validateAndLoadFile]
+  );
+
+  // Load initial file(s) if passed from global drop zone, pipeline, or parent
   useEffect(() => {
-    if (initialFile && initialFile !== loadedInitialFileRef.current) {
+    if (initialFiles && initialFiles.length > 0 && initialFiles !== loadedInitialFilesRef.current) {
+      loadedInitialFilesRef.current = initialFiles;
+      void enqueueFiles(initialFiles, 'replace');
+    } else if (initialFile && initialFile !== loadedInitialFileRef.current) {
       loadedInitialFileRef.current = initialFile;
-      validateAndLoadFile(initialFile);
+      void enqueueFiles([initialFile], 'replace');
     }
-  }, [initialFile, validateAndLoadFile]);
+  }, [initialFile, initialFiles, enqueueFiles]);
 
   // Clean reset
   const handleReset = useCallback(() => {
@@ -301,6 +583,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
     currentSourceUrlRef.current = null;
     lastCompressedUrlRef.current = null;
     loadedInitialFileRef.current = null;
+    loadedInitialFilesRef.current = null;
 
     if (imageElementRef.current) {
       imageElementRef.current.onload = null;
@@ -309,6 +592,13 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
       imageElementRef.current = null;
     }
 
+    queuePreviewUrlsRef.current.forEach((u) => {
+      try { URL.revokeObjectURL(u); } catch {}
+    });
+    queuePreviewUrlsRef.current.clear();
+
+    setQueue([]);
+    setActiveQueueId(null);
     setSourceImage(null);
     setImageElement(null);
     setCompressedResult(null);
@@ -319,236 +609,90 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
     if (workspaceFileInputRef.current) workspaceFileInputRef.current.value = '';
   }, [revokeTrackedUrl]);
 
+  const handleSelectQueueItem = useCallback(
+    async (id: string) => {
+      const target = queue.find((it) => it.id === id);
+      if (!target || id === activeQueueId) return;
+      setActiveQueueId(id);
+      await validateAndLoadFile(target.file);
+    },
+    [queue, activeQueueId, validateAndLoadFile]
+  );
+
+  const handleRemoveQueueItem = useCallback(
+    async (id: string) => {
+      const target = queue.find((it) => it.id === id);
+      if (target) {
+        try { URL.revokeObjectURL(target.previewUrl); } catch {}
+        queuePreviewUrlsRef.current.delete(target.previewUrl);
+      }
+      const remaining = queue.filter((it) => it.id !== id);
+      if (remaining.length === 0) {
+        handleReset();
+        return;
+      }
+      setQueue(remaining);
+      if (id === activeQueueId) {
+        const nextActive = remaining[0];
+        setActiveQueueId(nextActive.id);
+        await validateAndLoadFile(nextActive.file);
+      }
+    },
+    [queue, activeQueueId, handleReset, validateAndLoadFile]
+  );
+
   // Robust HTML5 Canvas client-side compression engine with race-condition guard
   const executeCompression = useCallback(async () => {
     if (!sourceImage || !imageElement) return;
 
-    // Increment execution task ID to discard stale resolves
     const currentTaskId = ++executionIdRef.current;
 
     setIsProcessing(true);
     setErrorMessage(null);
 
-    // Yield to the event loop so the processing spinner and UI transitions render smoothly
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     try {
-      // Determine target MIME type
-      let resolvedMime: string;
-      if (outputFormat === 'original') {
-        resolvedMime = sourceImage.format || 'image/jpeg';
-        if (resolvedMime !== 'image/jpeg' && resolvedMime !== 'image/webp' && resolvedMime !== 'image/png') {
-          resolvedMime = 'image/jpeg';
-        }
-      } else {
-        resolvedMime = outputFormat;
-      }
+      const output = await compressImageWithOptions(
+        imageElement,
+        sourceImage.width,
+        sourceImage.height,
+        sourceImage.originalSize,
+        sourceImage.format,
+        { mode, quality, targetKb, outputFormat, scalePercentage }
+      );
 
-      // Calculate initial dimensions based on user scale
-      const factor = Math.max(0.1, scalePercentage / 100);
-      let targetW = Math.max(1, Math.round(sourceImage.width * factor));
-      let targetH = Math.max(1, Math.round(sourceImage.height * factor));
-
-      // Guard against iOS Safari / mobile canvas memory allocation ceilings (>16.7MP)
-      const maxCanvasPixels = 16000000;
-      if (targetW * targetH > maxCanvasPixels) {
-        const reductionRatio = Math.sqrt(maxCanvasPixels / (targetW * targetH));
-        targetW = Math.max(1, Math.round(targetW * reductionRatio));
-        targetH = Math.max(1, Math.round(targetH * reductionRatio));
-      }
-
-      // Helper function to render image onto canvas and produce blob
-      const renderAndEncode = (w: number, h: number, qFactor: number): Promise<Blob> => {
-        return new Promise((resolve, reject) => {
-          const canvas = document.createElement('canvas');
-          canvas.width = w;
-          canvas.height = h;
-          const ctx = canvas.getContext('2d', { alpha: resolvedMime !== 'image/jpeg' });
-
-          if (!ctx) {
-            reject(new Error('Could not initialize 2D canvas context'));
-            return;
-          }
-
-          ctx.imageSmoothingEnabled = true;
-          ctx.imageSmoothingQuality = 'high';
-
-          // For JPEG, fill background with solid white (since JPEG does not support alpha channel)
-          if (resolvedMime === 'image/jpeg') {
-            ctx.fillStyle = '#FFFFFF';
-            ctx.fillRect(0, 0, w, h);
-          }
-
-          ctx.drawImage(imageElement, 0, 0, w, h);
-
-          // For PNG with reduced quality, apply color quantization to enable DEFLATE compression savings
-          if (resolvedMime === 'image/png' && qFactor < 0.95) {
-            try {
-              const imgData = ctx.getImageData(0, 0, w, h);
-              const data = imgData.data;
-              const bitShift = Math.min(5, Math.max(1, Math.floor((1 - qFactor) * 5)));
-              const mask = 0xff << bitShift;
-              for (let i = 0; i < data.length; i += 4) {
-                data[i] = data[i] & mask;
-                data[i + 1] = data[i + 1] & mask;
-                data[i + 2] = data[i + 2] & mask;
-              }
-              ctx.putImageData(imgData, 0, 0);
-            } catch {
-              // Ignore if context read error
-            }
-          }
-
-          canvas.toBlob(
-            async (b) => {
-              if (b) {
-                // If JPEG, embed 200 DPI for portal & document compliance
-                if (resolvedMime === 'image/jpeg') {
-                  try {
-                    const withDpi = await embedJpegDpi(b, 200);
-                    resolve(withDpi);
-                    return;
-                  } catch {
-                    // Fallback to raw blob
-                  }
-                }
-                resolve(b);
-              } else {
-                reject(new Error('Canvas export failed'));
-              }
-            },
-            resolvedMime,
-            qFactor
-          );
-        });
-      };
-
-      let finalBlob: Blob;
-      let appliedQuality = quality;
-      let wasDownscaled = false;
-
-      if (mode === 'target-size') {
-        const targetBytes = targetKb * 1024;
-        // Never inflate file beyond original size in target KB mode if output format matches original
-        const isSameFormat = outputFormat === 'original' || outputFormat === sourceImage.format;
-        const effectiveTargetBytes = isSameFormat
-          ? Math.min(targetBytes, Math.max(1024, Math.round(sourceImage.originalSize * 0.98)))
-          : targetBytes;
-
-        if (resolvedMime === 'image/png') {
-          // PNG in target KB mode: adaptively downscale and quantize until <= effectiveTargetBytes
-          let curW = targetW;
-          let curH = targetH;
-          let blob = await renderAndEncode(curW, curH, 0.75);
-
-          let iterations = 0;
-          while (blob.size > effectiveTargetBytes && iterations < 6 && curW > 50 && curH > 50) {
-            iterations++;
-            wasDownscaled = true;
-            const shrinkRatio = Math.sqrt(effectiveTargetBytes / blob.size) * 0.93;
-            curW = Math.max(30, Math.round(curW * shrinkRatio));
-            curH = Math.max(30, Math.round(curH * shrinkRatio));
-            blob = await renderAndEncode(curW, curH, Math.max(0.4, 0.75 - iterations * 0.06));
-          }
-          finalBlob = blob;
-          targetW = curW;
-          targetH = curH;
-        } else {
-          // Binary search solver for JPEG and WebP
-          let low = 0.05;
-          let high = 0.98;
-          let bestCompliantBlob: Blob | null = null;
-          let smallestCandidateBlob: Blob | null = null;
-          let bestQuality = 0.75;
-
-          // 7 iterations give fine quality precision
-          for (let iter = 0; iter < 7; iter++) {
-            const mid = (low + high) / 2;
-            const candidateBlob = await renderAndEncode(targetW, targetH, mid);
-
-            if (!smallestCandidateBlob || candidateBlob.size < smallestCandidateBlob.size) {
-              smallestCandidateBlob = candidateBlob;
-            }
-
-            if (candidateBlob.size <= effectiveTargetBytes) {
-              bestCompliantBlob = candidateBlob;
-              bestQuality = mid;
-              low = mid; // Can afford higher quality for sharper visual fidelity
-            } else {
-              high = mid; // File is too large, lower quality
-            }
-
-            // Early exit if compliant and within 4% of target quota
-            if (candidateBlob.size <= effectiveTargetBytes && (effectiveTargetBytes - candidateBlob.size) / effectiveTargetBytes < 0.04) {
-              break;
-            }
-          }
-
-          if (bestCompliantBlob) {
-            finalBlob = bestCompliantBlob;
-            appliedQuality = Math.round(bestQuality * 100);
-          } else {
-            // Even at minimum quality (0.05), source image dimensions are too huge to fit effectiveTargetBytes.
-            // Adaptively scale down dimensions so the resulting file is GUARANTEED to be <= effectiveTargetBytes!
-            let curW = targetW;
-            let curH = targetH;
-            let baseBlob = smallestCandidateBlob || (await renderAndEncode(curW, curH, 0.05));
-            let iter = 0;
-
-            while (baseBlob.size > effectiveTargetBytes && iter < 5 && curW > 50 && curH > 50) {
-              iter++;
-              wasDownscaled = true;
-              const scaleRatio = Math.sqrt(effectiveTargetBytes / baseBlob.size) * 0.94;
-              curW = Math.max(30, Math.round(curW * scaleRatio));
-              curH = Math.max(30, Math.round(curH * scaleRatio));
-              // Use a clear quality (0.65) so the downscaled image remains crisp rather than pixel-mush
-              baseBlob = await renderAndEncode(curW, curH, 0.65);
-            }
-
-            finalBlob = baseBlob;
-            targetW = curW;
-            targetH = curH;
-            appliedQuality = 65;
-          }
-        }
-      } else {
-        // Direct Quality Slider Mode (10% to 100%)
-        const qFactor = Math.min(1.0, Math.max(0.05, quality / 100));
-        appliedQuality = quality;
-        finalBlob = await renderAndEncode(targetW, targetH, qFactor);
-      }
-
-      // Discard if a newer compression has been queued
       if (currentTaskId !== executionIdRef.current) {
         return;
       }
 
-      // Safe memory cleanup: Revoke previous compressed result URL using ref
       if (lastCompressedUrlRef.current) {
         revokeTrackedUrl(lastCompressedUrlRef.current);
       }
 
-      const compressedUrl = registerObjectUrl(URL.createObjectURL(finalBlob));
+      const compressedUrl = registerObjectUrl(URL.createObjectURL(output.blob));
       lastCompressedUrlRef.current = compressedUrl;
 
-      const savedBytes = sourceImage.originalSize - finalBlob.size;
-      const originalBytes = Math.max(1, sourceImage.originalSize);
-      const savedPercentage = Math.round((savedBytes / originalBytes) * 100);
-
       const resultObj: CompressedResult = {
-        blob: finalBlob,
+        blob: output.blob,
         url: compressedUrl,
-        size: finalBlob.size,
-        width: targetW,
-        height: targetH,
-        format: resolvedMime,
-        savedPercentage,
-        savedBytes,
-        qualityApplied: appliedQuality,
-        wasDownscaled,
+        size: output.blob.size,
+        width: output.width,
+        height: output.height,
+        format: output.format,
+        savedPercentage: output.savedPercentage,
+        savedBytes: output.savedBytes,
+        qualityApplied: output.qualityApplied,
+        wasDownscaled: output.wasDownscaled,
       };
 
       setCompressedResult(resultObj);
+      if (activeQueueId) {
+        const badge = output.savedPercentage > 0
+          ? `${formatFileSize(output.blob.size)} (-${output.savedPercentage}%)`
+          : formatFileSize(output.blob.size);
+        setQueue((prev) => prev.map((it) => (it.id === activeQueueId ? { ...it, badgeText: badge } : it)));
+      }
       setIsProcessing(false);
     } catch (err: unknown) {
       if (currentTaskId !== executionIdRef.current) return;
@@ -565,6 +709,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
     mode,
     targetKb,
     quality,
+    activeQueueId,
     registerObjectUrl,
     revokeTrackedUrl,
     onNotify,
@@ -715,12 +860,75 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
     setIsDragOver(false);
   };
 
+  // Batch compress & download all queued items as ZIP
+  const handleDownloadAllZip = useCallback(async () => {
+    if (queue.length === 0 || isZipping) return;
+    setIsZipping(true);
+    setZipProgress({ done: 0, total: queue.length });
+
+    try {
+      const zip = new JSZip();
+      const usedNames = new Set<string>();
+
+      for (let i = 0; i < queue.length; i++) {
+        const item = queue[i];
+        let workingFile = item.file;
+
+        const isHeic =
+          workingFile.name.toLowerCase().endsWith('.heic') ||
+          workingFile.name.toLowerCase().endsWith('.heif') ||
+          workingFile.type.includes('heic') ||
+          workingFile.type.includes('heif');
+        if (isHeic) {
+          const jpegBlob = await convertHeicToJpeg(workingFile);
+          workingFile = new File([jpegBlob], workingFile.name.replace(/\.(heic|heif)$/i, '.jpg'), {
+            type: 'image/jpeg',
+          });
+        }
+
+        const img = await CanvasEngine.loadImage(workingFile);
+        const output = await compressImageWithOptions(
+          img,
+          img.naturalWidth || 800,
+          img.naturalHeight || 600,
+          workingFile.size,
+          workingFile.type || 'image/jpeg',
+          { mode, quality, targetKb, outputFormat, scalePercentage }
+        );
+
+        const ext = output.format === 'image/webp' ? 'webp' : output.format === 'image/png' ? 'png' : 'jpg';
+        const baseName = workingFile.name.replace(/\.[^/.]+$/, '');
+        let outName = `${baseName}-compressed.${ext}`;
+        let dup = 2;
+        while (usedNames.has(outName)) {
+          outName = `${baseName}-compressed-${dup++}.${ext}`;
+        }
+        usedNames.add(outName);
+        zip.file(outName, output.blob);
+        setZipProgress({ done: i + 1, total: queue.length });
+      }
+
+      const zipBlob = await zip.generateAsync({ type: 'blob' });
+      triggerFileDownload(zipBlob, `compressed-${queue.length}-images.zip`, {
+        toolName: 'Image Compressor',
+        toolId: 'compressor',
+        toolSection: 'image-tools',
+      });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Could not build ZIP archive.';
+      onNotify?.('ZIP Creation Failed', msg, 'error');
+    } finally {
+      setIsZipping(false);
+      setZipProgress(null);
+    }
+  }, [queue, isZipping, mode, quality, targetKb, outputFormat, scalePercentage, onNotify]);
+
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
     setIsDragOver(false);
     if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      validateAndLoadFile(e.dataTransfer.files[0]);
+      void enqueueFiles(Array.from(e.dataTransfer.files), 'replace');
     }
   };
 
@@ -743,7 +951,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
     e.stopPropagation();
     setIsWorkspaceDragOver(false);
     if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      validateAndLoadFile(e.dataTransfer.files[0]);
+      void enqueueFiles(Array.from(e.dataTransfer.files), 'append');
     }
   };
 
@@ -807,14 +1015,15 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
             <input
               ref={fileInputRef}
               type="file"
+              multiple
               accept="image/jpeg,image/png,image/webp,image/avif,.heic,.heif"
               className="hidden"
               onClick={(e) => {
                 (e.target as HTMLInputElement).value = '';
               }}
               onChange={(e) => {
-                if (e.target.files && e.target.files[0]) {
-                  validateAndLoadFile(e.target.files[0]);
+                if (e.target.files && e.target.files.length > 0) {
+                  void enqueueFiles(Array.from(e.target.files), 'replace');
                 }
               }}
             />
@@ -867,31 +1076,32 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
       onDrop={handleWorkspaceDrop}
       className="w-full max-w-6xl mx-auto space-y-2 sm:space-y-2.5 animate-in fade-in duration-200 relative select-none pb-16 lg:pb-0"
     >
-      {/* Hidden input for replacing image from workspace */}
+      {/* Hidden input for adding or replacing images from workspace */}
       <input
         ref={workspaceFileInputRef}
         type="file"
+        multiple
         accept="image/jpeg,image/png,image/webp,image/avif,.heic,.heif"
         className="hidden"
         onClick={(e) => {
           (e.target as HTMLInputElement).value = '';
         }}
         onChange={(e) => {
-          if (e.target.files && e.target.files[0]) {
-            validateAndLoadFile(e.target.files[0]);
+          if (e.target.files && e.target.files.length > 0) {
+            void enqueueFiles(Array.from(e.target.files), 'append');
           }
         }}
       />
 
-      {/* Visual Drop Overlay when dragging a new file over active workspace */}
+      {/* Visual Drop Overlay when dragging new files over active workspace */}
       {isWorkspaceDragOver && (
         <div className="absolute inset-0 z-50 rounded-2xl border-2 border-dashed border-red-500 bg-zinc-950/85 backdrop-blur-xs flex flex-col items-center justify-center space-y-3 pointer-events-none">
           <div className="w-12 h-12 rounded-xl bg-red-500/10 text-red-500 flex items-center justify-center border border-red-500/30">
             <UploadCloud className="w-6 h-6 stroke-[2]" />
           </div>
           <div className="text-center space-y-1">
-            <h4 className="text-sm font-bold text-white">Drop replacement image</h4>
-            <p className="text-xs text-zinc-400">Replaces current image immediately in local RAM</p>
+            <h4 className="text-sm font-bold text-white">Drop image(s) to add</h4>
+            <p className="text-xs text-zinc-400">Adds to workspace queue in browser RAM</p>
           </div>
         </div>
       )}
@@ -901,7 +1111,17 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
         title={customTitle || (initialTargetKb ? `Compress Image to ${initialTargetKb}KB` : 'Image Compressor')}
         onReset={handleReset}
         onReplace={() => workspaceFileInputRef.current?.click()}
-        replaceLabel="Change image"
+        replaceLabel="Add / Change"
+      />
+
+      {/* Horizontal Batch Queue Filmstrip (auto-appears when 2+ images loaded) */}
+      <ImageQueueStrip
+        items={queue}
+        activeId={activeQueueId}
+        onSelect={handleSelectQueueItem}
+        onRemove={handleRemoveQueueItem}
+        onAddFiles={(files) => void enqueueFiles(files, 'append')}
+        isDark={isDark}
       />
 
       {/* Main Grid: Left Comparison Preview / Right Stacked Cards (Equal Height) */}
@@ -1326,26 +1546,66 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
             </div>
           </div>
 
-          {/* Primary Action: Download Button + Tool Pipeline */}
-          <div className="pt-2 space-y-2.5 shrink-0">
-              <button
-                type="button"
-                disabled={!compressedResult || isProcessing}
-                onClick={handleDownload}
-                className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold bg-red-600 hover:bg-red-700 active:scale-[0.99] text-white flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
-              >
-                {!compressedResult || isProcessing ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin text-white" />
-                    <span>Compressing...</span>
-                  </>
-                ) : (
-                  <>
-                    <Download className="w-4 h-4 stroke-[2.5]" />
-                    <span>Download ({formatFileSize(compressedResult.size)})</span>
-                  </>
-                )}
-              </button>
+          {/* Primary Action: Single Download OR Batch ZIP + Tool Pipeline */}
+          <div className="pt-2 space-y-2 shrink-0">
+              {queue.length > 1 ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={isZipping || isProcessing}
+                    onClick={handleDownloadAllZip}
+                    className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold bg-red-600 hover:bg-red-700 active:scale-[0.99] text-white flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                  >
+                    {isZipping ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin text-white" />
+                        <span>
+                          Zipping {zipProgress ? `${zipProgress.done}/${zipProgress.total}` : '...'}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <Archive className="w-4 h-4 stroke-[2.2]" />
+                        <span>Download All ({queue.length}) · ZIP</span>
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!compressedResult || isProcessing}
+                    onClick={handleDownload}
+                    className={`w-full py-1.5 px-3 rounded-lg text-xs font-medium border flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 ${
+                      isDark
+                        ? 'border-zinc-700 bg-zinc-800/80 text-zinc-200 hover:bg-zinc-800'
+                        : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100'
+                    }`}
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>
+                      Save Current Only ({compressedResult ? formatFileSize(compressedResult.size) : '...'})
+                    </span>
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  disabled={!compressedResult || isProcessing}
+                  onClick={handleDownload}
+                  className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold bg-red-600 hover:bg-red-700 active:scale-[0.99] text-white flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                  {!compressedResult || isProcessing ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin text-white" />
+                      <span>Compressing...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Download className="w-4 h-4 stroke-[2.5]" />
+                      <span>Download ({formatFileSize(compressedResult.size)})</span>
+                    </>
+                  )}
+                </button>
+              )}
 
               <SendToToolBar
                 currentToolId="compressor"

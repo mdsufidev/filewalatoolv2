@@ -193,11 +193,18 @@ export const ImageToolsWrapper: React.FC<{
           <CompressorTool
             onNotify={onNotify}
             initialFile={primaryFile}
+            initialFiles={initialFiles}
             initialTargetKb={defaultTargetKb}
             customTitle={customTitle}
           />
         )}
-        {activeTool === 'resizer' && <ResizerTool onNotify={onNotify} initialFile={primaryFile} />}
+        {activeTool === 'resizer' && (
+          <ResizerTool
+            onNotify={onNotify}
+            initialFile={primaryFile}
+            initialFiles={initialFiles}
+          />
+        )}
         {activeTool === 'cropper' && <CropRotateTool onNotify={onNotify} initialFile={primaryFile} />}
         {activeTool === 'bg-remover' && <BackgroundRemoverTool onNotify={onNotify} initialFiles={initialFiles} />}
         {activeTool === 'face-enhancer' && <FaceEnhancerTool onNotify={onNotify} initialFiles={initialFiles} />}
