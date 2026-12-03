@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
-import { UploadCloud, Sparkles, ShieldCheck, AlertCircle, Loader2 } from 'lucide-react';
+import { UploadCloud, Image as ImageIcon, AlertCircle, Loader2 } from 'lucide-react';
 import { useTheme } from '@/core/themeContext';
 
 function formatBytes(bytes: number): string {
@@ -70,20 +70,14 @@ export const ToolDropzone: React.FC<ToolDropzoneProps> = ({
   };
 
   return (
-    <div className="w-full max-w-5xl mx-auto space-y-4 sm:space-y-5 animate-in fade-in duration-300 select-none">
-      {/* Header Section */}
-      <div className="text-center space-y-1.5 max-w-lg mx-auto">
-        <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-800/60">
-          <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-          <span>{toolBadge}</span>
-        </div>
-
+    <div className="w-full max-w-5xl mx-auto pt-4 sm:pt-8 space-y-5 animate-in fade-in duration-300 select-none">
+      {/* Clean, Focused Header (SEO metadata preserved in sr-only) */}
+      <div className="text-center max-w-lg mx-auto">
+        <span className="sr-only">{toolBadge}</span>
         <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
           {title}
         </h1>
-        <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 max-w-md mx-auto leading-relaxed">
-          {subtitle}
-        </p>
+        <p className="sr-only">{subtitle}</p>
       </div>
 
       {/* Error notification if any */}
@@ -185,7 +179,7 @@ export const ToolDropzone: React.FC<ToolDropzoneProps> = ({
                     }}
                     className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-zinc-50 hover:bg-zinc-100 dark:bg-zinc-800 dark:hover:bg-zinc-750 text-zinc-700 dark:text-zinc-300 transition-colors cursor-pointer border border-zinc-200 dark:border-zinc-700"
                   >
-                    <Sparkles className="w-3.5 h-3.5 text-blue-500" />
+                    <ImageIcon className="w-3.5 h-3.5 text-zinc-500" />
                     <span>{sampleButtonLabel}</span>
                   </button>
                 </div>

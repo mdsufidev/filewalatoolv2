@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
-import { UploadCloud, RefreshCw, ShieldCheck, Copy, Share2, Loader2, Image as ImageIcon } from 'lucide-react';
+import { UploadCloud, RefreshCw, Copy, Share2, Loader2, Image as ImageIcon } from 'lucide-react';
 import { useTheme } from '@/core/themeContext';
 import { MobileStickyBar } from './MobileStickyBar';
 
@@ -121,52 +121,29 @@ export const ToolWorkspaceLayout: React.FC<ToolWorkspaceLayoutProps> = ({
         </div>
       )}
 
-      {/* Top Workspace Header Bar */}
-      <div className="flex items-center justify-between gap-3 pt-0 pb-1">
-        <div className="space-y-0.5 min-w-0">
-          <div className="flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-red-600 shrink-0" />
-            <span className="text-[10px] font-mono font-bold tracking-wider uppercase text-zinc-400 dark:text-zinc-500">
-              {categoryLabel}
-            </span>
-          </div>
-          <h1 className="text-lg sm:text-xl font-bold tracking-tight text-zinc-950 dark:text-white leading-tight truncate">
+      {/* Compact Workspace Title Bar */}
+      <div className="flex items-center justify-between gap-3 pt-0 pb-0.5">
+        <div className="min-w-0">
+          <span className="sr-only">{categoryLabel}</span>
+          <h1 className="text-base sm:text-lg font-bold tracking-tight text-zinc-950 dark:text-white leading-tight truncate">
             {toolTitle}
           </h1>
-          <p className="text-xs text-zinc-500 dark:text-zinc-400 hidden sm:block truncate">
-            {toolSubtitle}
-          </p>
+          <p className="sr-only">{toolSubtitle}</p>
         </div>
 
-        {/* Action Controls: Reset & Replace */}
-        <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={onReset}
-            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer border ${
-              isDark
-                ? 'border-zinc-800 bg-zinc-850 text-zinc-300 hover:text-white hover:bg-zinc-800'
-                : 'border-zinc-200 bg-zinc-50 text-zinc-600 hover:text-zinc-950 hover:bg-zinc-100'
-            }`}
-            title="Clear file and start over"
-          >
-            <RefreshCw className="w-3.5 h-3.5 text-zinc-500" />
-            <span className="hidden sm:inline">Reset</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => workspaceFileInputRef.current?.click()}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-all shadow-2xs shrink-0 cursor-pointer ${
-              isDark
-                ? 'border-zinc-700 bg-zinc-800 hover:bg-zinc-750 text-zinc-200'
-                : 'border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800'
-            }`}
-          >
-            <UploadCloud className="w-3.5 h-3.5 text-zinc-500" />
-            <span>Choose image</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onReset}
+          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer border shrink-0 ${
+            isDark
+              ? 'border-zinc-800 bg-zinc-850 text-zinc-300 hover:text-white hover:bg-zinc-800'
+              : 'border-zinc-200 bg-zinc-50 text-zinc-600 hover:text-zinc-950 hover:bg-zinc-100'
+          }`}
+          title="Clear file and start over"
+        >
+          <RefreshCw className="w-3.5 h-3.5 text-zinc-500" />
+          <span>Reset</span>
+        </button>
       </div>
 
       {/* Main 2-Column Responsive Workspace Grid */}
@@ -243,11 +220,8 @@ export const ToolWorkspaceLayout: React.FC<ToolWorkspaceLayoutProps> = ({
             </div>
 
             {/* Quick Action Footer inside left card */}
-            <div className="flex flex-wrap items-center justify-between text-xs text-zinc-500 px-0.5 pt-0.5 gap-2 shrink-0">
-              <span className="flex items-center gap-1.5 text-[11px] text-zinc-400 dark:text-zinc-500">
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-                <span>Processed locally in browser RAM · Zero server uploads</span>
-              </span>
+            <div className="flex items-center justify-end text-xs text-zinc-500 px-0.5 pt-0.5 gap-2 shrink-0">
+              <span className="sr-only">Processed locally in browser RAM · Zero server uploads</span>
 
               <div className="flex items-center gap-1.5">
                 {onCopyToClipboard && (
