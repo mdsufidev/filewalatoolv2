@@ -46,7 +46,6 @@ export const TOOL_SLUGS = [
   'image-to-base64',
   'batch-image-cropper',
   'filter-adjust',
-  'cyber-cafe-ai-studio',
   ...Object.keys(PROGRAMMATIC_SEO_PAGES),
 ];
 

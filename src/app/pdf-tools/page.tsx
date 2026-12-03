@@ -1,19 +1,19 @@
-'use client';
+import type { Metadata } from 'next';
+import { CategoryHubClient } from '@/components/layout/CategoryHubClient';
 
-import React from 'react';
-import { useRouter } from 'next/navigation';
-import { HomePage } from '@/components/layout/HomePage';
-import { getToolRouteUrl, getCategoryRouteUrl } from '@/core/urlRoutes';
+export const metadata: Metadata = {
+  title: { absolute: 'Private Online PDF Tools - Merge, Compress, Split & Convert | FileWala' },
+  description:
+    'Merge, compress, split, rotate, convert PDF to Word or JPG, and convert images to PDF 100% inside your browser with zero server uploads.',
+  alternates: { canonical: 'https://www.filewalatool.com/pdf-tools' },
+  openGraph: {
+    title: 'Private Online PDF Tools - Merge, Compress, Split & Convert | FileWala',
+    description:
+      'Merge, compress, split, rotate, and convert PDF files locally in your browser with total privacy.',
+    url: 'https://www.filewalatool.com/pdf-tools',
+  },
+};
 
 export default function PdfToolsPage() {
-  const router = useRouter();
-
-  return (
-    <HomePage
-      selectedCategory="pdf-tools"
-      onLaunchTool={(section, subToolId) => router.push(getToolRouteUrl(section, subToolId))}
-      onNavigatePage={(page) => router.push(`/${page}`)}
-      currentPath="/pdf-tools"
-    />
-  );
+  return <CategoryHubClient category="pdf-tools" currentPath="/pdf-tools" />;
 }

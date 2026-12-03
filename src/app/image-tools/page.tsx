@@ -1,19 +1,19 @@
-'use client';
+import type { Metadata } from 'next';
+import { CategoryHubClient } from '@/components/layout/CategoryHubClient';
 
-import React from 'react';
-import { useRouter } from 'next/navigation';
-import { HomePage } from '@/components/layout/HomePage';
-import { getToolRouteUrl, getCategoryRouteUrl } from '@/core/urlRoutes';
+export const metadata: Metadata = {
+  title: { absolute: 'Free Online Image Tools - Compress, Resize, Crop & Remove BG | FileWala' },
+  description:
+    'Free 100% client-side image tools: compress photos to KB, resize by pixels, crop, remove background, add watermark, and batch process with zero uploads.',
+  alternates: { canonical: 'https://www.filewalatool.com/image-tools' },
+  openGraph: {
+    title: 'Free Online Image Tools - Compress, Resize, Crop & Remove BG | FileWala',
+    description:
+      'Compress photos to KB, resize by pixels, crop, and remove background 100% in-browser with zero server uploads.',
+    url: 'https://www.filewalatool.com/image-tools',
+  },
+};
 
 export default function ImageToolsPage() {
-  const router = useRouter();
-
-  return (
-    <HomePage
-      selectedCategory="image-tools"
-      onLaunchTool={(section, subToolId) => router.push(getToolRouteUrl(section, subToolId))}
-      onNavigatePage={(page) => router.push(`/${page}`)}
-      currentPath="/image-tools"
-    />
-  );
+  return <CategoryHubClient category="image-tools" currentPath="/image-tools" />;
 }

@@ -1,19 +1,19 @@
-'use client';
+import type { Metadata } from 'next';
+import { CategoryHubClient } from '@/components/layout/CategoryHubClient';
 
-import React from 'react';
-import { useRouter } from 'next/navigation';
-import { HomePage } from '@/components/layout/HomePage';
-import { getToolRouteUrl, getCategoryRouteUrl } from '@/core/urlRoutes';
+export const metadata: Metadata = {
+  title: { absolute: 'Indian Govt Form Photo & Signature Resizer - PAN, UPSC, SSC | FileWala' },
+  description:
+    'Resize and compress photos and signatures for PAN (Protean/UTIITSL), Passport Seva, UPSC (Name & DOP), SSC, and EPFO portals under 20KB-300KB at 200 DPI.',
+  alternates: { canonical: 'https://www.filewalatool.com/document-tools' },
+  openGraph: {
+    title: 'Indian Govt Form Photo & Signature Resizer - PAN, UPSC, SSC | FileWala',
+    description:
+      'Precision 200 DPI photo and signature compliance for PAN, Passport Seva, UPSC, SSC, and banking portals.',
+    url: 'https://www.filewalatool.com/document-tools',
+  },
+};
 
 export default function DocumentToolsPage() {
-  const router = useRouter();
-
-  return (
-    <HomePage
-      selectedCategory="document-tools"
-      onLaunchTool={(section, subToolId) => router.push(getToolRouteUrl(section, subToolId))}
-      onNavigatePage={(page) => router.push(`/${page}`)}
-      currentPath="/document-tools"
-    />
-  );
+  return <CategoryHubClient category="document-tools" currentPath="/document-tools" />;
 }

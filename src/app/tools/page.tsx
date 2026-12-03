@@ -1,19 +1,19 @@
-'use client';
+import type { Metadata } from 'next';
+import { CategoryHubClient } from '@/components/layout/CategoryHubClient';
 
-import React from 'react';
-import { useRouter } from 'next/navigation';
-import { HomePage } from '@/components/layout/HomePage';
-import { getToolRouteUrl, getCategoryRouteUrl } from '@/core/urlRoutes';
+export const metadata: Metadata = {
+  title: { absolute: 'All Free Client-Side File, Image, PDF & Govt Tools | FileWala' },
+  description:
+    'Browse all 35+ free in-browser utilities: image compression to KB, PDF merge & compress, format converters, and Indian government form photo resizers.',
+  alternates: { canonical: 'https://www.filewalatool.com/tools' },
+  openGraph: {
+    title: 'All Free Client-Side File, Image, PDF & Govt Tools | FileWala',
+    description:
+      'Complete directory of 100% browser-based image, PDF, converter, and government document utilities.',
+    url: 'https://www.filewalatool.com/tools',
+  },
+};
 
 export default function AllToolsPage() {
-  const router = useRouter();
-
-  return (
-    <HomePage
-      selectedCategory="all"
-      onLaunchTool={(section, subToolId) => router.push(getToolRouteUrl(section, subToolId))}
-      onNavigatePage={(page) => router.push(`/${page}`)}
-      currentPath="/tools"
-    />
-  );
+  return <CategoryHubClient category="all" currentPath="/tools" />;
 }

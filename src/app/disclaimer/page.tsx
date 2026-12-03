@@ -1,16 +1,13 @@
-'use client';
+import type { Metadata } from 'next';
+import { LegalPageClient } from '@/components/pages/LegalPageClient';
 
-import React from 'react';
-import { useRouter } from 'next/navigation';
-import { Disclaimer } from '@/components/pages/Disclaimer';
+export const metadata: Metadata = {
+  title: { absolute: 'Disclaimer | FileWala Tool' },
+  description:
+    'Official disclaimer for FileWala Tool Indian government portal presets (PAN, Passport, UPSC, SSC) and client-side utilities.',
+  alternates: { canonical: 'https://www.filewalatool.com/disclaimer' },
+};
 
 export default function DisclaimerPage() {
-  const router = useRouter();
-
-  return (
-    <Disclaimer
-      onBackHome={() => router.push('/')}
-      onNavigate={(page) => router.push(`/${page}`)}
-    />
-  );
+  return <LegalPageClient page="disclaimer" />;
 }

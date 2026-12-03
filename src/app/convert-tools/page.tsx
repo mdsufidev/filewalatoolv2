@@ -1,19 +1,19 @@
-'use client';
+import type { Metadata } from 'next';
+import { CategoryHubClient } from '@/components/layout/CategoryHubClient';
 
-import React from 'react';
-import { useRouter } from 'next/navigation';
-import { HomePage } from '@/components/layout/HomePage';
-import { getToolRouteUrl, getCategoryRouteUrl } from '@/core/urlRoutes';
+export const metadata: Metadata = {
+  title: { absolute: 'Image Format Converters - HEIC, WebP, PNG, JPG & AVIF | FileWala' },
+  description:
+    'Convert iPhone HEIC to JPG, PNG to WebP, WebP to JPG, AVIF to JPG, and SVG to PNG instantly in your browser with zero uploads.',
+  alternates: { canonical: 'https://www.filewalatool.com/convert-tools' },
+  openGraph: {
+    title: 'Image Format Converters - HEIC, WebP, PNG, JPG & AVIF | FileWala',
+    description:
+      'Convert HEIC, WebP, PNG, JPG, AVIF, and SVG formats instantly in your browser without uploading files.',
+    url: 'https://www.filewalatool.com/convert-tools',
+  },
+};
 
 export default function ConvertToolsPage() {
-  const router = useRouter();
-
-  return (
-    <HomePage
-      selectedCategory="convert"
-      onLaunchTool={(section, subToolId) => router.push(getToolRouteUrl(section, subToolId))}
-      onNavigatePage={(page) => router.push(`/${page}`)}
-      currentPath="/convert-tools"
-    />
-  );
+  return <CategoryHubClient category="convert" currentPath="/convert-tools" />;
 }
