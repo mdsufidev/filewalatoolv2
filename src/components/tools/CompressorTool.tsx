@@ -1254,329 +1254,253 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
           </div>
         </div>
 
-        {/* RIGHT COLUMN: Results & Controls */}
-        <div className="lg:col-span-5 xl:col-span-4 flex flex-col gap-3 h-full">
-          {/* Card 1: File Size Result */}
+        {/* RIGHT COLUMN: Fixed-Height Compact Tool Panel */}
+        <div className="lg:col-span-5 xl:col-span-4 flex flex-col gap-2.5 lg:h-[550px]">
+          {/* Card 1: Compact Output Summary */}
           <div
-            className={`p-3 sm:p-3.5 rounded-2xl border space-y-2.5 transition-colors shrink-0 ${
+            className={`p-3 rounded-2xl border space-y-2 transition-colors shrink-0 ${
               isDark ? 'bg-zinc-900/90 border-zinc-800 shadow-xs' : 'bg-white border-zinc-200 shadow-xs'
             }`}
           >
-            <div className="flex items-center justify-between">
-              <h3 className={`text-sm font-semibold ${isDark ? 'text-white' : 'text-zinc-950'}`}>
-                File size
-              </h3>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-baseline gap-1.5 min-w-0 font-mono text-xs tabular-nums">
+                <span className="text-zinc-500 dark:text-zinc-400">
+                  {formatFileSize(sourceImage.originalSize)}
+                </span>
+                <span className="text-zinc-400">→</span>
+                <span className={`font-bold text-sm ${isReduced ? 'text-emerald-600 dark:text-emerald-400' : isDark ? 'text-white' : 'text-zinc-950'}`}>
+                  {compressedResult ? formatFileSize(compressedResult.size) : '...'}
+                </span>
+              </div>
 
               {compressedResult ? (
                 isReduced ? (
-                  <span className="px-2 py-0.5 rounded-full text-xs font-semibold tabular-nums text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-800/50">
+                  <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold tabular-nums text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-800/50 shrink-0">
                     -{savedPercentage}%
                   </span>
                 ) : isIncreased ? (
-                  <span className="px-2 py-0.5 rounded-full text-xs font-semibold tabular-nums text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/60 border border-rose-200/80 dark:border-rose-800/50">
-                    +{Math.abs(savedPercentage)}%
+                  <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/50 border border-amber-200/80 dark:border-amber-800/40 shrink-0">
+                    Use JPG / WEBP
                   </span>
                 ) : (
-                  <span className="px-2 py-0.5 rounded-full text-xs font-semibold text-zinc-600 dark:text-zinc-400 bg-zinc-100 dark:bg-zinc-800">
-                    Optimized
+                  <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 bg-zinc-100 dark:bg-zinc-800 shrink-0">
+                    Ready
                   </span>
                 )
               ) : (
-                <span className="px-2 py-0.5 rounded-full text-xs font-medium text-zinc-500 bg-zinc-100 dark:bg-zinc-800 flex items-center gap-1.5">
-                  <Loader2 className="w-3 h-3 animate-spin text-red-500" />
-                  <span>Compressing...</span>
-                </span>
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-red-500 shrink-0" />
               )}
             </div>
 
-            {/* Stats Breakdown Rows */}
-            <div className="space-y-1.5 pt-2 border-t border-zinc-100 dark:border-zinc-800/80">
-              {/* Row 1: Original */}
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-zinc-300 dark:bg-zinc-600 shrink-0" />
-                  <span className={`text-xs font-medium ${isDark ? 'text-zinc-300' : 'text-zinc-700'}`}>
-                    Original
-                  </span>
-                </div>
-                <span className={`text-xs font-mono font-bold tabular-nums ${isDark ? 'text-white' : 'text-zinc-950'}`}>
-                  {formatFileSize(sourceImage.originalSize)}
-                </span>
-              </div>
-
-              {/* Row 2: Compressed */}
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-red-500 shrink-0" />
-                  <div className="flex items-baseline gap-1.5">
-                    <span className={`text-xs font-semibold ${isDark ? 'text-white' : 'text-zinc-900'}`}>
-                      Compressed
-                    </span>
-                    <span className="text-[10px] font-mono text-zinc-400">
-                      {outputFormat === 'original'
-                        ? sourceImage.format.replace('image/', '').toUpperCase()
-                        : outputFormat.replace('image/', '').toUpperCase()}{' '}
-                      · {mode === 'quality' ? `${quality}%` : `${targetKb} KB`}
-                    </span>
-                  </div>
-                </div>
-                <span className={`text-xs font-mono font-bold tabular-nums ${isReduced ? 'text-emerald-600 dark:text-emerald-400' : isDark ? 'text-white' : 'text-zinc-950'}`}>
-                  {compressedResult ? (
-                    formatFileSize(compressedResult.size)
-                  ) : (
-                    <span className="text-zinc-400 dark:text-zinc-500">...</span>
-                  )}
-                </span>
-              </div>
+            <div className="w-full h-1.5 rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
+              <div
+                className={`h-full rounded-full transition-all duration-300 ${
+                  isIncreased ? 'bg-amber-500' : 'bg-emerald-500'
+                }`}
+                style={{
+                  width: compressedResult
+                    ? `${Math.max(6, Math.min(100, isReduced ? 100 - savedPercentage : 100))}%`
+                    : '35%',
+                }}
+              />
             </div>
-
-            {/* Minimal Proportional Size Bar */}
-            {compressedResult && isReduced ? (
-              <div className="pt-1 space-y-1">
-                <div className="w-full h-1.5 rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-emerald-500 transition-all duration-300"
-                    style={{ width: `${Math.max(4, Math.min(100, 100 - savedPercentage))}%` }}
-                  />
-                </div>
-                <div className="text-[11px] font-mono tabular-nums text-zinc-500 dark:text-zinc-400 text-right">
-                  Saved {formatFileSize(compressedResult.savedBytes)}
-                </div>
-              </div>
-            ) : isIncreased ? (
-              <div className="w-full px-2.5 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/20 text-[11px] text-amber-500 flex items-center gap-1.5">
-                <Info className="w-3.5 h-3.5 shrink-0" />
-                <span>Larger than original. Lower quality or switch to WebP.</span>
-              </div>
-            ) : null}
-
-            {compressedResult?.wasDownscaled && (
-              <div className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400 pt-0.5">
-                Auto-scaled to {compressedResult.width}×{compressedResult.height} px to meet {targetKb} KB
-              </div>
-            )}
           </div>
 
-          {/* Card 2: Settings */}
+          {/* Card 2: Fixed Controls + Pinned CTA */}
           <div
-            className={`p-3 sm:p-3.5 rounded-2xl border flex flex-col justify-between flex-1 space-y-3 transition-colors ${
+            className={`p-3 sm:p-3.5 rounded-2xl border flex-1 flex flex-col justify-between min-h-0 transition-colors ${
               isDark ? 'bg-zinc-900/90 border-zinc-800 shadow-xs' : 'bg-white border-zinc-200 shadow-xs'
             }`}
           >
             <div className="space-y-3">
+              {/* Header + Segmented Mode Switch */}
               <div className="flex items-center justify-between">
-                <h3 className={`text-sm font-semibold ${isDark ? 'text-white' : 'text-zinc-950'}`}>
-                  Settings
-                </h3>
+                <span className={`text-xs font-semibold ${isDark ? 'text-zinc-200' : 'text-zinc-800'}`}>
+                  Controls
+                </span>
 
-              {/* Mode switch: Quality slider vs Target KB (Sleek Segmented Switch) */}
-              <div className={`inline-flex p-0.5 rounded-lg text-xs border ${
-                isDark ? 'bg-zinc-800 border-zinc-700/60' : 'bg-zinc-100 border-zinc-200/60'
-              }`}>
-                <button
-                  type="button"
-                  onClick={() => setMode('quality')}
-                  className={`px-2.5 py-0.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
-                    mode === 'quality'
-                      ? isDark
-                        ? 'bg-zinc-700 text-white shadow-2xs'
-                        : 'bg-white text-zinc-900 shadow-2xs'
-                      : isDark
-                        ? 'text-zinc-400 hover:text-white'
-                        : 'text-zinc-600 hover:text-zinc-900'
-                  }`}
-                >
-                  Quality
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMode('target-size')}
-                  className={`px-2.5 py-0.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
-                    mode === 'target-size'
-                      ? isDark
-                        ? 'bg-zinc-700 text-white shadow-2xs'
-                        : 'bg-white text-zinc-900 shadow-2xs'
-                      : isDark
-                        ? 'text-zinc-400 hover:text-white'
-                        : 'text-zinc-600 hover:text-zinc-900'
-                  }`}
-                >
-                  Target KB
-                </button>
-              </div>
-            </div>
-
-            {/* Quality Slider Controls */}
-            {mode === 'quality' ? (
-              <div className="space-y-1.5 pt-2 border-t border-zinc-100 dark:border-zinc-800/80">
-                <div className="flex items-center justify-between text-xs">
-                  <span className={`font-semibold ${isDark ? 'text-zinc-300' : 'text-zinc-700'}`}>
-                    Quality
-                  </span>
-                  <span className={`font-mono text-xs font-bold tabular-nums px-1.5 py-0.5 rounded ${isDark ? 'text-white bg-zinc-800' : 'text-zinc-900 bg-zinc-100'}`}>
-                    {quality}%
-                  </span>
-                </div>
-
-                <input
-                  type="range"
-                  min={10}
-                  max={100}
-                  step={1}
-                  value={quality}
-                  aria-label="Compression quality slider"
-                  onChange={(e) => setQuality(parseInt(e.target.value, 10))}
-                  className="w-full h-1.5 rounded-lg appearance-none cursor-pointer accent-red-600 focus:outline-none bg-zinc-200 dark:bg-zinc-700"
-                />
-
-                <div className="flex justify-between text-[10px] text-zinc-400 font-medium">
-                  <span>Smaller</span>
-                  <span>Sharper</span>
-                </div>
-              </div>
-            ) : (
-              /* Target KB Solver Mode */
-              <div className="space-y-1.5 pt-2 border-t border-zinc-100 dark:border-zinc-800/80">
-                <div className="flex items-center justify-between text-xs">
-                  <span className={`font-semibold ${isDark ? 'text-zinc-300' : 'text-zinc-700'}`}>
-                    Target File Size
-                  </span>
-                  <span className="font-mono text-xs font-bold text-red-500">
-                    {targetKb} KB
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-1.5">
-                  <input
-                    type="number"
-                    min={5}
-                    max={25000}
-                    value={targetKbInput}
-                    aria-label="Target file size in kilobytes"
-                    onChange={(e) => {
-                      const valStr = e.target.value;
-                      setTargetKbInput(valStr);
-                      const parsed = parseInt(valStr, 10);
-                      if (!isNaN(parsed) && parsed >= 5 && parsed <= 25000) {
-                        setTargetKb(parsed);
-                      }
-                    }}
-                    onBlur={() => {
-                      const parsed = parseInt(targetKbInput, 10);
-                      if (isNaN(parsed) || parsed < 5) {
-                        setTargetKbInput('20');
-                        setTargetKb(20);
-                      } else if (parsed > 25000) {
-                        setTargetKbInput('25000');
-                        setTargetKb(25000);
-                      }
-                    }}
-                    className={`w-full px-2.5 py-1 rounded-lg text-xs font-mono font-medium border focus:outline-none focus:ring-1 focus:ring-red-500 ${
-                      isDark
-                        ? 'bg-zinc-850 border-zinc-750 text-white'
-                        : 'bg-zinc-50 border-zinc-200 text-zinc-900'
+                <div className={`inline-flex p-0.5 rounded-lg text-xs border ${
+                  isDark ? 'bg-zinc-800 border-zinc-700/60' : 'bg-zinc-100 border-zinc-200/60'
+                }`}>
+                  <button
+                    type="button"
+                    onClick={() => setMode('quality')}
+                    className={`px-2.5 py-0.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                      mode === 'quality'
+                        ? isDark
+                          ? 'bg-zinc-700 text-white shadow-2xs'
+                          : 'bg-white text-zinc-900 shadow-2xs'
+                        : isDark
+                          ? 'text-zinc-400 hover:text-white'
+                          : 'text-zinc-600 hover:text-zinc-900'
                     }`}
-                  />
-                  <span className="text-xs text-zinc-400 font-mono font-semibold">KB</span>
+                  >
+                    Quality
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMode('target-size')}
+                    className={`px-2.5 py-0.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                      mode === 'target-size'
+                        ? isDark
+                          ? 'bg-zinc-700 text-white shadow-2xs'
+                          : 'bg-white text-zinc-900 shadow-2xs'
+                        : isDark
+                          ? 'text-zinc-400 hover:text-white'
+                          : 'text-zinc-600 hover:text-zinc-900'
+                    }`}
+                  >
+                    Target KB
+                  </button>
                 </div>
+              </div>
 
-                {/* Indian Govt & Exam Portal Chips */}
-                <div className="grid grid-cols-5 gap-1 pt-0.5">
+              {/* Fixed-Height Mode Box (Prevents buttons below from jumping) */}
+              <div className="h-[78px] flex flex-col justify-center pt-2 border-t border-zinc-100 dark:border-zinc-800/80">
+                {mode === 'quality' ? (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className={`font-medium ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
+                        Quality
+                      </span>
+                      <span className={`font-mono text-xs font-bold tabular-nums px-1.5 py-0.5 rounded ${isDark ? 'text-white bg-zinc-800' : 'text-zinc-900 bg-zinc-100'}`}>
+                        {quality}%
+                      </span>
+                    </div>
+
+                    <input
+                      type="range"
+                      min={10}
+                      max={100}
+                      step={1}
+                      value={quality}
+                      aria-label="Compression quality slider"
+                      onChange={(e) => setQuality(parseInt(e.target.value, 10))}
+                      className="w-full h-1.5 rounded-lg appearance-none cursor-pointer accent-red-600 focus:outline-none bg-zinc-200 dark:bg-zinc-700"
+                    />
+                  </div>
+                ) : (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="number"
+                        min={5}
+                        max={25000}
+                        value={targetKbInput}
+                        aria-label="Target file size in kilobytes"
+                        onChange={(e) => {
+                          const valStr = e.target.value;
+                          setTargetKbInput(valStr);
+                          const parsed = parseInt(valStr, 10);
+                          if (!isNaN(parsed) && parsed >= 5 && parsed <= 25000) {
+                            setTargetKb(parsed);
+                          }
+                        }}
+                        onBlur={() => {
+                          const parsed = parseInt(targetKbInput, 10);
+                          if (isNaN(parsed) || parsed < 5) {
+                            setTargetKbInput('20');
+                            setTargetKb(20);
+                          } else if (parsed > 25000) {
+                            setTargetKbInput('25000');
+                            setTargetKb(25000);
+                          }
+                        }}
+                        className={`w-full px-2.5 py-1 rounded-lg text-xs font-mono font-semibold border focus:outline-none focus:ring-1 focus:ring-red-500 ${
+                          isDark
+                            ? 'bg-zinc-850 border-zinc-750 text-white'
+                            : 'bg-zinc-50 border-zinc-200 text-zinc-900'
+                        }`}
+                      />
+                      <span className="text-xs text-zinc-400 font-mono font-semibold shrink-0">KB</span>
+                    </div>
+
+                    <div className="grid grid-cols-5 gap-1">
+                      {[20, 50, 100, 200, 500].map((kb) => (
+                        <button
+                          key={kb}
+                          type="button"
+                          onClick={() => applyTargetKbPreset(kb)}
+                          className={`text-[10px] py-1 rounded-md font-mono font-semibold text-center transition-colors cursor-pointer ${
+                            targetKb === kb
+                              ? 'bg-red-600 text-white'
+                              : isDark
+                                ? 'bg-zinc-800 text-zinc-300 hover:text-white'
+                                : 'bg-zinc-100 text-zinc-700 hover:text-zinc-950'
+                          }`}
+                        >
+                          {kb}K
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Format */}
+              <div className="space-y-1.5 pt-2 border-t border-zinc-100 dark:border-zinc-800/80">
+                <span className={`text-xs font-medium block ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
+                  Format
+                </span>
+
+                <div className="grid grid-cols-4 gap-1.5">
                   {[
-                    { kb: 20, label: '< 20 KB' },
-                    { kb: 50, label: '< 50 KB' },
-                    { kb: 100, label: '< 100 KB' },
-                    { kb: 200, label: '< 200 KB' },
-                    { kb: 500, label: '< 500 KB' },
-                  ].map((item) => (
+                    { id: 'image/webp', label: 'WEBP' },
+                    { id: 'image/jpeg', label: 'JPG' },
+                    { id: 'image/png', label: 'PNG' },
+                    { id: 'original', label: 'Auto' },
+                  ].map((fmt) => (
                     <button
-                      key={item.kb}
+                      key={fmt.id}
                       type="button"
-                      onClick={() => applyTargetKbPreset(item.kb)}
-                      className={`text-[10px] py-1 px-0.5 rounded-md font-medium text-center transition-colors cursor-pointer ${
-                        targetKb === item.kb
-                          ? 'bg-red-500 text-white font-semibold'
+                      onClick={() => setOutputFormat(fmt.id as OutputFormat)}
+                      className={`py-1.5 px-1 rounded-lg text-xs font-semibold text-center transition-all cursor-pointer ${
+                        outputFormat === fmt.id
+                          ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
                           : isDark
-                            ? 'bg-zinc-800 text-zinc-300 hover:text-white'
-                            : 'bg-zinc-100 text-zinc-700 hover:text-zinc-950'
+                            ? 'border border-zinc-800 bg-zinc-850 text-zinc-400 hover:text-white hover:bg-zinc-800'
+                            : 'border border-zinc-200 bg-zinc-50 text-zinc-600 hover:text-zinc-950 hover:bg-zinc-100'
                       }`}
                     >
-                      {item.label}
+                      {fmt.label}
                     </button>
                   ))}
                 </div>
               </div>
-            )}
 
-            {/* Output Format Selector */}
-            <div className="space-y-1.5 pt-2 border-t border-zinc-100 dark:border-zinc-800/80">
-              <div className="flex items-center justify-between text-xs">
-                <span className={`font-semibold ${isDark ? 'text-zinc-300' : 'text-zinc-700'}`}>
-                  Format
-                </span>
-              </div>
+              {/* Scale */}
+              <div className="space-y-1.5 pt-2 border-t border-zinc-100 dark:border-zinc-800/80">
+                <div className="flex items-center justify-between text-xs">
+                  <span className={`font-medium ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
+                    Scale
+                  </span>
+                  <span className="font-mono text-[11px] text-zinc-400">
+                    {compressedResult ? `${compressedResult.width}×${compressedResult.height}` : `${scalePercentage}%`}
+                  </span>
+                </div>
 
-              <div className="grid grid-cols-4 gap-1.5">
-                {[
-                  { id: 'image/webp', label: 'WEBP' },
-                  { id: 'image/jpeg', label: 'JPG' },
-                  { id: 'image/png', label: 'PNG' },
-                  { id: 'original', label: 'Original' },
-                ].map((fmt) => (
-                  <button
-                    key={fmt.id}
-                    type="button"
-                    onClick={() => setOutputFormat(fmt.id as OutputFormat)}
-                    className={`py-1 px-1.5 rounded-lg text-xs font-semibold text-center transition-all cursor-pointer flex items-center justify-center gap-1 ${
-                      outputFormat === fmt.id
-                        ? 'bg-red-50 dark:bg-red-950/40 border border-red-500/80 text-red-600 dark:text-red-400'
-                        : isDark
-                          ? 'border border-zinc-800 bg-zinc-850 text-zinc-400 hover:text-white hover:bg-zinc-800'
-                          : 'border border-zinc-200 bg-zinc-50 text-zinc-600 hover:text-zinc-950 hover:bg-zinc-100'
-                    }`}
-                  >
-                    <span>{fmt.label}</span>
-                    {outputFormat === fmt.id && <Check className="w-3 h-3 stroke-[3]" />}
-                  </button>
-                ))}
+                <div className="grid grid-cols-4 gap-1.5">
+                  {[100, 75, 50, 25].map((pct) => (
+                    <button
+                      key={pct}
+                      type="button"
+                      onClick={() => setScalePercentage(pct)}
+                      className={`py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                        scalePercentage === pct
+                          ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                          : isDark
+                            ? 'bg-zinc-850 text-zinc-400 hover:text-white'
+                            : 'bg-zinc-100 text-zinc-600 hover:text-zinc-950'
+                      }`}
+                    >
+                      {pct}%
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
 
-            {/* Resolution Scaling Dropdown/Chips */}
-            <div className="space-y-1.5 pt-2 border-t border-zinc-100 dark:border-zinc-800/80">
-              <div className="flex items-center justify-between text-xs">
-                <span className={`font-medium ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
-                  Resolution
-                </span>
-                <span className="font-mono text-zinc-400 text-xs">
-                  {scalePercentage}%
-                </span>
-              </div>
-
-              <div className="grid grid-cols-4 gap-1.5">
-                {[100, 75, 50, 25].map((pct) => (
-                  <button
-                    key={pct}
-                    type="button"
-                    onClick={() => setScalePercentage(pct)}
-                    className={`py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                      scalePercentage === pct
-                        ? isDark
-                          ? 'bg-zinc-800 text-white'
-                          : 'bg-zinc-900 text-white'
-                        : isDark
-                          ? 'bg-zinc-850 text-zinc-400 hover:text-white'
-                          : 'bg-zinc-100 text-zinc-600 hover:text-zinc-950'
-                    }`}
-                  >
-                    {pct}%
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Primary Action: Single Download OR Batch ZIP + Tool Pipeline */}
+          {/* Pinned Bottom Actions */}
           <div className="pt-2 space-y-2 shrink-0">
               {queue.length > 1 ? (
                 <>

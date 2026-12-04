@@ -46,9 +46,7 @@ export const IMAGE_PIPELINE_TARGETS: PipelineTargetId[] = [
   'compressor',
   'resizer',
   'cropper',
-  'bg-remover',
   'image-to-pdf',
-  'pan-photo-resize',
   'gov-compressor',
 ];
 
@@ -85,9 +83,9 @@ export const SendToToolBar: React.FC<SendToToolBarProps> = ({
   const { setPendingFiles } = useFileTransfer();
   const [sendingId, setSendingId] = useState<PipelineTargetId | null>(null);
 
-  const list = (targets || (mode === 'pdf' ? PDF_PIPELINE_TARGETS : IMAGE_PIPELINE_TARGETS)).filter(
-    (id) => id !== currentToolId
-  );
+  const list = (targets || (mode === 'pdf' ? PDF_PIPELINE_TARGETS : IMAGE_PIPELINE_TARGETS))
+    .filter((id) => id !== currentToolId)
+    .slice(0, 4);
 
   const handleSend = async (targetId: PipelineTargetId) => {
     if (disabled || sendingId) return;
@@ -106,34 +104,30 @@ export const SendToToolBar: React.FC<SendToToolBarProps> = ({
   };
 
   return (
-    <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800/80">
-      <div className="flex items-center justify-between gap-2 mb-1.5">
-        <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-          Continue in another tool
-        </span>
-      </div>
-      <div className="flex flex-wrap gap-1.5">
-        {list.map((id) => {
-          const item = TARGET_META[id];
-          const isBusy = sendingId === id;
-          return (
-            <button
-              key={id}
-              type="button"
-              disabled={disabled || Boolean(sendingId)}
-              onClick={() => handleSend(id)}
-              className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-950 dark:hover:text-white transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
-            >
-              <span>{item.label}</span>
-              {isBusy ? (
-                <Loader2 className="w-2.5 h-2.5 animate-spin" />
-              ) : (
-                <ArrowRight className="w-2.5 h-2.5 opacity-60" />
-              )}
-            </button>
-          );
-        })}
-      </div>
+    <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800/80 flex items-center gap-1.5 flex-wrap">
+      <span className="text-[11px] font-medium text-zinc-400 shrink-0 mr-0.5">
+        Next:
+      </span>
+      {list.map((id) => {
+        const item = TARGET_META[id];
+        const isBusy = sendingId === id;
+        return (
+          <button
+            key={id}
+            type="button"
+            disabled={disabled || Boolean(sendingId)}
+            onClick={() => handleSend(id)}
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-950 dark:hover:text-white transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+          >
+            <span>{item.label}</span>
+            {isBusy ? (
+              <Loader2 className="w-2.5 h-2.5 animate-spin" />
+            ) : (
+              <ArrowRight className="w-2.5 h-2.5 opacity-55" />
+            )}
+          </button>
+        );
+      })}
     </div>
   );
 };

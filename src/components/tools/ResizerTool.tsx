@@ -40,6 +40,7 @@ import {
   Info,
   Loader2,
   Archive,
+  Pencil,
 } from 'lucide-react';
 import JSZip from 'jszip';
 import { useTheme } from '../../core/themeContext';
@@ -1040,22 +1041,22 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
         isDark={isDark}
       />
 
-      {/* Main Grid: Left Preview Card (8 cols) / Right Parameters & CTA (4 cols) - Equal Height */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4 items-stretch">
+      {/* Main Grid: Fixed-Height Canvas & Fixed-Height Tool Bar */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4 items-start">
         {/* LEFT COLUMN: Real-Time Preview Card */}
-        <div className="lg:col-span-7 xl:col-span-8 flex flex-col h-full">
+        <div className="lg:col-span-7 xl:col-span-8 flex flex-col">
           <div
-            className={`border rounded-2xl p-3 sm:p-3.5 flex flex-col justify-between h-full gap-2.5 transition-colors relative overflow-hidden ${
+            className={`border rounded-2xl p-3 sm:p-3.5 flex flex-col gap-2.5 lg:h-[550px] transition-colors relative overflow-hidden ${
               isDark
                 ? 'bg-zinc-900/90 border-zinc-800 shadow-xs'
                 : 'bg-white border-zinc-200 shadow-xs'
             }`}
           >
-            {/* Header bar inside left card */}
+            {/* Header bar inside left card with editable filename */}
             <div className="flex items-center justify-between gap-3 px-0.5 shrink-0">
-              <div className="flex items-center gap-2 min-w-0">
+              <div className="flex items-center gap-2 min-w-0 flex-1">
                 <div
-                  className={`w-6 h-6 rounded-md overflow-hidden shrink-0 flex items-center justify-center border ${
+                  className={`w-7 h-7 rounded-lg overflow-hidden shrink-0 flex items-center justify-center border ${
                     isDark ? 'bg-zinc-850 border-zinc-800 text-zinc-400' : 'bg-zinc-100 border-zinc-200 text-zinc-600'
                   }`}
                 >
@@ -1065,37 +1066,44 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
                     className="w-full h-full object-cover select-none"
                   />
                 </div>
-                <div className="min-w-0 flex items-center gap-2">
-                  <h3 className={`text-xs font-semibold truncate max-w-[150px] sm:max-w-xs ${isDark ? 'text-white' : 'text-zinc-900'}`}>
-                    {sourceImage.name}
-                  </h3>
-                  <div className={`flex items-center gap-1 text-[10px] font-mono shrink-0 ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1 max-w-xs sm:max-w-sm">
+                    <input
+                      type="text"
+                      value={customFilename}
+                      onChange={(e) => {
+                        const nextBase = e.target.value;
+                        setCustomFilename(nextBase);
+                        if (activeQueueId) {
+                          const origExt = sourceImage.name.match(/\.[^/.]+$/)?.[0] || '.jpg';
+                          const clean = nextBase.trim() || sourceImage.name.replace(/\.[^/.]+$/, '');
+                          setQueue((prev) =>
+                            prev.map((it) => (it.id === activeQueueId ? { ...it, name: `${clean}${origExt}` } : it))
+                          );
+                        }
+                      }}
+                      aria-label="Output picture filename"
+                      placeholder="Image name"
+                      className={`w-full min-w-0 px-1.5 py-0.5 rounded-md text-xs font-semibold border transition-colors focus:outline-none ${
+                        isDark
+                          ? 'bg-transparent border-transparent hover:border-zinc-700 focus:border-red-500 focus:bg-zinc-950 text-zinc-100'
+                          : 'bg-transparent border-transparent hover:border-zinc-300 focus:border-red-500 focus:bg-zinc-50 text-zinc-900'
+                      }`}
+                    />
+                    <Pencil className="w-3 h-3 text-zinc-400 shrink-0 pointer-events-none" />
+                  </div>
+                  <div className={`flex items-center gap-1 px-1.5 text-[10px] font-mono ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>
                     <span>{sourceImage.width}×{sourceImage.height}</span>
                     <span>·</span>
                     <span className="font-semibold">{formatBytes(sourceImage.sizeBytes)}</span>
                   </div>
                 </div>
               </div>
-
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => workspaceFileInputRef.current?.click()}
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium transition-colors cursor-pointer border ${
-                    isDark
-                      ? 'border-zinc-700 bg-zinc-800 text-zinc-200 hover:bg-zinc-750'
-                      : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100'
-                  }`}
-                >
-                  <UploadCloud className="w-3 h-3" />
-                  <span>Replace</span>
-                </button>
-              </div>
             </div>
 
-            {/* Canvas Area (Designer Dot-Grid - Equalized Viewport Safe) */}
+            {/* Strictly Fixed Canvas Area */}
             <div
-              className="relative rounded-xl overflow-hidden bg-zinc-100/70 dark:bg-zinc-950/70 h-[260px] sm:h-[340px] md:h-[400px] lg:h-[460px] xl:h-[490px] flex-1 min-h-[240px] sm:min-h-[320px] md:min-h-[380px] lg:min-h-[440px] flex items-center justify-center border border-zinc-200/80 dark:border-zinc-800/80"
+              className="relative rounded-xl overflow-hidden bg-zinc-100/70 dark:bg-zinc-950/70 h-[260px] sm:h-[320px] lg:h-[378px] shrink-0 flex items-center justify-center border border-zinc-200/80 dark:border-zinc-800/80"
               style={{
                 backgroundImage: isDark
                   ? 'radial-gradient(circle, rgba(255,255,255,0.06) 1px, transparent 1px)'
@@ -1114,7 +1122,7 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
                 src={resizedResult ? resizedResult.url : sourceImage.previewUrl}
                 alt="Output preview"
                 draggable={false}
-                className="max-h-[240px] sm:max-h-[320px] md:max-h-[380px] lg:max-h-[440px] xl:max-h-[470px] max-w-full object-contain select-none transition-all"
+                className="max-h-[240px] sm:max-h-[300px] lg:max-h-[358px] max-w-full object-contain select-none"
               />
             </div>
 
@@ -1197,32 +1205,26 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
           </div>
         </div>
 
-        {/* RIGHT COLUMN: Controls & Single Download CTA */}
-        <div className="lg:col-span-5 xl:col-span-4 flex flex-col gap-3 h-full">
-          {/* Card: RESIZE PARAMETERS */}
+        {/* RIGHT COLUMN: Fixed-Height Controls & CTA */}
+        <div className="lg:col-span-5 xl:col-span-4 flex flex-col lg:h-[550px]">
           <div
-            className={`p-3 sm:p-3.5 rounded-2xl border flex flex-col justify-between flex-1 space-y-3 transition-colors ${
+            className={`p-3 sm:p-3.5 rounded-2xl border flex flex-col justify-between flex-1 min-h-0 space-y-2.5 transition-colors ${
               isDark ? 'bg-zinc-900/90 border-zinc-800 shadow-xs' : 'bg-white border-zinc-200 shadow-xs'
             }`}
           >
-            <div className="space-y-2.5">
+            <div className="space-y-2.5 overflow-y-auto pr-0.5">
             {/* Header + Mode Switcher */}
             <div className="flex items-center justify-between">
-              <div>
-                <span className="text-[9px] font-mono font-bold tracking-wider uppercase text-zinc-400 dark:text-zinc-500 block">
-                  RESIZE SETTINGS
-                </span>
-                <h3 className={`text-xs font-bold ${isDark ? 'text-white' : 'text-zinc-950'}`}>
-                  Dimensions
-                </h3>
-              </div>
+              <h3 className={`text-xs font-semibold ${isDark ? 'text-zinc-200' : 'text-zinc-800'}`}>
+                Controls
+              </h3>
 
               {/* Mode Switcher */}
               <div className={`inline-flex p-0.5 rounded-md text-[11px] ${isDark ? 'bg-zinc-800' : 'bg-zinc-100'}`}>
                 <button
                   type="button"
                   onClick={() => setUnitMode('pixels')}
-                  className={`px-2 py-0.5 rounded text-[11px] font-medium transition-colors cursor-pointer ${
+                  className={`px-2.5 py-0.5 rounded text-[11px] font-medium transition-colors cursor-pointer ${
                     unitMode === 'pixels'
                       ? isDark
                         ? 'bg-zinc-700 text-white shadow-xs font-semibold'
@@ -1237,7 +1239,7 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
                 <button
                   type="button"
                   onClick={() => setUnitMode('percentage')}
-                  className={`px-2 py-0.5 rounded text-[11px] font-medium transition-colors cursor-pointer ${
+                  className={`px-2.5 py-0.5 rounded text-[11px] font-medium transition-colors cursor-pointer ${
                     unitMode === 'percentage'
                       ? isDark
                         ? 'bg-zinc-700 text-white shadow-xs font-semibold'
@@ -1265,7 +1267,7 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
                       value={width || ''}
                       onChange={(e) => handleWidthChange(e.target.value)}
                       placeholder="Width"
-                      className={`w-full px-2 py-1 text-xs font-mono rounded-md border focus:outline-none focus:ring-1 focus:ring-blue-500 ${
+                      className={`w-full px-2 py-1 text-xs font-mono rounded-md border focus:outline-none focus:ring-1 focus:ring-red-500 ${
                         isDark ? 'bg-zinc-850 border-zinc-750 text-white' : 'bg-zinc-50 border-zinc-200 text-zinc-900'
                       }`}
                     />
@@ -1277,18 +1279,16 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
                   <button
                     type="button"
                     onClick={handleToggleLockRatio}
-                    title={lockRatio ? 'Ratio locked (maintain aspect ratio)' : 'Ratio unlocked (custom stretch)'}
+                    title={lockRatio ? 'Ratio locked' : 'Ratio unlocked'}
                     className={`p-1.5 rounded-md border transition-colors cursor-pointer shrink-0 ${
                       lockRatio
-                        ? isDark
-                          ? 'bg-blue-600/20 text-blue-400 border-blue-500/40'
-                          : 'bg-blue-50 text-blue-600 border-blue-200'
+                        ? 'bg-zinc-900 text-white border-zinc-900 dark:bg-zinc-100 dark:text-zinc-900 dark:border-zinc-100'
                         : isDark
                           ? 'bg-zinc-800 text-zinc-400 border-zinc-700'
                           : 'bg-zinc-100 text-zinc-500 border-zinc-200'
                     }`}
                   >
-                    {lockRatio ? <LinkIcon className="w-3.5 h-3.5 text-blue-400" /> : <Unlink className="w-3.5 h-3.5 text-zinc-400" />}
+                    {lockRatio ? <LinkIcon className="w-3.5 h-3.5" /> : <Unlink className="w-3.5 h-3.5" />}
                   </button>
 
                   <div className="flex-1 relative">
@@ -1299,7 +1299,7 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
                       value={height || ''}
                       onChange={(e) => handleHeightChange(e.target.value)}
                       placeholder="Height"
-                      className={`w-full px-2 py-1 text-xs font-mono rounded-md border focus:outline-none focus:ring-1 focus:ring-blue-500 ${
+                      className={`w-full px-2 py-1 text-xs font-mono rounded-md border focus:outline-none focus:ring-1 focus:ring-red-500 ${
                         isDark ? 'bg-zinc-850 border-zinc-750 text-white' : 'bg-zinc-50 border-zinc-200 text-zinc-900'
                       }`}
                     />
@@ -1309,40 +1309,35 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
                   </div>
                 </div>
 
-                {/* Quick Presets Pills */}
-                <div className="space-y-1">
-                  <span className={`text-[10px] font-semibold block ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
-                    Presets
-                  </span>
-                  <div className="grid grid-cols-3 gap-1">
-                    {POPULAR_PRESETS.slice(0, 6).map((p) => (
-                      <button
-                        key={p.label}
-                        type="button"
-                        onClick={() => applyPreset(p)}
-                        className={`text-[10px] py-1 px-1 rounded font-medium text-center transition-colors cursor-pointer truncate ${
-                          width === p.width && height === p.height
-                            ? 'bg-blue-600 text-white font-semibold'
-                            : isDark
-                              ? 'bg-zinc-800 text-zinc-300 hover:text-white'
-                              : 'bg-zinc-100 text-zinc-700 hover:text-zinc-950'
-                        }`}
-                      >
-                        {p.label.split(' ')[0]} ({p.width}×{p.height})
-                      </button>
-                    ))}
-                  </div>
+                {/* Quick Presets */}
+                <div className="grid grid-cols-3 gap-1">
+                  {POPULAR_PRESETS.slice(0, 6).map((p) => (
+                    <button
+                      key={p.label}
+                      type="button"
+                      onClick={() => applyPreset(p)}
+                      className={`text-[10px] py-1 px-1 rounded-md font-medium text-center transition-colors cursor-pointer truncate ${
+                        width === p.width && height === p.height
+                          ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 font-semibold'
+                          : isDark
+                            ? 'bg-zinc-800 text-zinc-300 hover:text-white'
+                            : 'bg-zinc-100 text-zinc-700 hover:text-zinc-950'
+                      }`}
+                    >
+                      {p.width}×{p.height}
+                    </button>
+                  ))}
                 </div>
               </div>
             ) : (
               /* Percentage Scaling */
               <div className="space-y-2 pt-0.5">
                 <div className="flex items-center justify-between text-[11px]">
-                  <span className={`font-semibold ${isDark ? 'text-zinc-300' : 'text-zinc-700'}`}>
-                    Scale Factor
+                  <span className={`font-medium ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
+                    Scale
                   </span>
-                  <span className="font-mono text-xs font-bold text-blue-500">
-                    {percentage}% ({width}×{height} px)
+                  <span className="font-mono text-xs font-bold text-red-500">
+                    {percentage}% ({width}×{height})
                   </span>
                 </div>
 
@@ -1353,7 +1348,7 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
                   step="5"
                   value={percentage}
                   onChange={(e) => handlePercentageChange(parseInt(e.target.value, 10))}
-                  className="w-full h-1.5 rounded-lg appearance-none cursor-pointer accent-blue-500 bg-zinc-800"
+                  className="w-full h-1.5 rounded-lg appearance-none cursor-pointer accent-red-600 bg-zinc-200 dark:bg-zinc-700"
                 />
 
                 <div className="grid grid-cols-5 gap-1">
@@ -1362,11 +1357,9 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
                       key={pct}
                       type="button"
                       onClick={() => handlePercentageChange(pct)}
-                      className={`py-0.5 rounded text-[10px] font-mono font-medium transition-colors cursor-pointer ${
+                      className={`py-1 rounded-md text-[10px] font-mono font-medium transition-colors cursor-pointer ${
                         percentage === pct
-                          ? isDark
-                            ? 'bg-zinc-800 text-white font-bold'
-                            : 'bg-zinc-200 text-zinc-900 font-bold'
+                          ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 font-semibold'
                           : isDark
                             ? 'bg-zinc-850 text-zinc-400'
                             : 'bg-zinc-100 text-zinc-600'
@@ -1381,19 +1374,16 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
 
             {/* Fit mode (if ratio unlocked) */}
             {!lockRatio && (
-              <div className="space-y-1 pt-1 border-t border-zinc-100 dark:border-zinc-800/80">
-                <span className={`text-[10px] font-semibold block ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
-                  Fit Mode
-                </span>
+              <div className="space-y-1 pt-1.5 border-t border-zinc-100 dark:border-zinc-800/80">
                 <div className="grid grid-cols-3 gap-1 text-[10px]">
                   {(['stretch', 'contain', 'cover'] as const).map((mode) => (
                     <button
                       key={mode}
                       type="button"
                       onClick={() => setFitMode(mode)}
-                      className={`py-0.5 rounded font-medium text-center transition-colors cursor-pointer capitalize ${
+                      className={`py-1 rounded-md font-medium text-center transition-colors cursor-pointer capitalize ${
                         fitMode === mode
-                          ? 'bg-blue-600 text-white font-semibold'
+                          ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 font-semibold'
                           : isDark
                             ? 'bg-zinc-800 text-zinc-400 hover:text-white'
                             : 'bg-zinc-100 text-zinc-600 hover:text-zinc-900'
@@ -1407,14 +1397,14 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
             )}
 
             {/* Output Format Selector */}
-            <div className="space-y-1 pt-1 border-t border-zinc-100 dark:border-zinc-800/80">
-              <span className={`text-[10px] font-semibold block ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
+            <div className="space-y-1 pt-1.5 border-t border-zinc-100 dark:border-zinc-800/80">
+              <span className={`text-xs font-medium block ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
                 Format
               </span>
-              <div className="grid grid-cols-4 gap-1">
+              <div className="grid grid-cols-4 gap-1.5">
                 {(
                   [
-                    { id: 'original', name: 'Match' },
+                    { id: 'original', name: 'Auto' },
                     { id: 'image/webp', name: 'WEBP' },
                     { id: 'image/jpeg', name: 'JPG' },
                     { id: 'image/png', name: 'PNG' },
@@ -1424,11 +1414,9 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
                     key={fmt.id}
                     type="button"
                     onClick={() => setOutputFormat(fmt.id)}
-                    className={`py-1 rounded text-[10px] font-medium text-center transition-colors cursor-pointer ${
+                    className={`py-1.5 rounded-lg text-xs font-semibold text-center transition-colors cursor-pointer ${
                       outputFormat === fmt.id
-                        ? isDark
-                          ? 'bg-zinc-800 text-white font-semibold'
-                          : 'bg-zinc-200 text-zinc-900 font-semibold'
+                        ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
                         : isDark
                           ? 'bg-zinc-850 text-zinc-400 hover:text-white'
                           : 'bg-zinc-100 text-zinc-600 hover:text-zinc-950'
@@ -1443,11 +1431,11 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
             {/* Quality Slider (when lossy format) */}
             {getEffectiveFormat() !== 'image/png' && (
               <div className="space-y-1 pt-0.5">
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className={`font-semibold ${isDark ? 'text-zinc-300' : 'text-zinc-700'}`}>
+                <div className="flex items-center justify-between text-xs">
+                  <span className={`font-medium ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
                     Quality
                   </span>
-                  <span className="font-mono text-[11px] font-bold text-red-500">
+                  <span className="font-mono text-xs font-bold text-red-500">
                     {quality}%
                   </span>
                 </div>
