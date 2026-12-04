@@ -24,14 +24,11 @@ Bug Found: Unused Lucide Icon Imports -> Fix: Cleaned up unused imports (`CheckC
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   Download,
-  RefreshCw,
   Image as ImageIcon,
   UploadCloud,
   AlertCircle,
-  Check,
   Copy,
   Share2,
-  Info,
   Loader2,
   Archive,
   Pencil,
@@ -404,9 +401,9 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
   }, []);
 
   // Validate incoming file
-  const validateAndLoadFile = useCallback(async (file: File) => {
+  const validateAndLoadFile = useCallback(async (file: File, preferredName?: string) => {
     setErrorMessage(null);
-    setUploadingFileMeta({ name: file.name, size: file.size });
+    setUploadingFileMeta({ name: preferredName || file.name, size: file.size });
 
     // 1. Check for Apple iOS HEIC / HEIF photos
     const isHeic =
@@ -424,7 +421,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
           file.name.replace(/\.(heic|heif)$/i, '.jpg'),
           { type: 'image/jpeg' }
         );
-        validateAndLoadFile(convertedFile);
+        validateAndLoadFile(convertedFile, preferredName);
       } catch (err: unknown) {
         setIsProcessing(false);
         setUploadingFileMeta(null);
@@ -493,7 +490,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
 
       setSourceImage(metadata);
       setImageElement(img);
-      setCustomFilename(file.name.replace(/\.[^/.]+$/, ''));
+      setCustomFilename((preferredName || file.name).replace(/\.[^/.]+$/, ''));
       isInitialCompressRef.current = true;
 
       // Preserve programmatic target KB if page specifies one; otherwise suggest ~35% of original
@@ -618,7 +615,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
       const target = queue.find((it) => it.id === id);
       if (!target || id === activeQueueId) return;
       setActiveQueueId(id);
-      await validateAndLoadFile(target.file);
+      await validateAndLoadFile(target.file, target.name);
     },
     [queue, activeQueueId, validateAndLoadFile]
   );
@@ -639,7 +636,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
       if (id === activeQueueId) {
         const nextActive = remaining[0];
         setActiveQueueId(nextActive.id);
-        await validateAndLoadFile(nextActive.file);
+        await validateAndLoadFile(nextActive.file, nextActive.name);
       }
     },
     [queue, activeQueueId, handleReset, validateAndLoadFile]
@@ -844,7 +841,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
         if (items[i].type.startsWith('image/')) {
           const file = items[i].getAsFile();
           if (file) {
-            validateAndLoadFile(file);
+            void enqueueFiles([file], queue.length > 0 ? 'append' : 'replace');
             break;
           }
         }
@@ -852,7 +849,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
     };
     window.addEventListener('paste', handlePaste);
     return () => window.removeEventListener('paste', handlePaste);
-  }, [validateAndLoadFile]);
+  }, [enqueueFiles, queue.length]);
 
   // Drag and drop handlers for empty dropzone
   const handleDragOver = (e: React.DragEvent) => {
@@ -1138,7 +1135,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
         {/* LEFT COLUMN: Fixed-Height Before & After Comparison Preview Card */}
         <div className="lg:col-span-7 xl:col-span-8 flex flex-col">
           <div
-            className={`border rounded-2xl p-3 sm:p-3.5 flex flex-col space-y-2.5 transition-colors relative overflow-hidden ${
+            className={`border rounded-2xl p-3 sm:p-3.5 flex flex-col justify-between space-y-2 lg:h-[550px] transition-colors relative overflow-hidden ${
               isDark
                 ? 'bg-zinc-900/90 border-zinc-800 shadow-xs'
                 : 'bg-white border-zinc-200 shadow-xs'
@@ -1191,7 +1188,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
 
             {/* Strictly Fixed Comparison Canvas Area (Never shifts or resizes on slider tweaks) */}
             <div
-              className="relative rounded-xl overflow-hidden bg-zinc-100/70 dark:bg-zinc-950/70 h-[300px] sm:h-[380px] lg:h-[440px] shrink-0 flex items-center justify-center border border-zinc-200/80 dark:border-zinc-800/80"
+              className="relative rounded-xl overflow-hidden bg-zinc-100/70 dark:bg-zinc-950/70 h-[300px] sm:h-[380px] lg:h-[430px] shrink-0 flex items-center justify-center border border-zinc-200/80 dark:border-zinc-800/80"
               style={{
                 backgroundImage: isDark
                   ? 'radial-gradient(circle, rgba(255,255,255,0.06) 1px, transparent 1px)'
@@ -1211,7 +1208,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
                 processedSrc={compressedResult?.url || sourceImage.previewUrl}
                 originalLabel="Original"
                 processedLabel="Compressed"
-                maxHeightClass="max-h-[280px] sm:max-h-[360px] lg:max-h-[420px]"
+                maxHeightClass="max-h-[280px] sm:max-h-[360px] lg:max-h-[410px]"
               />
             </div>
 
