@@ -34,6 +34,7 @@ import {
   Info,
   Loader2,
   Archive,
+  Pencil,
 } from 'lucide-react';
 import JSZip from 'jszip';
 import { ComparisonSlider } from '../ui/ComparisonSlider';
@@ -322,6 +323,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
   // Input Image State
   const [sourceImage, setSourceImage] = useState<ImageMetadata | null>(null);
   const [imageElement, setImageElement] = useState<HTMLImageElement | null>(null);
+  const [customFilename, setCustomFilename] = useState<string>('');
 
   // Settings
   const [mode, setMode] = useState<CompressionMode>(initialTargetKb ? 'target-size' : 'quality');
@@ -491,6 +493,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
 
       setSourceImage(metadata);
       setImageElement(img);
+      setCustomFilename(file.name.replace(/\.[^/.]+$/, ''));
       isInitialCompressRef.current = true;
 
       // Preserve programmatic target KB if page specifies one; otherwise suggest ~35% of original
@@ -601,6 +604,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
     setActiveQueueId(null);
     setSourceImage(null);
     setImageElement(null);
+    setCustomFilename('');
     setCompressedResult(null);
     setErrorMessage(null);
     setUploadingFileMeta(null);
@@ -739,15 +743,18 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
     if (compressedResult.format === 'image/webp') extension = 'webp';
     else if (compressedResult.format === 'image/png') extension = 'png';
 
-    const baseName = sourceImage.name.replace(/\.[^/.]+$/, '');
-    const filename = `${baseName}-compressed.${extension}`;
+    const fallbackBase = sourceImage.name.replace(/\.[^/.]+$/, '');
+    const cleanBase = (customFilename.trim() || fallbackBase).replace(/[\\/:*?"<>|]/g, '-');
+    const filename = customFilename.trim() && customFilename.trim() !== fallbackBase
+      ? `${cleanBase}.${extension}`
+      : `${cleanBase}-compressed.${extension}`;
 
     triggerFileDownload(compressedResult.blob, filename, {
       toolName: 'Image Compressor',
       toolId: 'compressor',
       toolSection: 'image-tools',
     });
-  }, [compressedResult, sourceImage]);
+  }, [compressedResult, sourceImage, customFilename]);
 
   // Copy compressed image to clipboard (inline button state, no popup toast)
   const handleCopyToClipboard = useCallback(async () => {
@@ -768,14 +775,16 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
   const handleShare = useCallback(async () => {
     if (!compressedResult || !sourceImage) return;
     const ext = compressedResult.format === 'image/webp' ? 'webp' : compressedResult.format === 'image/png' ? 'png' : 'jpg';
-    const filename = `compressed-${sourceImage.name.replace(/\.[^/.]+$/, '')}.${ext}`;
+    const fallbackBase = sourceImage.name.replace(/\.[^/.]+$/, '');
+    const cleanBase = (customFilename.trim() || fallbackBase).replace(/[\\/:*?"<>|]/g, '-');
+    const filename = `${cleanBase}.${ext}`;
     await shareFileOrBlob({
       blob: compressedResult.blob,
       filename,
       title: 'Compressed Image',
       text: `Compressed image (${formatFileSize(compressedResult.size)}) via FileWala`,
     });
-  }, [compressedResult, sourceImage]);
+  }, [compressedResult, sourceImage, customFilename]);
 
   // Load a crisp sample test image
   const handleLoadSample = useCallback(() => {
@@ -897,7 +906,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
         );
 
         const ext = output.format === 'image/webp' ? 'webp' : output.format === 'image/png' ? 'png' : 'jpg';
-        const baseName = workingFile.name.replace(/\.[^/.]+$/, '');
+        const baseName = item.name.replace(/\.[^/.]+$/, '').replace(/[\\/:*?"<>|]/g, '-');
         let outName = `${baseName}-compressed.${ext}`;
         let dup = 2;
         while (usedNames.has(outName)) {
@@ -1124,20 +1133,20 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
         isDark={isDark}
       />
 
-      {/* Main Grid: Left Comparison Preview / Right Stacked Cards (Equal Height) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4 items-stretch">
-        {/* LEFT COLUMN: Before & After Comparison Preview Card */}
-        <div className="lg:col-span-7 xl:col-span-8 flex flex-col h-full">
+      {/* Main Grid: Left Fixed Comparison Canvas / Right Controls */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4 items-start">
+        {/* LEFT COLUMN: Fixed-Height Before & After Comparison Preview Card */}
+        <div className="lg:col-span-7 xl:col-span-8 flex flex-col">
           <div
-            className={`border rounded-2xl p-3 sm:p-3.5 flex flex-col justify-between h-full space-y-2.5 transition-colors relative overflow-hidden ${
+            className={`border rounded-2xl p-3 sm:p-3.5 flex flex-col space-y-2.5 transition-colors relative overflow-hidden ${
               isDark
                 ? 'bg-zinc-900/90 border-zinc-800 shadow-xs'
                 : 'bg-white border-zinc-200 shadow-xs'
             }`}
           >
-            {/* Header bar inside left card */}
+            {/* Header bar inside left card with editable filename */}
             <div className="flex items-center justify-between gap-3 px-0.5 shrink-0">
-              <div className="flex items-center gap-2.5 min-w-0">
+              <div className="flex items-center gap-2.5 min-w-0 flex-1">
                 <div
                   className={`w-7 h-7 rounded-lg shrink-0 flex items-center justify-center border ${
                     isDark ? 'bg-zinc-800 border-zinc-700/60 text-zinc-400' : 'bg-zinc-100 border-zinc-200/80 text-zinc-500'
@@ -1145,11 +1154,33 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
                 >
                   <ImageIcon className="w-3.5 h-3.5" />
                 </div>
-                <div className="min-w-0">
-                  <h3 className={`text-xs font-semibold truncate max-w-[180px] sm:max-w-xs ${isDark ? 'text-zinc-100' : 'text-zinc-900'}`}>
-                    {sourceImage.name}
-                  </h3>
-                  <div className={`flex items-center gap-1 text-[11px] font-mono ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1 max-w-xs sm:max-w-sm">
+                    <input
+                      type="text"
+                      value={customFilename}
+                      onChange={(e) => {
+                        const nextBase = e.target.value;
+                        setCustomFilename(nextBase);
+                        if (activeQueueId) {
+                          const origExt = sourceImage.name.match(/\.[^/.]+$/)?.[0] || '.jpg';
+                          const clean = nextBase.trim() || sourceImage.name.replace(/\.[^/.]+$/, '');
+                          setQueue((prev) =>
+                            prev.map((it) => (it.id === activeQueueId ? { ...it, name: `${clean}${origExt}` } : it))
+                          );
+                        }
+                      }}
+                      aria-label="Output picture filename"
+                      placeholder="Image name"
+                      className={`w-full min-w-0 px-1.5 py-0.5 rounded-md text-xs font-semibold border transition-colors focus:outline-none ${
+                        isDark
+                          ? 'bg-transparent border-transparent hover:border-zinc-700 focus:border-red-500 focus:bg-zinc-950 text-zinc-100'
+                          : 'bg-transparent border-transparent hover:border-zinc-300 focus:border-red-500 focus:bg-zinc-50 text-zinc-900'
+                      }`}
+                    />
+                    <Pencil className="w-3 h-3 text-zinc-400 shrink-0 pointer-events-none" />
+                  </div>
+                  <div className={`flex items-center gap-1 px-1.5 text-[11px] font-mono ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>
                     <span>{sourceImage.width} × {sourceImage.height} px</span>
                     <span>·</span>
                     <span className="font-semibold">{formatFileSize(sourceImage.originalSize)}</span>
@@ -1158,9 +1189,9 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
               </div>
             </div>
 
-            {/* Comparison Canvas Area (Designer Dot-Grid / Transparency Pattern) */}
+            {/* Strictly Fixed Comparison Canvas Area (Never shifts or resizes on slider tweaks) */}
             <div
-              className="relative rounded-xl overflow-hidden bg-zinc-100/70 dark:bg-zinc-950/70 h-[260px] sm:h-[340px] md:h-[400px] lg:h-[460px] xl:h-[490px] flex-1 min-h-[240px] sm:min-h-[320px] md:min-h-[380px] lg:min-h-[440px] flex items-center justify-center border border-zinc-200/80 dark:border-zinc-800/80"
+              className="relative rounded-xl overflow-hidden bg-zinc-100/70 dark:bg-zinc-950/70 h-[300px] sm:h-[380px] lg:h-[440px] shrink-0 flex items-center justify-center border border-zinc-200/80 dark:border-zinc-800/80"
               style={{
                 backgroundImage: isDark
                   ? 'radial-gradient(circle, rgba(255,255,255,0.06) 1px, transparent 1px)'
@@ -1180,8 +1211,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
                 processedSrc={compressedResult?.url || sourceImage.previewUrl}
                 originalLabel="Original"
                 processedLabel="Compressed"
-                maxHeightClass="max-h-[240px] sm:max-h-[320px] md:max-h-[380px] lg:max-h-[440px] xl:max-h-[470px]"
-                className="max-h-[250px] sm:max-h-[330px] md:max-h-[390px] lg:max-h-[450px] xl:max-h-[480px] w-full"
+                maxHeightClass="max-h-[280px] sm:max-h-[360px] lg:max-h-[420px]"
               />
             </div>
 
@@ -1612,7 +1642,8 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
                 disabled={!compressedResult || isProcessing}
                 getFiles={() => {
                   if (!compressedResult || !sourceImage) return null;
-                  const baseName = sourceImage.name.replace(/\.[^/.]+$/, '');
+                  const fallbackBase = sourceImage.name.replace(/\.[^/.]+$/, '');
+                  const cleanBase = (customFilename.trim() || fallbackBase).replace(/[\\/:*?"<>|]/g, '-');
                   const ext =
                     compressedResult.format === 'image/webp'
                       ? 'webp'
@@ -1620,7 +1651,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
                         ? 'png'
                         : 'jpg';
                   return [
-                    new File([compressedResult.blob], `${baseName}-compressed.${ext}`, {
+                    new File([compressedResult.blob], `${cleanBase}.${ext}`, {
                       type: compressedResult.format,
                     }),
                   ];

@@ -98,23 +98,23 @@ export const ComparisonSlider: React.FC<ComparisonSliderProps> = ({
         } ${cleanClassName}`}
         style={{ touchAction: 'none' }}
       >
-        {/* Base Image (Processed / Enhanced) - Drives natural container height & width */}
-        <img
-          src={processedSrc}
-          alt={processedLabel}
-          draggable={false}
-          className={`block ${maxHeightClass || 'max-h-[500px]'} w-auto max-w-full object-contain pointer-events-none select-none mx-auto`}
-        />
-
-        {/* Foreground Image (Original) - 100% matched in size, clipped via CSS clip-path */}
+        {/* Base Image (Original) - Locks container dimensions so size/scale changes never resize preview */}
         <img
           src={originalSrc}
           alt={originalLabel}
           draggable={false}
+          className={`block ${maxHeightClass || 'max-h-[500px]'} w-auto max-w-full object-contain pointer-events-none select-none mx-auto`}
+        />
+
+        {/* Foreground Image (Processed / Compressed) - Stretches to match original frame, clipped right of divider */}
+        <img
+          src={processedSrc}
+          alt={processedLabel}
+          draggable={false}
           className="absolute inset-0 w-full h-full object-contain pointer-events-none select-none mx-auto"
           style={{
-            clipPath: `inset(0 ${100 - position}% 0 0)`,
-            WebkitClipPath: `inset(0 ${100 - position}% 0 0)`,
+            clipPath: `inset(0 0 0 ${position}%)`,
+            WebkitClipPath: `inset(0 0 0 ${position}%)`,
           }}
         />
 
