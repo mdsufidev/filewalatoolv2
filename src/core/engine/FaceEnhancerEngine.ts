@@ -46,7 +46,7 @@ export interface FacePreset {
 export const FACE_ENHANCER_PRESETS: FacePreset[] = [
   {
     id: 'samsung-ai',
-    name: 'Samsung AI ProVisual',
+    name: 'Studio Vivid AI',
     tagline: 'Vibrant pop colors, crystal clear hair & photorealistic face restoration',
     iconName: 'Sparkles',
     badge: 'Pro AI',

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import {
   Download,
   RefreshCw,
@@ -8,41 +8,30 @@ import {
   Eraser,
   Paintbrush,
   Eye,
-  ShieldCheck,
-  Copy,
-  Share2,
   Wand2,
-  RotateCcw,
-  Zap,
-  Cpu,
-  Sliders,
-  ZoomIn,
-  ZoomOut,
-  Maximize2,
   Hand,
   Undo2,
   Redo2,
-  Upload,
-  Image as ImageIcon,
   Columns2,
-  Check,
-  SlidersHorizontal,
 } from 'lucide-react';
-import { Dropzone } from '../../ui/Dropzone';
 import { ImageToolGuideSection } from './ImageToolGuideSection';
-import { Button } from '../../ui/Button';
 import { Slider } from '../../ui/Slider';
 import { useImageUpload } from '../../../hooks/useImageUpload';
 import { triggerFileDownload, formatBytes } from '../../../utils/memory';
 import {
   copyImageToClipboard,
   shareFileOrBlob,
-  isShareSupported,
 } from '../../../utils/clipboardAndShare';
 import { useTheme } from '../../../core/themeContext';
 import { CanvasEngine } from '../../../core/engine/CanvasEngine';
 import { BriaRmbgWorkerClient } from '../../../core/engine/BriaRmbgWorkerClient';
 import { HumanLoadingOverlay } from '../../ui/HumanLoadingOverlay';
+import { WorkbenchHeader } from '../common/WorkbenchHeader';
+import { SendToToolBar } from '../common/SendToToolBar';
+import { MobileStickyBar } from '../common/MobileStickyBar';
+import { ImageWorkbenchFrame } from '../common/ImageWorkbenchFrame';
+import { ImageDropzoneShell } from '../common/ImageDropzoneShell';
+import { SafeColorInput } from '../common/SafeColorInput';
 
 interface BackgroundRemoverToolProps {
   onNotify: (title: string, desc?: string, type?: 'success' | 'error' | 'info') => void;
@@ -129,6 +118,9 @@ export const BackgroundRemoverTool: React.FC<BackgroundRemoverToolProps> = ({
   const [canUndo, setCanUndo] = useState<boolean>(false);
   const [canRedo, setCanRedo] = useState<boolean>(false);
 
+  // Export Format
+  const [exportFormat, setExportFormat] = useState<'image/png' | 'image/jpeg' | 'image/webp'>('image/png');
+
   // Result & AI State
   const [resultBlob, setResultBlob] = useState<Blob | null>(null);
   const [aiStatus, setAiStatus] = useState<string>('Ready');
@@ -149,7 +141,6 @@ export const BackgroundRemoverTool: React.FC<BackgroundRemoverToolProps> = ({
   const blobDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isHoveringDivider, setIsHoveringDivider] = useState<boolean>(false);
   const isHoveringDividerRef = useRef<boolean>(false);
-  const cursorRingRef = useRef<HTMLDivElement>(null);
   const renderCompositedResultRef = useRef<() => void>(() => {});
   const pushHistorySnapshotRef = useRef<() => void>(() => {});
   const runAiInferenceRef = useRef<() => Promise<void>>(async () => {});
@@ -157,6 +148,12 @@ export const BackgroundRemoverTool: React.FC<BackgroundRemoverToolProps> = ({
   const lastInitImageIdRef = useRef<string | null>(null);
   const lastInitEngineModeRef = useRef<RemovalEngine | null>(null);
   const srcDataCacheRef = useRef<Uint8ClampedArray | null>(null);
+  const loadedInitialFilesRef = useRef<File[] | null>(null);
+  const aiRunIdRef = useRef<number>(0);
+  const activeToolModeRef = useRef<ToolMode>(activeToolMode);
+  activeToolModeRef.current = activeToolMode;
+  const prevToolBeforeHandRef = useRef<ToolMode>(prevToolBeforeHand);
+  prevToolBeforeHandRef.current = prevToolBeforeHand;
 
   // Detect WebGPU hardware availability on mount
   useEffect(() => {
@@ -175,24 +172,62 @@ export const BackgroundRemoverTool: React.FC<BackgroundRemoverToolProps> = ({
     checkWebGPU();
   }, []);
 
-  // Initialize isolated background worker with proactive pre-warming
+  // Initialize isolated background worker on mount & terminate cleanly on unmount
   useEffect(() => {
     briaWorkerRef.current = new BriaRmbgWorkerClient();
-    if (hasWebGPU !== null) {
-      briaWorkerRef.current.warmup(!!hasWebGPU);
-    }
     return () => {
+      aiRunIdRef.current += 1;
+      if (blobDebounceRef.current) {
+        clearTimeout(blobDebounceRef.current);
+        blobDebounceRef.current = null;
+      }
       briaWorkerRef.current?.terminate();
       briaWorkerRef.current = null;
     };
+  }, []);
+
+  // Pre-warm worker once WebGPU availability is resolved
+  useEffect(() => {
+    if (hasWebGPU !== null && briaWorkerRef.current) {
+      briaWorkerRef.current.warmup(!!hasWebGPU);
+    }
   }, [hasWebGPU]);
 
-  // Load initial file if provided
+  // Load initial file only once per initialFiles reference (prevents Reset loop)
   useEffect(() => {
-    if (initialFiles && initialFiles.length > 0 && !currentImage) {
+    if (initialFiles && initialFiles.length > 0 && initialFiles !== loadedInitialFilesRef.current) {
+      loadedInitialFilesRef.current = initialFiles;
       loadFile(initialFiles[0]);
     }
-  }, [initialFiles, loadFile, currentImage]);
+  }, [initialFiles, loadFile]);
+
+  // Global Ctrl+V paste support for images
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const items = e.clipboardData?.items;
+      if (items) {
+        for (let i = 0; i < items.length; i++) {
+          if (items[i].type.startsWith('image/')) {
+            const file = items[i].getAsFile();
+            if (file) {
+              e.preventDefault();
+              loadFile(file);
+              onNotify('Image Pasted', 'Loaded image from clipboard', 'info');
+              return;
+            }
+          }
+        }
+      }
+      const files = e.clipboardData?.files;
+      if (files && files.length > 0 && files[0].type.startsWith('image/')) {
+        e.preventDefault();
+        loadFile(files[0]);
+        onNotify('Image Pasted', 'Loaded image from clipboard', 'info');
+      }
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, [loadFile, onNotify]);
 
   /* -------------------------------------------------------------
      HISTORY STACK MANAGER (8-Step Memory-Optimized Undo / Redo)
@@ -270,9 +305,14 @@ export const BackgroundRemoverTool: React.FC<BackgroundRemoverToolProps> = ({
     fgCtx.globalCompositeOperation = 'source-over';
 
     // Clear and draw clean chosen backdrop (transparent, solid, or image)
-    drawBackgroundToContext(ectx, w, h, img, bgMode, customBgColor, customBackdropImg);
+    if (exportFormat === 'image/jpeg' && bgMode === 'transparent') {
+      ectx.fillStyle = '#ffffff';
+      ectx.fillRect(0, 0, w, h);
+    } else {
+      drawBackgroundToContext(ectx, w, h, img, bgMode, customBgColor, customBackdropImg);
+    }
 
-    if (dropShadow && bgMode !== 'transparent') {
+    if (dropShadow && (bgMode !== 'transparent' || exportFormat === 'image/jpeg')) {
       ectx.save();
       ectx.shadowColor = `rgba(0, 0, 0, ${shadowOpacity / 100})`;
       ectx.shadowBlur = shadowBlur;
@@ -289,11 +329,15 @@ export const BackgroundRemoverTool: React.FC<BackgroundRemoverToolProps> = ({
       activeMask.height = 0;
     }
 
-    exportCanvas.toBlob((blob) => {
-      exportCanvas.width = 0;
-      exportCanvas.height = 0;
-      if (blob) setResultBlob(blob);
-    }, 'image/png');
+    exportCanvas.toBlob(
+      (blob) => {
+        exportCanvas.width = 0;
+        exportCanvas.height = 0;
+        if (blob) setResultBlob(blob);
+      },
+      exportFormat,
+      exportFormat === 'image/png' ? undefined : 0.92
+    );
   }, [
     currentImage,
     feather,
@@ -301,6 +345,7 @@ export const BackgroundRemoverTool: React.FC<BackgroundRemoverToolProps> = ({
     bgMode,
     customBgColor,
     customBackdropImg,
+    exportFormat,
     dropShadow,
     shadowBlur,
     shadowOpacity,
@@ -397,7 +442,7 @@ export const BackgroundRemoverTool: React.FC<BackgroundRemoverToolProps> = ({
       ctx.drawImage(fgCanvas, 0, 0);
       ctx.restore();
 
-      // Divider line
+      // Divider line + tactile <> handle
       ctx.save();
       ctx.beginPath();
       ctx.moveTo(splitX, 0);
@@ -406,6 +451,26 @@ export const BackgroundRemoverTool: React.FC<BackgroundRemoverToolProps> = ({
       ctx.strokeStyle = '#ffffff';
       ctx.shadowColor = 'rgba(0,0,0,0.5)';
       ctx.shadowBlur = 4;
+      ctx.stroke();
+
+      const handleR = Math.max(14, Math.min(26, Math.round(w / 42)));
+      const midY = Math.round(h / 2);
+      ctx.beginPath();
+      ctx.arc(splitX, midY, handleR, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = '#18181b';
+      ctx.lineWidth = Math.max(1.5, handleR * 0.12);
+      const arrowOff = handleR * 0.35;
+      const arrowSize = handleR * 0.28;
+      ctx.beginPath();
+      ctx.moveTo(splitX - arrowOff + arrowSize * 0.6, midY - arrowSize);
+      ctx.lineTo(splitX - arrowOff, midY);
+      ctx.lineTo(splitX - arrowOff + arrowSize * 0.6, midY + arrowSize);
+      ctx.moveTo(splitX + arrowOff - arrowSize * 0.6, midY - arrowSize);
+      ctx.lineTo(splitX + arrowOff, midY);
+      ctx.lineTo(splitX + arrowOff - arrowSize * 0.6, midY + arrowSize);
       ctx.stroke();
       ctx.restore();
     } else {
@@ -455,6 +520,13 @@ export const BackgroundRemoverTool: React.FC<BackgroundRemoverToolProps> = ({
   ]);
 
   renderCompositedResultRef.current = renderCompositedResult;
+
+  // Automatically re-composite canvas whenever background, split view, shadow, or edge settings change
+  useEffect(() => {
+    if (currentImage && !showOriginal && maskCanvasRef.current) {
+      renderCompositedResult();
+    }
+  }, [currentImage, showOriginal, renderCompositedResult]);
   pushHistorySnapshotRef.current = pushHistorySnapshot;
 
   // Helper: Draw Background onto 2D Context
@@ -588,29 +660,33 @@ export const BackgroundRemoverTool: React.FC<BackgroundRemoverToolProps> = ({
       [clampX(w - 3), clampY(Math.floor(h / 2))],
     ];
 
-    const visited = new Uint8Array(w * h);
+    const totalPx = w * h;
+    const visited = new Uint8Array(totalPx);
+    const queue = new Int32Array(totalPx);
     const maxDist = (tol / 100) * 441.67;
     const maxDistSq = maxDist * maxDist;
 
     for (const [sx, sy] of seedPoints) {
-      const startIdx = (sy * w + sx) * 4;
+      const startPos = sy * w + sx;
+      if (visited[startPos]) continue;
+
+      const startIdx = startPos * 4;
       const targetR = srcData[startIdx];
       const targetG = srcData[startIdx + 1];
       const targetB = srcData[startIdx + 2];
 
-      const queueX: number[] = [sx];
-      const queueY: number[] = [sy];
-      visited[sy * w + sx] = 1;
-
       let head = 0;
-      while (head < queueX.length && head < 400000) {
-        const x = queueX[head];
-        const y = queueY[head];
-        head++;
+      let tail = 0;
+      queue[tail++] = startPos;
+      visited[startPos] = 1;
+
+      while (head < tail) {
+        const pos = queue[head++];
+        const x = pos % w;
+        const y = (pos - x) / w;
 
         // Set erased background to transparent alpha (0)
-        const idx = (y * w + x) * 4;
-        maskData[idx + 3] = 0;
+        maskData[pos * 4 + 3] = 0;
 
         const nbrs = [
           [x + 1, y],
@@ -625,7 +701,6 @@ export const BackgroundRemoverTool: React.FC<BackgroundRemoverToolProps> = ({
           if (nx >= 0 && nx < w && ny >= 0 && ny < h) {
             const nPos = ny * w + nx;
             if (!visited[nPos]) {
-              visited[nPos] = 1;
               const nIdx = nPos * 4;
               const dr = srcData[nIdx] - targetR;
               const dg = srcData[nIdx + 1] - targetG;
@@ -633,8 +708,8 @@ export const BackgroundRemoverTool: React.FC<BackgroundRemoverToolProps> = ({
               const distSq = dr * dr + dg * dg + db * db;
 
               if (distSq <= maxDistSq) {
-                queueX.push(nx);
-                queueY.push(ny);
+                visited[nPos] = 1;
+                queue[tail++] = nPos;
               }
             }
           }
@@ -657,6 +732,7 @@ export const BackgroundRemoverTool: React.FC<BackgroundRemoverToolProps> = ({
   ------------------------------------------------------------- */
   const runAiInference = useCallback(async () => {
     if (!currentImage || !maskCanvasRef.current) return;
+    const runId = ++aiRunIdRef.current;
     setIsAiProcessing(true);
     setAiProgress(5);
     setAiStatus('Initializing BRIA RMBG-1.4 Neural Engine...');
@@ -730,6 +806,8 @@ export const BackgroundRemoverTool: React.FC<BackgroundRemoverToolProps> = ({
       });
 
       stopProgressTimer();
+      if (aiRunIdRef.current !== runId) return;
+
       setAiProgress(96);
       setAiStatus('Compositing 8-bit continuous soft alpha...');
 
@@ -772,13 +850,16 @@ export const BackgroundRemoverTool: React.FC<BackgroundRemoverToolProps> = ({
       renderCompositedResultRef.current();
       onNotify('AI Cutout Complete', `BRIA RMBG-1.4 isolated subject in ${result.elapsedMs || elapsed}ms with 8-bit soft alpha.`, 'success');
     } catch (err: any) {
+      if (aiRunIdRef.current !== runId) return;
       console.error('BRIA RMBG-1.4 AI inference failed:', err);
       const msg = (err && err.message) || 'Model execution failed';
       setAiStatus(`Error: ${msg}`);
       onNotify('AI Error', `${msg}. Please click "Re-run AI" to retry.`, 'error');
     } finally {
       stopProgressTimer();
-      setIsAiProcessing(false);
+      if (aiRunIdRef.current === runId) {
+        setIsAiProcessing(false);
+      }
     }
   }, [
     currentImage,
@@ -793,6 +874,11 @@ export const BackgroundRemoverTool: React.FC<BackgroundRemoverToolProps> = ({
   ------------------------------------------------------------- */
   useEffect(() => {
     if (!currentImage) {
+      aiRunIdRef.current += 1;
+      if (blobDebounceRef.current) {
+        clearTimeout(blobDebounceRef.current);
+        blobDebounceRef.current = null;
+      }
       lastInitImageIdRef.current = null;
       lastInitEngineModeRef.current = null;
       maskCanvasRef.current = null;
@@ -806,10 +892,32 @@ export const BackgroundRemoverTool: React.FC<BackgroundRemoverToolProps> = ({
       return;
     }
 
-    const imageKey = currentImage.previewUrl || currentImage.name || 'image';
-    if (lastInitImageIdRef.current === imageKey && lastInitEngineModeRef.current === engineMode) {
+    if (engineMode === 'ai' && hasWebGPU === null) {
       return;
     }
+
+    const imageKey = currentImage.previewUrl || currentImage.name || 'image';
+    const isNewImage = lastInitImageIdRef.current !== imageKey;
+    if (!isNewImage && lastInitEngineModeRef.current === engineMode) {
+      return;
+    }
+
+    aiRunIdRef.current += 1;
+    if (blobDebounceRef.current) {
+      clearTimeout(blobDebounceRef.current);
+      blobDebounceRef.current = null;
+    }
+    if (isNewImage) {
+      srcDataCacheRef.current = null;
+      historyRef.current = [];
+      historyIndexRef.current = -1;
+      setCanUndo(false);
+      setCanRedo(false);
+      setResultBlob(null);
+      setIsSplitView(false);
+      setShowOriginal(false);
+    }
+
     lastInitImageIdRef.current = imageKey;
     lastInitEngineModeRef.current = engineMode;
 
@@ -842,7 +950,7 @@ export const BackgroundRemoverTool: React.FC<BackgroundRemoverToolProps> = ({
     }, 220);
 
     return () => clearTimeout(startTimer);
-  }, [currentImage, engineMode, handleFitToScreen, tolerance]);
+  }, [currentImage, engineMode, hasWebGPU, handleFitToScreen]);
 
   /* -------------------------------------------------------------
      INTERACTIVE BRUSH ENGINE: CONTINUOUS PATH INTERPOLATION
@@ -893,7 +1001,7 @@ export const BackgroundRemoverTool: React.FC<BackgroundRemoverToolProps> = ({
     const dx = endX - startX;
     const dy = endY - startY;
     const dist = Math.hypot(dx, dy);
-    const step = Math.max(1, size * 0.2); // Smooth stamping every 20% of brush diameter
+    const step = Math.max(1, size * 0.08); // Ultra-smooth interpolation with zero scalloped bumps
     const numSteps = Math.ceil(dist / step);
 
     for (let s = 1; s <= numSteps; s++) {
@@ -926,6 +1034,8 @@ export const BackgroundRemoverTool: React.FC<BackgroundRemoverToolProps> = ({
       if (!ctx) return;
       ctx.drawImage(img, 0, 0, w, h);
       srcData = ctx.getImageData(0, 0, w, h).data;
+      tempCanvas.width = 0;
+      tempCanvas.height = 0;
       srcDataCacheRef.current = srcData;
     }
 
@@ -939,19 +1049,21 @@ export const BackgroundRemoverTool: React.FC<BackgroundRemoverToolProps> = ({
     const maxDist = (tolerance / 100) * 441.67;
     const maxDistSq = maxDist * maxDist;
 
-    const visited = new Uint8Array(w * h);
-    const queueX: number[] = [clickX];
-    const queueY: number[] = [clickY];
-    visited[clickY * w + clickX] = 1;
-
+    const totalPx = w * h;
+    const visited = new Uint8Array(totalPx);
+    const queue = new Int32Array(totalPx);
     let head = 0;
-    while (head < queueX.length && head < 400000) {
-      const x = queueX[head];
-      const y = queueY[head];
-      head++;
+    let tail = 0;
+    const startPos = clickY * w + clickX;
+    queue[tail++] = startPos;
+    visited[startPos] = 1;
 
-      const idx = (y * w + x) * 4;
-      maskData[idx + 3] = 0; // Cut alpha
+    while (head < tail) {
+      const pos = queue[head++];
+      const x = pos % w;
+      const y = (pos - x) / w;
+
+      maskData[pos * 4 + 3] = 0; // Cut alpha
 
       const nbrs = [
         [x + 1, y],
@@ -974,8 +1086,7 @@ export const BackgroundRemoverTool: React.FC<BackgroundRemoverToolProps> = ({
             const distSq = dr * dr + dg * dg + db * db;
 
             if (distSq <= maxDistSq) {
-              queueX.push(nx);
-              queueY.push(ny);
+              queue[tail++] = nPos;
             }
           }
         }
@@ -1085,15 +1196,6 @@ export const BackgroundRemoverTool: React.FC<BackgroundRemoverToolProps> = ({
   };
 
   const handleViewportMouseMove = (e: React.MouseEvent) => {
-    // Track cursor ring position in viewport coordinates via direct DOM to eliminate React re-renders on mousemove
-    if (cursorRingRef.current && viewportRef.current) {
-      const vRect = viewportRef.current.getBoundingClientRect();
-      const x = e.clientX - vRect.left;
-      const y = e.clientY - vRect.top;
-      cursorRingRef.current.style.transform = `translate(${x}px, ${y}px)`;
-      cursorRingRef.current.style.display =
-        activeToolMode === 'erase' || activeToolMode === 'restore' ? 'block' : 'none';
-    }
 
     // Split slider hover detection for tactile cursor style
     let isOver = false;
@@ -1162,9 +1264,6 @@ export const BackgroundRemoverTool: React.FC<BackgroundRemoverToolProps> = ({
   };
 
   const handleViewportMouseLeave = () => {
-    if (cursorRingRef.current) {
-      cursorRingRef.current.style.display = 'none';
-    }
     if (isHoveringDividerRef.current) {
       isHoveringDividerRef.current = false;
       setIsHoveringDivider(false);
@@ -1356,7 +1455,7 @@ export const BackgroundRemoverTool: React.FC<BackgroundRemoverToolProps> = ({
       if (e.code === 'Space' && !isSpacePressedRef.current) {
         e.preventDefault();
         isSpacePressedRef.current = true;
-        setPrevToolBeforeHand(activeToolMode);
+        setPrevToolBeforeHand(activeToolModeRef.current);
         setActiveToolMode('hand');
         return;
       }
@@ -1412,32 +1511,101 @@ export const BackgroundRemoverTool: React.FC<BackgroundRemoverToolProps> = ({
     const onKeyUp = (e: KeyboardEvent) => {
       if (e.code === 'Space') {
         isSpacePressedRef.current = false;
-        setActiveToolMode(prevToolBeforeHand);
+        setActiveToolMode(prevToolBeforeHandRef.current);
+      }
+    };
+
+    const onBlur = () => {
+      if (isSpacePressedRef.current) {
+        isSpacePressedRef.current = false;
+        setActiveToolMode(prevToolBeforeHandRef.current);
       }
     };
 
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
     };
-  }, [handleUndo, handleRedo, activeToolMode, prevToolBeforeHand, handleFitToScreen, resultBlob]);
+  }, [handleUndo, handleRedo, handleFitToScreen, resultBlob]);
 
-  // Download & Share Handlers
+  // Native hardware SVG cursor for Erase/Restore (zero DOM repaint trails on Windows/Chrome)
+  const brushCursorCss = useMemo(() => {
+    if (isPanning) return 'grabbing';
+    if (isHoveringDivider) return 'col-resize';
+    if (activeToolMode === 'hand') return 'grab';
+    if (activeToolMode === 'wand') return 'crosshair';
+    if (activeToolMode !== 'erase' && activeToolMode !== 'restore') return 'default';
+
+    const size = Math.min(128, Math.max(12, Math.round(brushSize * zoom)));
+    const half = Math.floor(size / 2);
+    const radius = Math.max(2, half - 1.5);
+    const stroke = activeToolMode === 'erase' ? '%23ef4444' : '%233b82f6';
+    const fill = activeToolMode === 'erase' ? 'rgba(239,68,68,0.14)' : 'rgba(59,130,246,0.14)';
+    const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${size}' height='${size}' viewBox='0 0 ${size} ${size}'><circle cx='${size / 2}' cy='${size / 2}' r='${radius}' fill='${fill}' stroke='${stroke}' stroke-width='1.5'/></svg>`;
+    return `url("data:image/svg+xml,${svg}") ${half} ${half}, crosshair`;
+  }, [isPanning, isHoveringDivider, activeToolMode, brushSize, zoom]);
+
+  // Download, Copy & Share Handlers (with editable filename)
+  const [customFilename, setCustomFilename] = useState<string>('');
+  const [isCopied, setIsCopied] = useState<boolean>(false);
+  const replaceInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (currentImage) {
+      setCustomFilename(currentImage.name.replace(/\.[^/.]+$/, ''));
+    } else {
+      setCustomFilename('');
+    }
+  }, [currentImage]);
+
+  const getSuggestedFilename = useCallback(() => {
+    const ext = exportFormat === 'image/jpeg' ? 'jpg' : exportFormat === 'image/webp' ? 'webp' : 'png';
+    if (!currentImage) return `cutout.${ext}`;
+    const fallbackBase = currentImage.name.replace(/\.[^/.]+$/, '');
+    const rawCustom = customFilename.trim();
+    const cleanBase = (rawCustom || fallbackBase).replace(/[\\/:*?"<>|]/g, '-');
+    return rawCustom && rawCustom !== fallbackBase ? `${cleanBase}.${ext}` : `${cleanBase}-cutout.${ext}`;
+  }, [currentImage, customFilename, exportFormat]);
+
+  const handleBackdropUpload = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      e.target.value = '';
+      if (!file || !file.type.startsWith('image/')) return;
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        setCustomBackdropImg(img);
+        setBgMode('custom-image');
+        onNotify('Backdrop Applied', 'Custom background photo loaded.', 'success');
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        onNotify('Backdrop Error', 'Could not load selected background image.', 'error');
+      };
+      img.src = url;
+    },
+    [onNotify]
+  );
+
   const handleDownload = useCallback(() => {
     if (!resultBlob || !currentImage) return;
-    const baseName = currentImage.name.replace(/\.[^/.]+$/, '');
-    const outName = `${baseName}-filewala-cutout.png`;
+    const outName = getSuggestedFilename();
     triggerFileDownload(resultBlob, outName);
     onNotify('Download Started', `Saved "${outName}".`, 'success');
-  }, [resultBlob, currentImage, onNotify]);
+  }, [resultBlob, currentImage, getSuggestedFilename, onNotify]);
 
   const handleCopy = useCallback(async () => {
     if (!resultBlob) return;
     const ok = await copyImageToClipboard(resultBlob);
     if (ok.success) {
-      onNotify('Copied to Clipboard', 'Cutout image copied (Ctrl+V anywhere).', 'success');
+      setIsCopied(true);
+      setTimeout(() => setIsCopied(false), 1500);
     } else {
       onNotify('Copy Failed', ok.error || 'Clipboard access was blocked by browser permissions.', 'error');
     }
@@ -1445,518 +1613,491 @@ export const BackgroundRemoverTool: React.FC<BackgroundRemoverToolProps> = ({
 
   const handleShare = useCallback(async () => {
     if (!resultBlob || !currentImage) return;
-    const baseName = currentImage.name.replace(/\.[^/.]+$/, '');
-    const outName = `${baseName}-filewala-cutout.png`;
     const shared = await shareFileOrBlob({
       blob: resultBlob,
-      filename: outName,
+      filename: getSuggestedFilename(),
       title: 'Background Cutout',
       text: 'Background removed with FileWala BG Studio.',
     });
     if (shared.shared) {
       onNotify('Shared', 'Cutout shared successfully.', 'success');
     }
-  }, [resultBlob, currentImage, onNotify]);
+  }, [resultBlob, currentImage, getSuggestedFilename, onNotify]);
+
+  if (!currentImage) {
+    return (
+      <ImageDropzoneShell
+        title="Background Remover"
+        srSubtitle="Remove image backgrounds cleanly in-browser with WebGPU AI, brush refinement, and transparent PNG export."
+        ariaLabel="Upload image to remove background"
+        accept="image/*"
+        isDark={isDark}
+        isBusy={isImageLoading}
+        busyFilename={isImageLoading ? 'Reading image file...' : null}
+        onFilesSelected={(files) => {
+          if (files.length > 0) loadFile(files[0]);
+        }}
+      >
+        <ImageToolGuideSection toolId="bg-remover" />
+      </ImageDropzoneShell>
+    );
+  }
 
   return (
-    <div className="w-full max-w-6xl mx-auto space-y-2 sm:space-y-2.5 animate-in fade-in duration-200 select-none">
-      {!currentImage ? (
-        <div className="space-y-3 sm:space-y-3.5">
-          {/* Clean Header */}
-          <div className="text-center max-w-lg mx-auto">
-            <span className="sr-only">100% Client-Side Engine · Zero Uploads</span>
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
-              Background Remover
-            </h1>
-            <p className="sr-only">
-              Desktop-grade cutout studio with WebGPU AI, tactile Zoom &amp; Pan, undo history, and 8-bit soft alpha.
-            </p>
-          </div>
+    <div className="w-full max-w-6xl mx-auto space-y-2 sm:space-y-2.5 animate-in fade-in duration-200 select-none pb-16 lg:pb-0">
+      <input
+        ref={replaceInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onClick={(e) => {
+          (e.target as HTMLInputElement).value = '';
+        }}
+        onChange={(e) => {
+          if (e.target.files && e.target.files[0]) {
+            loadFile(e.target.files[0]);
+          }
+        }}
+      />
 
-          {/* Upload Zone (When no image is loaded) */}
-          <div className="max-w-[700px] mx-auto relative">
-            {isImageLoading ? (
-              <HumanLoadingOverlay
-                title="Loading"
-                stage="Reading image file..."
-                percent={20}
-                accentColor="blue"
-              />
-            ) : (
-              <Dropzone
-                onFilesSelected={(files) => {
-                  if (files.length > 0) loadFile(files[0]);
-                }}
-                accept="image/*"
-                title="Drop image or click to browse"
-                description="100% In-Browser Engine · Zero Uploads · Supports PNG, JPG, WebP, HEIC"
-              />
-            )}
+      <WorkbenchHeader
+        title="Background Remover"
+        onReset={resetImage}
+        onReplace={() => replaceInputRef.current?.click()}
+        replaceLabel="Change image"
+      />
+
+      <ImageWorkbenchFrame
+        isDark={isDark}
+        thumbnailSrc={currentImage.previewUrl}
+        filename={customFilename}
+        onFilenameChange={setCustomFilename}
+        metaText={
+          <>
+            <span>{currentImage.width} × {currentImage.height} px</span>
+            <span>·</span>
+            <span className="font-semibold">{engineMode === 'ai' ? (hasWebGPU ? 'WebGPU AI' : 'WASM AI') : 'Chroma'}</span>
+          </>
+        }
+        headerAction={
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              disabled={isAiProcessing}
+              onClick={runAiInference}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold text-zinc-700 dark:text-zinc-200 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-750 border border-zinc-200 dark:border-zinc-700 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <Sparkles className="w-3 h-3 text-red-500" />
+              <span>Re-run AI</span>
+            </button>
           </div>
-        </div>
-      ) : (
-        /* =========================================================================
-           ACTIVE DESKTOP-GRADE WORKSPACE
-        ========================================================================= */
-        <div className="space-y-2 sm:space-y-2.5">
-          {/* Hero Title & Action Bar Row (Ultra-Compact Viewport-Safe) */}
-          <div className="flex items-center justify-between gap-3 pt-0 pb-0.5">
-            <div className="flex items-center gap-2">
-              <h1 className="text-base sm:text-lg font-bold tracking-tight text-zinc-950 dark:text-white leading-tight">
-                Instant Background Remover
-              </h1>
-              <span className="hidden sm:inline-block text-zinc-300 dark:text-zinc-700">·</span>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400 hidden sm:inline-block">
-                {engineMode === 'ai' ? 'BRIA RMBG-1.4 Neural Engine' : 'Chroma Keyer'} · {hasWebGPU ? 'WebGPU ⚡' : 'WASM'}
-              </p>
+        }
+        canvasClassName="!block select-none touch-none overscroll-none"
+        canvasContent={
+          <div
+            ref={viewportRef}
+            onMouseDown={handleViewportMouseDown}
+            onMouseMove={handleViewportMouseMove}
+            onMouseUp={handleViewportMouseUp}
+            onMouseLeave={handleViewportMouseLeave}
+            onTouchStart={handleViewportTouchStart}
+            onTouchMove={handleViewportTouchMove}
+            onTouchEnd={handleViewportTouchEnd}
+            onTouchCancel={handleViewportTouchEnd}
+            className="relative w-full h-full overflow-hidden select-none touch-none overscroll-none"
+            style={{
+              cursor: brushCursorCss,
+            }}
+          >
+            {/* Floating Brush & Tool Controls inside Canvas Top */}
+            <div
+              onMouseDown={(e) => e.stopPropagation()}
+              className="absolute top-2.5 left-2.5 z-30 flex items-center gap-1 px-1.5 py-1 rounded-xl bg-zinc-900/85 text-zinc-100 backdrop-blur-md border border-white/10 shadow-md text-[11px]"
+            >
+              <button
+                type="button"
+                disabled={!canUndo}
+                onClick={handleUndo}
+                className="p-1 rounded hover:bg-white/10 transition-colors cursor-pointer disabled:opacity-40"
+                title="Undo (Ctrl+Z)"
+              >
+                <Undo2 className="w-3 h-3" />
+              </button>
+              <button
+                type="button"
+                disabled={!canRedo}
+                onClick={handleRedo}
+                className="p-1 rounded hover:bg-white/10 transition-colors cursor-pointer disabled:opacity-40"
+                title="Redo (Ctrl+Y)"
+              >
+                <Redo2 className="w-3 h-3" />
+              </button>
+              <div className="h-3.5 w-[1px] bg-white/15 mx-0.5" />
+              {(
+                [
+                  { id: 'erase', label: 'Erase', icon: Eraser },
+                  { id: 'restore', label: 'Restore', icon: Paintbrush },
+                  { id: 'wand', label: 'Wand', icon: Wand2 },
+                  { id: 'hand', label: 'Pan', icon: Hand },
+                ] as const
+              ).map((tool) => {
+                const Icon = tool.icon;
+                const active = activeToolMode === tool.id;
+                return (
+                  <button
+                    key={tool.id}
+                    type="button"
+                    onClick={() => setActiveToolMode(tool.id)}
+                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-medium transition-colors cursor-pointer ${
+                      active ? 'bg-red-600 text-white font-semibold' : 'text-zinc-300 hover:text-white hover:bg-white/10'
+                    }`}
+                  >
+                    <Icon className="w-3 h-3" />
+                    <span className="hidden sm:inline">{tool.label}</span>
+                  </button>
+                );
+              })}
             </div>
 
-            <div className="flex items-center gap-1.5 shrink-0">
+            {isAiProcessing && (
+              <HumanLoadingOverlay
+                title="Loading"
+                stage={aiStatus}
+                percent={aiProgress}
+                accentColor="blue"
+              />
+            )}
+
+            {/* Canvas Transform Wrapper */}
+            <div
+              className="absolute origin-top-left"
+              style={{
+                transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+                transformOrigin: '0 0',
+              }}
+            >
+              <div
+                className="shadow-2xl rounded-sm overflow-hidden"
+                style={{
+                  backgroundImage: isDark
+                    ? 'linear-gradient(45deg, #27272a 25%, transparent 25%), linear-gradient(-45deg, #27272a 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #27272a 75%), linear-gradient(-45deg, transparent 75%, #27272a 75%)'
+                    : 'linear-gradient(45deg, #e4e4e7 25%, transparent 25%), linear-gradient(-45deg, #e4e4e7 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #e4e4e7 75%), linear-gradient(-45deg, transparent 75%, #e4e4e7 75%)',
+                  backgroundSize: '16px 16px',
+                  backgroundPosition: '0 0, 0 8px, 8px -8px, -8px 0px',
+                  backgroundColor: isDark ? '#18181b' : '#ffffff',
+                }}
+              >
+                {showOriginal ? (
+                  <img
+                    src={currentImage.previewUrl}
+                    alt="Original"
+                    className="max-w-none block pointer-events-none"
+                    style={{
+                      width: currentImage.width,
+                      height: currentImage.height,
+                    }}
+                  />
+                ) : (
+                  <canvas ref={canvasRef} className="block pointer-events-none" />
+                )}
+              </div>
+            </div>
+
+            {/* Viewport Floating Fit & Zoom Controls */}
+            <div
+              onMouseDown={(e) => e.stopPropagation()}
+              className="absolute bottom-2.5 right-2.5 flex items-center gap-1 z-20"
+            >
+              <span className="px-1.5 py-0.5 rounded bg-zinc-900/75 text-zinc-200 text-[10px] font-mono backdrop-blur-md">
+                {Math.round(zoom * 100)}%
+              </span>
+              <button
+                type="button"
+                onClick={handleFitToScreen}
+                className="px-1.5 py-0.5 rounded bg-zinc-900/80 hover:bg-zinc-900 text-white text-[10px] font-mono border border-zinc-700 backdrop-blur-md transition-colors cursor-pointer"
+              >
+                Fit
+              </button>
+              <button
+                type="button"
+                onClick={handle100Percent}
+                className="px-1.5 py-0.5 rounded bg-zinc-900/80 hover:bg-zinc-900 text-white text-[10px] font-mono border border-zinc-700 backdrop-blur-md transition-colors cursor-pointer"
+              >
+                1:1
+              </button>
+            </div>
+          </div>
+        }
+        footerLeft={
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setIsSplitView((v) => !v)}
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                isSplitView
+                  ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                  : isDark ? 'bg-zinc-800 text-zinc-300 hover:text-white' : 'bg-zinc-100 text-zinc-700 hover:text-zinc-900'
+              }`}
+            >
+              <Columns2 className="w-3 h-3" />
+              <span>Split</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowOriginal((v) => !v)}
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                showOriginal
+                  ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                  : isDark ? 'bg-zinc-800 text-zinc-300 hover:text-white' : 'bg-zinc-100 text-zinc-700 hover:text-zinc-900'
+              }`}
+            >
+              <Eye className="w-3 h-3" />
+              <span>Original</span>
+            </button>
+          </div>
+        }
+        onCopy={handleCopy}
+        isCopied={isCopied}
+        copyDisabled={!resultBlob}
+        onShare={handleShare}
+        shareDisabled={!resultBlob}
+        rightSummaryCard={
+          <>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-baseline gap-1.5 min-w-0 font-mono text-xs tabular-nums">
+                <span className="text-zinc-500 dark:text-zinc-400">Cutout</span>
+                <span className="text-zinc-400">→</span>
+                <span className="font-bold text-sm text-emerald-600 dark:text-emerald-400">
+                  {resultBlob ? formatBytes(resultBlob.size) : '...'}
+                </span>
+              </div>
+              <span className="px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 shrink-0">
+                {exportFormat === 'image/jpeg' ? 'JPG' : exportFormat === 'image/webp' ? 'WEBP' : 'PNG'} · {bgMode.replace('-', ' ')}
+              </span>
+            </div>
+            <div className="text-[10px] font-mono text-zinc-500 dark:text-zinc-400 truncate">
+              Hold Space (Pan) · [ / ] (Size) · Ctrl+Z (Undo)
+            </div>
+          </>
+        }
+        rightControls={
+          <>
+            <div className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">
               <button
                 type="button"
                 disabled={isAiProcessing}
-                onClick={runAiInference}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold text-blue-600 dark:text-blue-400 bg-blue-500/10 hover:bg-blue-500/20 transition-colors cursor-pointer disabled:opacity-50"
-              >
-                <Sparkles className="w-3 h-3" />
-                <span>Re-run AI</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={resetImage}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-750 text-xs font-medium text-zinc-700 dark:text-zinc-300 transition-colors cursor-pointer"
-              >
-                <RefreshCw className="w-3 h-3 text-zinc-500" />
-                <span>New photo</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Main Studio Layout: 8 cols Viewport + 4 cols Studio Tools - Equal Height */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4 items-stretch">
-            {/* ========================================================= */}
-            {/* Left 8 Cols: Interactive Zoom & Pan Studio Viewport       */}
-            {/* ========================================================= */}
-            <div className="lg:col-span-8 flex flex-col h-full space-y-2">
-              <div className="p-3 sm:p-3.5 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 flex flex-col justify-between h-full gap-2 shadow-xs">
-                {/* Viewport Control Bar */}
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-zinc-100 dark:border-zinc-800 text-xs">
-                  {/* Tool Modes (Erase, Restore, Wand, Hand) + Undo/Redo */}
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      disabled={!canUndo}
-                      onClick={handleUndo}
-                      className="p-1 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer disabled:opacity-40"
-                      title="Undo (Ctrl+Z)"
-                    >
-                      <Undo2 className="w-3 h-3" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={!canRedo}
-                      onClick={handleRedo}
-                      className="p-1 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer disabled:opacity-40"
-                      title="Redo (Ctrl+Y)"
-                    >
-                      <Redo2 className="w-3 h-3" />
-                    </button>
-
-                    <div className="h-4 w-[1px] bg-zinc-200 dark:bg-zinc-800 mx-0.5" />
-
-                    <div className="flex items-center gap-0.5 p-0.5 rounded-md bg-zinc-100 dark:bg-zinc-800 text-[11px]">
-                      <button
-                        type="button"
-                        onClick={() => setActiveToolMode('erase')}
-                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded font-medium transition-colors cursor-pointer ${
-                          activeToolMode === 'erase'
-                            ? 'bg-white dark:bg-zinc-900 text-rose-600 dark:text-rose-400 shadow-xs font-semibold'
-                            : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'
-                        }`}
-                        title="Erase Brush (E)"
-                      >
-                        <Eraser className="w-3 h-3" />
-                        <span>Erase</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setActiveToolMode('restore')}
-                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded font-medium transition-colors cursor-pointer ${
-                          activeToolMode === 'restore'
-                            ? 'bg-white dark:bg-zinc-900 text-blue-600 dark:text-blue-400 shadow-xs font-semibold'
-                            : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'
-                        }`}
-                        title="Restore Subject Brush (R)"
-                      >
-                        <Paintbrush className="w-3 h-3" />
-                        <span>Restore</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setActiveToolMode('wand')}
-                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded font-medium transition-colors cursor-pointer ${
-                          activeToolMode === 'wand'
-                            ? 'bg-white dark:bg-zinc-900 text-amber-600 dark:text-amber-400 shadow-xs font-semibold'
-                            : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'
-                        }`}
-                        title="Magic Wand Flood Fill (W)"
-                      >
-                        <Wand2 className="w-3 h-3" />
-                        <span>Wand</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setActiveToolMode('hand')}
-                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded font-medium transition-colors cursor-pointer ${
-                          activeToolMode === 'hand'
-                            ? 'bg-white dark:bg-zinc-900 text-emerald-600 dark:text-emerald-400 shadow-xs font-semibold'
-                            : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'
-                        }`}
-                        title="Hand Pan Tool (H / Hold Space)"
-                      >
-                        <Hand className="w-3 h-3" />
-                        <span>Pan</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Zoom Controls & Comparison View */}
-                  <div className="flex items-center gap-1 text-[11px]">
-                    <button
-                      type="button"
-                      onClick={() => setIsSplitView((v) => !v)}
-                      className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-medium transition-colors cursor-pointer ${
-                        isSplitView
-                          ? 'bg-blue-500 text-white font-semibold'
-                          : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200'
-                      }`}
-                    >
-                      <Columns2 className="w-3 h-3" />
-                      <span>Split</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setShowOriginal((v) => !v)}
-                      className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-medium transition-colors cursor-pointer ${
-                        showOriginal
-                          ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 font-semibold'
-                          : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200'
-                      }`}
-                    >
-                      <Eye className="w-3 h-3" />
-                      <span>Original</span>
-                    </button>
-
-                    <span className="font-mono text-zinc-400 text-[10px] pl-1">
-                      {Math.round(zoom * 100)}%
-                    </span>
-                  </div>
-                </div>
-
-                {/* Interactive Zoom/Pan Canvas Viewport (Viewport-filling height matching Compressor) */}
-                <div
-                  ref={viewportRef}
-                  onMouseDown={handleViewportMouseDown}
-                  onMouseMove={handleViewportMouseMove}
-                  onMouseUp={handleViewportMouseUp}
-                  onMouseLeave={handleViewportMouseLeave}
-                  onTouchStart={handleViewportTouchStart}
-                  onTouchMove={handleViewportTouchMove}
-                  onTouchEnd={handleViewportTouchEnd}
-                  onTouchCancel={handleViewportTouchEnd}
-                  className="relative rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 overflow-hidden h-[380px] sm:h-[430px] lg:h-[480px] xl:h-[510px] flex-1 min-h-[360px] sm:min-h-[400px] lg:min-h-[460px] xl:min-h-[490px] select-none touch-none overscroll-none"
-                  style={{
-                    cursor: isPanning
-                      ? 'grabbing'
-                      : isHoveringDivider
-                      ? 'col-resize'
-                      : activeToolMode === 'hand'
-                      ? 'grab'
-                      : activeToolMode === 'wand'
-                      ? 'crosshair'
-                      : activeToolMode === 'erase' || activeToolMode === 'restore'
-                      ? 'none'
-                      : 'default',
-                    backgroundColor: isDark ? '#09090b' : '#f8fafc',
-                    backgroundImage: isDark
-                      ? 'radial-gradient(circle, rgba(255,255,255,0.05) 1px, transparent 1px)'
-                      : 'radial-gradient(circle, rgba(0,0,0,0.05) 1px, transparent 1px)',
-                    backgroundSize: '20px 20px',
-                  }}
-                >
-                  {/* Human-type Animation */}
-                  {isAiProcessing && (
-                    <HumanLoadingOverlay
-                      title="Loading"
-                      stage={aiStatus}
-                      percent={aiProgress}
-                      accentColor="blue"
-                    />
-                  )}
-
-                  {/* Floating Circular Brush Cursor (Direct DOM driven for 120fps performance) */}
-                  <div
-                    ref={cursorRingRef}
-                    className="pointer-events-none absolute top-0 left-0 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white shadow-[0_0_0_1px_rgba(0,0,0,0.7)] z-30 hidden"
-                    style={{
-                      width: Math.max(8, brushSize * zoom),
-                      height: Math.max(8, brushSize * zoom),
-                      backgroundColor:
-                        activeToolMode === 'erase'
-                          ? 'rgba(239, 68, 68, 0.15)'
-                          : 'rgba(59, 130, 246, 0.15)',
-                    }}
-                  />
-
-                  {/* Canvas Transform Wrapper */}
-                  <div
-                    className="absolute transition-transform duration-75 ease-out origin-top-left"
-                    style={{
-                      transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
-                      transformOrigin: '0 0',
-                    }}
-                  >
-                    {/* Checkerboard Backdrop for Transparent Area */}
-                    <div
-                      className="shadow-2xl rounded-sm overflow-hidden"
-                      style={{
-                        backgroundImage: isDark
-                          ? 'linear-gradient(45deg, #27272a 25%, transparent 25%), linear-gradient(-45deg, #27272a 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #27272a 75%), linear-gradient(-45deg, transparent 75%, #27272a 75%)'
-                          : 'linear-gradient(45deg, #e4e4e7 25%, transparent 25%), linear-gradient(-45deg, #e4e4e7 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #e4e4e7 75%), linear-gradient(-45deg, transparent 75%, #e4e4e7 75%)',
-                        backgroundSize: '16px 16px',
-                        backgroundPosition: '0 0, 0 8px, 8px -8px, -8px 0px',
-                        backgroundColor: isDark ? '#18181b' : '#ffffff',
-                      }}
-                    >
-                      {showOriginal ? (
-                        <img
-                          src={currentImage.previewUrl}
-                          alt="Original"
-                          className="max-w-none block pointer-events-none"
-                          style={{
-                            width: currentImage.width,
-                            height: currentImage.height,
-                          }}
-                        />
-                      ) : (
-                        <canvas ref={canvasRef} className="block pointer-events-none" />
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Viewport Floating Reset Fit Button */}
-                  <div className="absolute bottom-2 right-2 flex items-center gap-1 z-20">
-                    <button
-                      type="button"
-                      onClick={handleFitToScreen}
-                      className="px-1.5 py-0.5 rounded bg-zinc-900/80 hover:bg-zinc-900 text-white text-[10px] font-mono border border-zinc-700 backdrop-blur-md transition-colors cursor-pointer"
-                    >
-                      Reset Fit
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handle100Percent}
-                      className="px-1.5 py-0.5 rounded bg-zinc-900/80 hover:bg-zinc-900 text-white text-[10px] font-mono border border-zinc-700 backdrop-blur-md transition-colors cursor-pointer"
-                    >
-                      1:1
-                    </button>
-                  </div>
-                </div>
-
-                {/* Viewport Quick Action & Shortcuts */}
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[10px] text-zinc-500 font-mono">
-                  <span>Hold Space (Pan) · [ / ] (Size) · Ctrl+Z (Undo)</span>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      disabled={!resultBlob}
-                      onClick={handleCopy}
-                      className="text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white cursor-pointer"
-                    >
-                      Copy
-                    </button>
-                    {isShareSupported() && (
-                      <>
-                        <span>·</span>
-                        <button
-                          type="button"
-                          disabled={!resultBlob}
-                          onClick={handleShare}
-                          className="text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white cursor-pointer"
-                        >
-                          Share
-                        </button>
-                      </>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* ========================================================= */}
-            {/* Right 4 Cols: Refinement Tools & Background Replacement   */}
-            {/* ========================================================= */}
-            <div className="lg:col-span-4 flex flex-col gap-3 h-full">
-              <div
-                className={`p-3 sm:p-3.5 rounded-2xl border flex flex-col justify-between flex-1 space-y-3 transition-colors ${
-                  isDark ? 'bg-zinc-900/90 border-zinc-800 shadow-xs' : 'bg-white border-zinc-200 shadow-xs'
+                onClick={() => setEngineMode('ai')}
+                className={`py-1 px-2 rounded-md text-[11px] font-semibold transition cursor-pointer disabled:opacity-50 ${
+                  engineMode === 'ai'
+                    ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-xs'
+                    : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-white'
                 }`}
               >
-                <div className="space-y-2.5">
-                  <div>
-                    <span className="text-[9px] font-mono font-bold tracking-wider uppercase text-zinc-400 dark:text-zinc-500 block">
-                      STUDIO TOOLS
-                    </span>
-                    <h3 className={`text-xs font-bold ${isDark ? 'text-white' : 'text-zinc-950'}`}>
-                      Refinement & Backdrop
-                    </h3>
-                  </div>
+                AI Cutout
+              </button>
+              <button
+                type="button"
+                disabled={isAiProcessing}
+                onClick={() => setEngineMode('fast')}
+                className={`py-1 px-2 rounded-md text-[11px] font-semibold transition cursor-pointer disabled:opacity-50 ${
+                  engineMode === 'fast'
+                    ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-xs'
+                    : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-white'
+                }`}
+              >
+                Fast Chroma
+              </button>
+            </div>
 
-                {/* Brush Size, Softness & Wand Tolerance */}
-                <div className="space-y-1">
-                  <Slider
-                    label="Brush Size"
-                    min={5}
-                    max={120}
-                    step={1}
-                    value={brushSize}
-                    onChange={setBrushSize}
-                    unit="px"
-                  />
-                  <Slider
-                    label="Edge Softness"
-                    min={0}
-                    max={10}
-                    step={1}
-                    value={feather}
-                    onChange={(v) => {
-                      setFeather(v);
-                      renderCompositedResult();
-                    }}
-                    unit="px"
-                  />
-                  {activeToolMode === 'wand' && (
-                    <Slider
-                      label="Wand Tolerance"
-                      min={5}
-                      max={75}
-                      step={1}
-                      value={tolerance}
-                      onChange={setTolerance}
-                      unit="%"
-                    />
-                  )}
-                </div>
+            <div className="space-y-1">
+              <Slider
+                label="Brush Size"
+                min={5}
+                max={120}
+                step={1}
+                value={brushSize}
+                onChange={setBrushSize}
+                unit="px"
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <Slider
+                  label="Softness"
+                  min={0}
+                  max={10}
+                  step={1}
+                  value={feather}
+                  onChange={setFeather}
+                  unit="px"
+                />
+                <Slider
+                  label="Edge Shift"
+                  min={-5}
+                  max={5}
+                  step={1}
+                  value={shiftEdge}
+                  onChange={setShiftEdge}
+                  unit="px"
+                />
+              </div>
+              {activeToolMode === 'wand' && (
+                <Slider
+                  label="Wand Tolerance"
+                  min={5}
+                  max={75}
+                  step={1}
+                  value={tolerance}
+                  onChange={setTolerance}
+                  unit="%"
+                />
+              )}
+            </div>
 
-                {/* Background Replacement Options */}
-                <div className="space-y-1 pt-1 border-t border-zinc-100 dark:border-zinc-800">
-                  <span className={`text-[10px] font-semibold block ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
-                    Replace Background
-                  </span>
-                  <div className="grid grid-cols-3 gap-1 text-[10px]">
-                    <button
-                      type="button"
-                      onClick={() => setBgMode('transparent')}
-                      className={`p-1 rounded font-medium text-center transition-colors cursor-pointer truncate ${
-                        bgMode === 'transparent'
-                          ? 'bg-zinc-900 text-white font-semibold dark:bg-zinc-100 dark:text-zinc-950'
-                          : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300'
-                      }`}
-                    >
-                      Transparent
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setBgMode('white')}
-                      className={`p-1 rounded font-medium text-center transition-colors cursor-pointer truncate ${
-                        bgMode === 'white'
-                          ? 'bg-zinc-900 text-white font-semibold dark:bg-zinc-100 dark:text-zinc-950'
-                          : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300'
-                      }`}
-                    >
-                      White
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setBgMode('passport-blue')}
-                      className={`p-1 rounded font-medium text-center transition-colors cursor-pointer truncate ${
-                        bgMode === 'passport-blue'
-                          ? 'bg-zinc-900 text-white font-semibold dark:bg-zinc-100 dark:text-zinc-950'
-                          : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300'
-                      }`}
-                    >
-                      Passport Blue
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setBgMode('blur')}
-                      className={`p-1 rounded font-medium text-center transition-colors cursor-pointer truncate ${
-                        bgMode === 'blur'
-                          ? 'bg-zinc-900 text-white font-semibold dark:bg-zinc-100 dark:text-zinc-950'
-                          : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300'
-                      }`}
-                    >
-                      Blur Bokeh
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setBgMode('gradient-warm')}
-                      className={`p-1 rounded font-medium text-center transition-colors cursor-pointer truncate ${
-                        bgMode === 'gradient-warm'
-                          ? 'bg-zinc-900 text-white font-semibold dark:bg-zinc-100 dark:text-zinc-950'
-                          : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300'
-                      }`}
-                    >
-                      Warm Sunset
-                    </button>
-                    <div className="flex items-center gap-1 p-0.5 rounded bg-zinc-100 dark:bg-zinc-800">
-                      <input
-                        type="color"
-                        value={customBgColor}
-                        onChange={(e) => {
-                          setCustomBgColor(e.target.value);
-                          setBgMode('custom-color');
-                        }}
-                        className="w-4 h-4 rounded cursor-pointer border-0 bg-transparent p-0"
-                      />
-                      <span className="text-[9px] font-mono text-zinc-500">Color</span>
-                    </div>
-                  </div>
-
-                  {/* Engine Info Badge */}
-                  <div className="mt-2 p-2 rounded-xl bg-zinc-50 dark:bg-zinc-850 border border-zinc-200/70 dark:border-zinc-800 text-[11px] flex items-center justify-between">
-                    <span className="text-zinc-500 font-medium">Model Engine</span>
-                    <span className="font-mono font-semibold text-zinc-700 dark:text-zinc-300">
-                      {engineMode === 'ai' ? (hasWebGPU ? 'BRIA WebGPU ⚡' : 'BRIA WASM') : 'Chroma Keyer'}
-                    </span>
-                  </div>
-                </div>
-                </div>
-
-                {/* Primary Action Button (Red Brand CTA) */}
-                <div className="pt-2 shrink-0">
+            <div className="space-y-1 pt-1 border-t border-zinc-100 dark:border-zinc-800">
+              <div className="flex items-center justify-between">
+                <span className={`text-[11px] font-medium ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
+                  Background Fill
+                </span>
+                {bgMode !== 'transparent' && (
                   <button
                     type="button"
-                    disabled={!resultBlob}
-                    onClick={handleDownload}
-                    className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold bg-red-600 hover:bg-red-700 active:scale-[0.99] text-white flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    onClick={() => setDropShadow((v) => !v)}
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-semibold transition cursor-pointer ${
+                      dropShadow
+                        ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                        : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500'
+                    }`}
                   >
-                    <Download className="w-4 h-4 stroke-[2.5]" />
-                    <span>Download Cutout (PNG)</span>
+                    Shadow {dropShadow ? 'ON' : 'OFF'}
                   </button>
-                </div>
+                )}
+              </div>
+              <input
+                ref={backdropInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleBackdropUpload}
+                className="hidden"
+              />
+              <div className="grid grid-cols-4 gap-1 text-[10px]">
+                {(
+                  [
+                    { id: 'transparent', label: 'Clear' },
+                    { id: 'white', label: 'White' },
+                    { id: 'passport-blue', label: 'Blue' },
+                    { id: 'blur', label: 'Bokeh' },
+                    { id: 'gradient-warm', label: 'Warm' },
+                  ] as const
+                ).map((bg) => (
+                  <button
+                    key={bg.id}
+                    type="button"
+                    onClick={() => setBgMode(bg.id)}
+                    className={`py-1 px-1 rounded-md font-semibold text-center transition-colors cursor-pointer truncate ${
+                      bgMode === bg.id
+                        ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
+                        : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300'
+                    }`}
+                  >
+                    {bg.label}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => backdropInputRef.current?.click()}
+                  className={`py-1 px-1 rounded-md font-semibold text-center transition-colors cursor-pointer truncate ${
+                    bgMode === 'custom-image'
+                      ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
+                      : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300'
+                  }`}
+                >
+                  Photo
+                </button>
+                <label className="col-span-2 flex items-center justify-center gap-1 py-1 px-1 rounded-md bg-zinc-100 dark:bg-zinc-800 cursor-pointer">
+                  <SafeColorInput
+                    aria-label="Custom background color"
+                    value={customBgColor}
+                    onChange={(next) => {
+                      setCustomBgColor(next);
+                      setBgMode('custom-color');
+                    }}
+                    className="w-3.5 h-3.5 rounded cursor-pointer border-0 bg-transparent p-0"
+                  />
+                  <span className="text-[10px] font-mono text-zinc-600 dark:text-zinc-300">Pick</span>
+                </label>
               </div>
             </div>
-          </div>
-        </div>
-      )}
 
-      {/* Schema-Matched Knowledge Base Guide */}
+            <div className="flex items-center justify-between gap-2 pt-1 border-t border-zinc-100 dark:border-zinc-800">
+              <span className={`text-[11px] font-medium ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
+                Export
+              </span>
+              <div className="inline-flex rounded-lg bg-zinc-100 dark:bg-zinc-900 p-0.5 border border-zinc-200 dark:border-zinc-800">
+                {(
+                  [
+                    { id: 'image/png', label: 'PNG' },
+                    { id: 'image/jpeg', label: 'JPG' },
+                    { id: 'image/webp', label: 'WEBP' },
+                  ] as const
+                ).map((fmt) => (
+                  <button
+                    key={fmt.id}
+                    type="button"
+                    onClick={() => setExportFormat(fmt.id)}
+                    className={`px-2 py-0.5 rounded-md text-[10px] font-semibold transition cursor-pointer ${
+                      exportFormat === fmt.id
+                        ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-xs'
+                        : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-white'
+                    }`}
+                  >
+                    {fmt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </>
+        }
+        rightActions={
+          <>
+            <button
+              type="button"
+              disabled={!resultBlob}
+              onClick={handleDownload}
+              className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold bg-red-600 hover:bg-red-700 active:scale-[0.99] text-white flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <Download className="w-4 h-4 stroke-[2.5]" />
+              <span>
+                Download Cutout ({resultBlob ? formatBytes(resultBlob.size) : 'PNG'})
+              </span>
+            </button>
+
+            <SendToToolBar
+              currentToolId="bg-remover"
+              disabled={!resultBlob}
+              getFiles={() => {
+                if (!resultBlob || !currentImage) return null;
+                return [
+                  new File([resultBlob], getSuggestedFilename(), {
+                    type: resultBlob.type || 'image/png',
+                  }),
+                ];
+              }}
+            />
+          </>
+        }
+      />
+
+      <MobileStickyBar
+        onDownload={handleDownload}
+        disabled={!resultBlob}
+        statsLabel={
+          resultBlob
+            ? `${exportFormat === 'image/jpeg' ? 'JPG' : exportFormat === 'image/webp' ? 'WEBP' : 'PNG'} · ${formatBytes(resultBlob.size)}`
+            : 'Ready'
+        }
+        statsSubLabel={bgMode.replace('-', ' ')}
+        downloadLabel="Download Cutout"
+      />
+
       <ImageToolGuideSection toolId="bg-remover" />
     </div>
   );

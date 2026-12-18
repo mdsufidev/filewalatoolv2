@@ -69,19 +69,26 @@ export const HomePage: React.FC<HomePageProps> = ({
     onSelectCategory?.(cat);
   };
 
-  // Friendly time-aware greeting
+  // Friendly time-aware greeting (computed client-side after mount to prevent SSR/hydration mismatch)
+  const [clientHour, setClientHour] = useState<number | null>(null);
+  useEffect(() => {
+    setClientHour(new Date().getHours());
+  }, []);
+
   const greeting = useMemo(() => {
-    const hour = new Date().getHours();
+    if (clientHour === null) {
+      return language === 'hi' ? 'नमस्ते' : 'Welcome';
+    }
     if (language === 'hi') {
-      if (hour < 12) return 'सुप्रभात';
-      if (hour < 17) return 'नमस्ते';
+      if (clientHour < 12) return 'सुप्रभात';
+      if (clientHour < 17) return 'नमस्ते';
       return 'शुभ संध्या';
     } else {
-      if (hour < 12) return 'Good morning';
-      if (hour < 17) return 'Good afternoon';
+      if (clientHour < 12) return 'Good morning';
+      if (clientHour < 17) return 'Good afternoon';
       return 'Good evening';
     }
-  }, [language]);
+  }, [language, clientHour]);
 
   const isToolsDirectory = currentPath?.replace(/\/$/, '') === '/tools';
 
@@ -220,20 +227,22 @@ export const HomePage: React.FC<HomePageProps> = ({
       {/* =========================================================================
           HERO SECTION (Compact, Practical, Human-Crafted Utility Hero)
       ========================================================================= */}
-      <section className="relative w-full bg-transparent py-8 sm:py-10 overflow-hidden">
-        <div className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 text-center">
+      <section className="relative w-full bg-transparent h-[290px] sm:h-[300px] flex items-center overflow-hidden">
+        <div className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 text-center w-full">
           
           {/* Status Label (Preserved in sr-only for SEO, zero layout jump) */}
           <span className="sr-only">{heroContent.tag}</span>
 
-          {/* Headline & Empathetic Subtitle (Exact H1 text preserved) */}
-          <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100 leading-tight">
-            {heroContent.title}
-          </h1>
+          {/* Fixed-height Headline & Subtitle container so switching categories never shifts tools below */}
+          <div className="h-[136px] sm:h-[144px] flex flex-col items-center justify-center overflow-hidden">
+            <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100 leading-tight">
+              {heroContent.title}
+            </h1>
 
-          <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400 max-w-2xl mx-auto leading-relaxed">
-            {heroContent.desc}
-          </p>
+            <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400 max-w-2xl mx-auto leading-relaxed">
+              {heroContent.desc}
+            </p>
+          </div>
 
           {/* Clean & Professional 2D Search Bar */}
           <div className="max-w-xl mx-auto mt-5">
@@ -449,7 +458,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             <div className="w-6 h-6 rounded-full overflow-hidden shrink-0 ring-1 ring-zinc-200 dark:ring-zinc-700 bg-zinc-100 dark:bg-zinc-800">
               <img
                 src="/founder-muhammad-sufiyan.webp"
-                alt="Mohammad Sufiyan"
+                alt="Muhamd Sufiyan"
                 draggable={false}
                 className="w-full h-full object-cover select-none"
                 onError={(e) => {
@@ -458,8 +467,28 @@ export const HomePage: React.FC<HomePageProps> = ({
                 }}
               />
             </div>
-            <span className="font-medium text-zinc-800 dark:text-zinc-200">Mohammad Sufiyan</span>
+            <span className="font-medium text-zinc-800 dark:text-zinc-200">Muhamd Sufiyan</span>
             <span className="font-mono text-zinc-400">(@mdsufidev)</span>
+            <span className="text-zinc-300 dark:text-zinc-700">•</span>
+            <span className="inline-flex items-center gap-1.5">
+              <span>Founder &amp; CEO of</span>
+              <a
+                href="https://naizon.in"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-semibold text-zinc-900 dark:text-zinc-100 hover:text-red-600 transition-colors no-underline"
+              >
+                <img
+                  src="/naizon-logo.png"
+                  alt="Naizon.in"
+                  width={16}
+                  height={16}
+                  draggable={false}
+                  className="w-4 h-4 rounded-full object-cover shrink-0"
+                />
+                <span>Naizon.in</span>
+              </a>
+            </span>
             <span className="text-zinc-300 dark:text-zinc-700">•</span>
             <span>Kushinagar, UP</span>
           </div>

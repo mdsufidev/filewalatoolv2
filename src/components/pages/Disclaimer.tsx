@@ -98,7 +98,9 @@ export const Disclaimer: React.FC<DisclaimerProps> = ({ onBackHome, onNavigate }
               <li><strong>UTIITSL</strong> (UTI Infrastructure Technology And Services Limited)</li>
               <li><strong>Ministry of External Affairs</strong> / Passport Seva Portal</li>
               <li><strong>EPFO</strong> (Employees&apos; Provident Fund Organisation)</li>
-              <li><strong>NTA</strong> (National Testing Agency)</li>
+              <li><strong>NTA</strong> (National Testing Agency — NEET, JEE, CUET)</li>
+              <li><strong>IBPS / RRB</strong> (Institute of Banking Personnel Selection &amp; Railway Recruitment Boards)</li>
+              <li><strong>UIDAI / DigiLocker</strong> (Unique Identification Authority of India)</li>
               <li>Any State Public Service Commission (UPPSC, BPSC, MPPSC, RPSC, MPSC, etc.) or State Police Recruitment Board</li>
             </ul>
             <p>
@@ -197,6 +199,17 @@ export const Disclaimer: React.FC<DisclaimerProps> = ({ onBackHome, onNavigate }
               <div><strong>Location:</strong> Kushinagar, Uttar Pradesh, India</div>
             </div>
           </div>
+        </section>
+
+        {/* Section 7 */}
+        <section className="space-y-3 border-t border-zinc-200 dark:border-zinc-800 pt-8">
+          <div className="flex items-center gap-2 text-zinc-950 dark:text-zinc-50 font-bold text-base sm:text-lg">
+            <span className="font-mono text-zinc-400 dark:text-zinc-600 text-sm">07.</span>
+            <h2>Open-Source &amp; AI Model Attributions</h2>
+          </div>
+          <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed">
+            Client-side utilities and in-browser neural pipelines utilize open-source libraries and models including ONNX Runtime Web (MIT), MediaPipe (Apache 2.0), GFPGAN v1.4 (Apache 2.0), Real-ESRGAN (BSD-3-Clause), Zero-DCE++, pdf-lib (MIT), PDF.js (Apache 2.0), and Tesseract.js (Apache 2.0), credited to their respective authors.
+          </p>
         </section>
 
       </div>

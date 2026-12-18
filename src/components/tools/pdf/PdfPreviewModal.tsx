@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   X,
   FileText,
@@ -11,8 +11,10 @@ import {
   ShieldCheck,
   CheckCircle2,
   Percent,
+  ExternalLink,
 } from 'lucide-react';
 import { PdfViewer } from './PdfViewer';
+import { openPdfInNewTab } from '../../../utils/openPdfInNewTab';
 
 export interface PdfPreviewModalProps {
   isOpen: boolean;
@@ -72,6 +74,17 @@ export const PdfPreviewModal: React.FC<PdfPreviewModalProps> = ({
   // Synchronized page number across side-by-side viewers
   const [syncPage, setSyncPage] = useState<number>(1);
 
+  const handleSyncPageChange = useCallback((p: number) => {
+    setSyncPage(p);
+  }, []);
+
+  useEffect(() => {
+    if (isOpen) {
+      setSyncPage(1);
+      setActiveTab(processedFile ? 'processed' : 'original');
+    }
+  }, [isOpen, processedFile, originalFile]);
+
   // Handle ESC key to close modal
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -109,7 +122,9 @@ export const PdfPreviewModal: React.FC<PdfPreviewModalProps> = ({
 
       {/* Modal Dialog Window */}
       <div
-        className={`relative w-full max-w-6xl max-h-[92vh] flex flex-col rounded-lg border shadow-lg overflow-hidden z-10 transition-all ${
+        className={`relative w-full ${
+          hasComparison && compareMode === 'side-by-side' ? 'max-w-7xl' : 'max-w-6xl'
+        } h-[92vh] flex flex-col rounded-xl border shadow-2xl overflow-hidden z-10 transition-all ${
           isDark
             ? 'bg-zinc-900 border-zinc-800 text-zinc-100'
             : 'bg-white border-zinc-200 text-zinc-900'
@@ -230,6 +245,30 @@ export const PdfPreviewModal: React.FC<PdfPreviewModalProps> = ({
 
           {/* Action CTAs & Close Button */}
           <div className="flex items-center gap-2">
+            {(() => {
+              const activePdfSource = hasComparison
+                ? activeTab === 'original'
+                  ? originalFile
+                  : processedFile
+                : file;
+              return (
+                <button
+                  type="button"
+                  onClick={() => openPdfInNewTab(activePdfSource)}
+                  disabled={!activePdfSource}
+                  title="Open Full-Size in New Browser Tab"
+                  className={`py-1.5 px-3 rounded-md text-xs font-medium flex items-center gap-1.5 border transition-colors cursor-pointer disabled:opacity-40 ${
+                    isDark
+                      ? 'bg-zinc-800 hover:bg-zinc-700 border-zinc-700 text-zinc-200'
+                      : 'bg-zinc-50 hover:bg-zinc-100 border-zinc-200 text-zinc-800'
+                  }`}
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Open in New Tab</span>
+                </button>
+              );
+            })()}
+
             {onDownload && (
               <button
                 type="button"
@@ -284,9 +323,10 @@ export const PdfPreviewModal: React.FC<PdfPreviewModalProps> = ({
                     badgeLabel="Original"
                     badgeColor="blue"
                     isDark={isDark}
-                    maxHeight="calc(80vh - 120px)"
+                    maxHeight="calc(92vh - 165px)"
+                    className="flex-1 min-h-0"
                     externalPage={syncPage}
-                    onPageChange={(p) => setSyncPage(p)}
+                    onPageChange={handleSyncPageChange}
                   />
                 </div>
 
@@ -312,9 +352,10 @@ export const PdfPreviewModal: React.FC<PdfPreviewModalProps> = ({
                     badgeLabel="Compressed"
                     badgeColor="emerald"
                     isDark={isDark}
-                    maxHeight="calc(80vh - 120px)"
+                    maxHeight="calc(92vh - 165px)"
+                    className="flex-1 min-h-0"
                     externalPage={syncPage}
-                    onPageChange={(p) => setSyncPage(p)}
+                    onPageChange={handleSyncPageChange}
                     onDownload={onDownload}
                   />
                 </div>
@@ -330,7 +371,9 @@ export const PdfPreviewModal: React.FC<PdfPreviewModalProps> = ({
                     badgeLabel="Original (Before)"
                     badgeColor="blue"
                     isDark={isDark}
-                    maxHeight="calc(80vh - 100px)"
+                    maxHeight="calc(92vh - 135px)"
+                    className="h-full"
+                    captureShortcuts
                   />
                 ) : (
                   <PdfViewer
@@ -340,8 +383,10 @@ export const PdfPreviewModal: React.FC<PdfPreviewModalProps> = ({
                     badgeLabel="Compressed (After)"
                     badgeColor="emerald"
                     isDark={isDark}
-                    maxHeight="calc(80vh - 100px)"
+                    maxHeight="calc(92vh - 135px)"
+                    className="h-full"
                     onDownload={onDownload}
+                    captureShortcuts
                   />
                 )}
               </div>
@@ -355,8 +400,10 @@ export const PdfPreviewModal: React.FC<PdfPreviewModalProps> = ({
               badgeLabel="Document"
               badgeColor="blue"
               isDark={isDark}
-              maxHeight="calc(82vh - 90px)"
+              maxHeight="calc(92vh - 125px)"
+              className="h-full"
               onDownload={onDownload}
+              captureShortcuts
             />
           )}
         </div>

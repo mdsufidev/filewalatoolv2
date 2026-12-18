@@ -19,7 +19,9 @@ import {
   Layers,
   ArrowRight,
   ShieldCheck,
+  ExternalLink,
 } from 'lucide-react';
+import { openPdfInNewTab } from '../../../utils/openPdfInNewTab';
 import { Button } from '../../ui/Button';
 import { Dropzone } from '../../ui/Dropzone';
 import { PdfPreviewModal } from './PdfPreviewModal';
@@ -66,7 +68,7 @@ export const RotatePdfTool: React.FC<RotatePdfToolProps> = ({ onNotify, initialF
       loadedInitialFileRef.current = initialFile;
       void handlePdfLoaded(initialFile);
     }
-  });
+  }, [initialFile]);
 
   // Number of pages modified
   const modifiedCount = useMemo(() => {
@@ -98,7 +100,7 @@ export const RotatePdfTool: React.FC<RotatePdfToolProps> = ({ onNotify, initialF
       for (let i = 1; i <= renderCount; i++) {
         setLoadingProgress(10 + Math.round((i / renderCount) * 85));
         const page = await pdf.getPage(i);
-        const origAngle = (docPages[i - 1]?.getRotation().angle || 0) % 360;
+        const origAngle = (((docPages[i - 1]?.getRotation().angle || 0) % 360) + 360) % 360;
 
         const viewport = page.getViewport({ scale: 0.35 });
         const canvas = document.createElement('canvas');
@@ -121,10 +123,15 @@ export const RotatePdfTool: React.FC<RotatePdfToolProps> = ({ onNotify, initialF
           canvas.width = 0;
           canvas.height = 0;
         }
+        try {
+          page.cleanup?.();
+        } catch {
+          // ignore
+        }
       }
 
       for (let i = renderCount + 1; i <= count; i++) {
-        const origAngle = (docPages[i - 1]?.getRotation().angle || 0) % 360;
+        const origAngle = (((docPages[i - 1]?.getRotation().angle || 0) % 360) + 360) % 360;
         pageItems.push({
           pageNum: i,
           dataUrl: '',
@@ -154,6 +161,7 @@ export const RotatePdfTool: React.FC<RotatePdfToolProps> = ({ onNotify, initialF
   // Rotate a single page
   const rotateSinglePage = (pageNum: number, direction: 'cw' | 'ccw') => {
     const delta = direction === 'cw' ? 90 : -90;
+    setRotatedPdfBlob(null);
     setPages((prev) =>
       prev.map((p) => {
         if (p.pageNum !== pageNum) return p;
@@ -166,6 +174,7 @@ export const RotatePdfTool: React.FC<RotatePdfToolProps> = ({ onNotify, initialF
   // Batch rotate all pages
   const rotateAllPages = (direction: 'cw' | 'ccw') => {
     const delta = direction === 'cw' ? 90 : -90;
+    setRotatedPdfBlob(null);
     setPages((prev) =>
       prev.map((p) => {
         const next = (p.currentRotation + delta + 360) % 360;
@@ -176,6 +185,7 @@ export const RotatePdfTool: React.FC<RotatePdfToolProps> = ({ onNotify, initialF
 
   // Reset all rotations back to original
   const resetAllRotations = () => {
+    setRotatedPdfBlob(null);
     setPages((prev) =>
       prev.map((p) => ({ ...p, currentRotation: p.originalRotation }))
     );
@@ -244,14 +254,16 @@ export const RotatePdfTool: React.FC<RotatePdfToolProps> = ({ onNotify, initialF
       }
 
       if (e.key === 'Enter') {
-        e.preventDefault();
-        handleSaveRotatedPdf();
+        if (!isSaving && !isLoadingPages && pages.length > 0) {
+          e.preventDefault();
+          handleSaveRotatedPdf();
+        }
         return;
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [file, rotateAllPages, handleSaveRotatedPdf]);
+  }, [file, isSaving, isLoadingPages, pages.length, rotateAllPages, handleSaveRotatedPdf]);
 
   return (
     <div
@@ -287,7 +299,7 @@ export const RotatePdfTool: React.FC<RotatePdfToolProps> = ({ onNotify, initialF
               </Button>
               <button
                 onClick={handleSaveRotatedPdf}
-                disabled={isSaving}
+                disabled={isSaving || isLoadingPages || pages.length === 0}
                 className="py-1.5 px-3.5 rounded-xl text-xs font-semibold bg-red-600 hover:bg-red-700 active:scale-[0.99] text-white flex items-center justify-center gap-1.5 transition-all shadow-xs cursor-pointer disabled:opacity-50"
               >
                 <RotateCw className="w-3.5 h-3.5" />
@@ -418,6 +430,15 @@ export const RotatePdfTool: React.FC<RotatePdfToolProps> = ({ onNotify, initialF
                     className="text-xs"
                   >
                     <Eye className="w-3.5 h-3.5 mr-1.5" /> Preview PDF
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => openPdfInNewTab(rotatedPdfBlob)}
+                    title="Open Full-Size PDF in New Tab"
+                    className="text-xs"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5 mr-1.5" /> New Tab
                   </Button>
                   <Button
                     size="sm"

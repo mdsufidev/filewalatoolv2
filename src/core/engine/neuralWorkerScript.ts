@@ -23,60 +23,94 @@ async function loadOrtInWorker() {
   var ort = self.ort;
   if (!ort) throw new Error('Failed to bind self.ort in Worker');
   ort.env.wasm.wasmPaths = WASM_PATH;
+  ort.env.wasm.simd = true;
   var isIsolated = typeof crossOriginIsolated !== 'undefined' && crossOriginIsolated;
-  ort.env.wasm.numThreads = isIsolated ? Math.min(4, (self.navigator && self.navigator.hardwareConcurrency) || 2) : 1;
+  var halfCores = Math.min(4, Math.max(2, Math.floor(((self.navigator && self.navigator.hardwareConcurrency) || 4) / 2)));
+  ort.env.wasm.numThreads = isIsolated ? halfCores : 1;
   ort.env.wasm.proxy = false;
   ortInstance = ort;
   return ortInstance;
 }
 
+async function fetchModelWithProgress(url, cache, onProgress, timeoutMs) {
+  var controller = null;
+  var timer = null;
+  if (timeoutMs && typeof AbortController !== 'undefined') {
+    controller = new AbortController();
+    timer = setTimeout(function() { controller.abort(); }, timeoutMs);
+  }
+
+  try {
+    var response = await fetch(url, controller ? { signal: controller.signal } : {});
+    if (timer) clearTimeout(timer);
+    if (!response.ok) throw new Error('HTTP ' + response.status + ' fetching model');
+
+    var total = parseInt(response.headers.get('content-length') || '0', 10);
+    if (!response.body || total === 0) {
+      var buf = await response.arrayBuffer();
+      if (cache) {
+        try { await cache.put(url, new Response(buf.slice(0))); } catch (e) {}
+      }
+      return buf;
+    }
+
+    var reader = response.body.getReader();
+    var received = 0;
+    var chunks = [];
+    while (true) {
+      var res = await reader.read();
+      if (res.done) break;
+      chunks.push(res.value);
+      received += res.value.length;
+      var pct = Math.min(55, 10 + Math.round((received / total) * 45));
+      var mb = (received / (1024 * 1024)).toFixed(1);
+      var totalMb = (total / (1024 * 1024)).toFixed(1);
+      onProgress(pct, 'Downloading Face Model (' + mb + ' / ' + totalMb + ' MB)...');
+    }
+    var combined = new Uint8Array(received);
+    var offset = 0;
+    for (var i = 0; i < chunks.length; i++) {
+      combined.set(chunks[i], offset);
+      offset += chunks[i].length;
+    }
+    var finalBuf = combined.buffer;
+    if (cache) {
+      try { await cache.put(url, new Response(finalBuf.slice(0))); } catch (e) {}
+    }
+    return finalBuf;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 async function getModelBufferInWorker(url, onProgress) {
+  var mirrorUrl = url.replace('https://huggingface.co/', 'https://hf-mirror.com/');
   if (typeof self.caches !== 'undefined') {
     try {
       var cache = await self.caches.open(CACHE_NAME);
       var matched = await cache.match(url);
+      if (!matched && mirrorUrl !== url) matched = await cache.match(mirrorUrl);
       if (matched) {
         onProgress(30, 'Loaded AI weights from local cache');
         return await matched.arrayBuffer();
       }
-      onProgress(10, 'Downloading quantized model from CDN...');
-      var response = await fetch(url);
-      if (!response.ok) throw new Error('HTTP ' + response.status + ' fetching model');
-
-      var total = parseInt(response.headers.get('content-length') || '0', 10);
-      if (!response.body || total === 0) {
-        var buf = await response.arrayBuffer();
-        await cache.put(url, new Response(buf));
-        return buf;
+      onProgress(10, 'Downloading quantized AI model from CDN...');
+      try {
+        return await fetchModelWithProgress(url, cache, onProgress, 10000);
+      } catch (errPrimary) {
+        if (mirrorUrl !== url) {
+          console.warn('Primary HF download slow/failed, switching to mirror:', errPrimary);
+          onProgress(12, 'Switching to backup AI mirror...');
+          return await fetchModelWithProgress(mirrorUrl, cache, onProgress, 45000);
+        }
+        throw errPrimary;
       }
-
-      var reader = response.body.getReader();
-      var received = 0;
-      var chunks = [];
-      while (true) {
-        var res = await reader.read();
-        if (res.done) break;
-        chunks.push(res.value);
-        received += res.value.length;
-        var pct = Math.min(55, 10 + Math.round((received / total) * 45));
-        var mb = (received / (1024 * 1024)).toFixed(1);
-        var totalMb = (total / (1024 * 1024)).toFixed(1);
-        onProgress(pct, 'Downloading Face Model (' + mb + ' / ' + totalMb + ' MB)...');
-      }
-      var combined = new Uint8Array(received);
-      var offset = 0;
-      for (var c of chunks) {
-        combined.set(c, offset);
-        offset += c.length;
-      }
-      var finalBuf = combined.buffer;
-      await cache.put(url, new Response(finalBuf));
-      return finalBuf;
     } catch (e) {
       console.warn('Cache error in worker, falling back to direct fetch', e);
     }
   }
   var r = await fetch(url);
+  if (!r.ok && mirrorUrl !== url) r = await fetch(mirrorUrl);
   return await r.arrayBuffer();
 }
 
@@ -87,14 +121,15 @@ async function getSessionInWorker(modelKey, modelUrl, hasWebGPU, onProgress) {
   var ort = await loadOrtInWorker();
   var buffer = await getModelBufferInWorker(modelUrl, onProgress);
 
-  onProgress(60, hasWebGPU ? 'Compiling WebGPU AI Shaders...' : 'Initializing WASM CPU Engine...');
+  onProgress(60, hasWebGPU ? 'Compiling WebGPU AI Shaders...' : 'Initializing SIMD WASM CPU Engine...');
 
   var session = null;
+  var wasmBackupBuffer = buffer.slice(0);
   if (hasWebGPU && typeof self.navigator !== 'undefined' && self.navigator.gpu) {
     try {
       session = await ort.InferenceSession.create(buffer, {
         executionProviders: ['webgpu', 'wasm'],
-        graphOptimizationLevel: 'basic'
+        graphOptimizationLevel: 'all'
       });
     } catch (err) {
       console.warn('Worker WebGPU session init failed, falling back to WASM:', err);
@@ -102,9 +137,9 @@ async function getSessionInWorker(modelKey, modelUrl, hasWebGPU, onProgress) {
   }
 
   if (!session) {
-    session = await ort.InferenceSession.create(buffer, {
+    session = await ort.InferenceSession.create(wasmBackupBuffer, {
       executionProviders: ['wasm'],
-      graphOptimizationLevel: 'basic'
+      graphOptimizationLevel: 'all'
     });
   }
 
@@ -114,39 +149,69 @@ async function getSessionInWorker(modelKey, modelUrl, hasWebGPU, onProgress) {
 
 self.onmessage = async function(e) {
   var msg = e.data;
-  if (!msg || msg.type !== 'restore_patch') return;
+  if (!msg) return;
+
+  if (msg.type === 'release_session') {
+    var targetPrefix = (msg.modelKey || '') + '_';
+    for (var sk in modelSessions) {
+      if (sk.indexOf(targetPrefix) === 0 && modelSessions[sk]) {
+        try {
+          if (typeof modelSessions[sk].release === 'function') {
+            await modelSessions[sk].release();
+          }
+        } catch (relErr) {}
+        delete modelSessions[sk];
+      }
+    }
+    self.postMessage({ type: 'released', id: msg.id });
+    return;
+  }
+
+  if (msg.type !== 'restore_patch') return;
 
   var id = msg.id;
   var patchBuffer = msg.patchBuffer;
   var patchDim = msg.patchDim || 512;
+  var patchW = msg.patchWidth || patchDim;
+  var patchH = msg.patchHeight || patchDim;
   var modelKey = msg.modelKey;
   var modelUrl = msg.modelUrl;
   var hasWebGPU = !!msg.hasWebGPU;
+  var inputRange = msg.inputRange || 'minus1_1';
 
   function sendProgress(pct, stage) {
     self.postMessage({ type: 'progress', id: id, percent: pct, stage: stage });
   }
 
   try {
-    sendProgress(12, 'Preparing facial patch tensor in background...');
+    sendProgress(12, 'Preparing tensor in background...');
 
     var patchData = new Uint8ClampedArray(patchBuffer);
-    var planeSize = patchDim * patchDim;
+    var planeSize = patchW * patchH;
     var plane2 = planeSize * 2;
     var float32Data = new Float32Array(3 * planeSize);
-    var inv1275 = 1.0 / 127.5;
-
-    // GFPGAN expects [-1.0, 1.0] range
-    for (var i = 0; i < planeSize; i++) {
-      var idx = i * 4;
-      float32Data[i] = patchData[idx] * inv1275 - 1.0;
-      float32Data[planeSize + i] = patchData[idx + 1] * inv1275 - 1.0;
-      float32Data[plane2 + i] = patchData[idx + 2] * inv1275 - 1.0;
+    if (inputRange === 'zero_1') {
+      var inv255 = 1.0 / 255.0;
+      for (var i = 0; i < planeSize; i++) {
+        var idx0 = i * 4;
+        float32Data[i] = patchData[idx0] * inv255;
+        float32Data[planeSize + i] = patchData[idx0 + 1] * inv255;
+        float32Data[plane2 + i] = patchData[idx0 + 2] * inv255;
+      }
+    } else {
+      var inv1275 = 1.0 / 127.5;
+      // GFPGAN expects [-1.0, 1.0] range
+      for (var i = 0; i < planeSize; i++) {
+        var idx = i * 4;
+        float32Data[i] = patchData[idx] * inv1275 - 1.0;
+        float32Data[planeSize + i] = patchData[idx + 1] * inv1275 - 1.0;
+        float32Data[plane2 + i] = patchData[idx + 2] * inv1275 - 1.0;
+      }
     }
 
     var session = await getSessionInWorker(modelKey, modelUrl, hasWebGPU, sendProgress);
     var ort = ortInstance;
-    var inputTensor = new ort.Tensor('float32', float32Data, [1, 3, patchDim, patchDim]);
+    var inputTensor = new ort.Tensor('float32', float32Data, [1, 3, patchH, patchW]);
 
     sendProgress(70, 'Running Generative Face Prior reconstruction...');
 
@@ -207,7 +272,7 @@ self.onmessage = async function(e) {
       if (!outputTensor) {
         for (var outKey in currResults) {
           var cand = currResults[outKey];
-          if (cand && cand.data && cand.data.length >= patchDim * patchDim * 3) {
+          if (cand && cand.data && cand.data.length >= patchW * patchH * 3) {
             outputTensor = cand;
             break;
           }
@@ -221,34 +286,37 @@ self.onmessage = async function(e) {
       var outData = outputTensor.data;
       var dims = outputTensor.dims || [];
 
-      var outPatchW = patchDim;
-      var outPatchH = patchDim;
+      var outPatchW = patchW;
+      var outPatchH = patchH;
       var explicitNHWC = false;
+      var hasExplicitLayout = false;
 
       if (dims && dims.length === 4) {
         if (dims[3] === 3) {
           explicitNHWC = true;
+          hasExplicitLayout = true;
           outPatchH = dims[1];
           outPatchW = dims[2];
         } else if (dims[1] === 3) {
           explicitNHWC = false;
+          hasExplicitLayout = true;
           outPatchH = dims[2];
           outPatchW = dims[3];
         }
       }
 
-      // Dynamic output range detection (handles [-1, 1], [0, 1] and [0, 255])
+      // Dynamic output range detection across the full tensor (handles [-1, 1], [0, 1], [0, 255])
       var minVal = 999999;
       var maxVal = -999999;
-      var testCount = Math.min(500, outData.length);
-      for (var m = 0; m < testCount; m++) {
+      var sampleStep = Math.max(1, Math.floor(outData.length / 4096));
+      for (var m = 0; m < outData.length; m += sampleStep) {
         var val = outData[m];
         if (val < minVal) minVal = val;
         if (val > maxVal) maxVal = val;
       }
 
-      var isMinusOne = minVal < -0.1;
-      var isZeroOne = !isMinusOne && maxVal <= 1.5;
+      var isMinusOne = inputRange !== 'zero_1' && minVal < -0.15;
+      var isZeroOne = !isMinusOne && maxVal <= 2.0;
 
       function toU8(v) {
         var px;
@@ -322,8 +390,8 @@ self.onmessage = async function(e) {
       var outRgba = explicitNHWC ? unpackInterleavedNHWC() : unpackPlanarNCHW();
       var stripeRatio = measureStripeRatio(outRgba);
 
-      // If stripes detected (> 3.5), test alternate layout!
-      if (stripeRatio > 3.5) {
+      // Only swap NCHW/NHWC when tensor dims did not explicitly specify channel axis
+      if (!hasExplicitLayout && stripeRatio > 3.5) {
         var altRgba = explicitNHWC ? unpackPlanarNCHW() : unpackInterleavedNHWC();
         var altStripeRatio = measureStripeRatio(altRgba);
         if (altStripeRatio < stripeRatio) {

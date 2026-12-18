@@ -138,19 +138,19 @@ export const DocumentTools: React.FC<DocumentToolsProps> = ({
           <PanPhotoResizer onNotify={onNotify} initialFile={primaryFile} />
         )}
         {activeTool === 'signature-resize' && (
-          <SignatureResizer onNotify={onNotify} />
+          <SignatureResizer onNotify={onNotify} initialFile={primaryFile} />
         )}
         {activeTool === 'passport-photo-resize' && (
-          <PassportPhotoResizer onNotify={onNotify} />
+          <PassportPhotoResizer onNotify={onNotify} initialFile={primaryFile} />
         )}
         {activeTool === 'passport-signature-resize' && (
-          <PassportSignatureResizer onNotify={onNotify} />
+          <PassportSignatureResizer onNotify={onNotify} initialFile={primaryFile} />
         )}
         {activeTool === 'upsc-photo-maker' && (
-          <UpscPhotoMaker onNotify={onNotify} />
+          <UpscPhotoMaker onNotify={onNotify} initialFile={primaryFile} />
         )}
         {activeTool === 'ssc-resizer' && (
-          <SscResizer onNotify={onNotify} />
+          <SscResizer onNotify={onNotify} initialFile={primaryFile} />
         )}
         {activeTool === 'gov-compressor' && (
           <GovCompressor

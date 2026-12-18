@@ -19,7 +19,7 @@ interface ToolGridProps {
  * Responsive Wireframe Grid for Tool Cards
  * - Desktop/Laptop: 4 columns matching 4-by-4 layout specification
  * - Tablet: 2-3 columns
- * - Mobile: 1 column
+ * - Mobile: 2 columns
  */
 export const ToolGrid: React.FC<ToolGridProps> = ({
   tools,
@@ -30,15 +30,15 @@ export const ToolGrid: React.FC<ToolGridProps> = ({
 }) => {
   return (
     <div
-      className={`grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-3.5 lg:gap-4 ${className}`}
+      className={`grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-3.5 lg:gap-4 ${className}`}
     >
       {tools.map((tool) => (
         <ToolCard
           key={tool.id}
           tool={tool}
           onLaunch={onLaunch}
-          title={tToolName(tool.id, tool.name)}
-          description={tToolDesc(tool.id, tool.description)}
+          title={tToolName(tool.subToolId, tToolName(tool.id, tool.name))}
+          description={tToolDesc(tool.subToolId, tToolDesc(tool.id, tool.description))}
         />
       ))}
     </div>

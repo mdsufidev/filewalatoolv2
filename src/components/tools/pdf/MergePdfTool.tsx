@@ -18,17 +18,24 @@ import {
   Layers,
   ShieldCheck,
   ArrowUpDown,
-  FileCheck,
   X,
-  ExternalLink,
-  SlidersHorizontal,
-  HelpCircle,
   Lock,
+  Unlock,
+  GripVertical,
+  Copy,
+  ExternalLink,
 } from 'lucide-react';
 import { formatBytes, triggerFileDownload } from '../../../utils/memory';
+import { openPdfInNewTab } from '../../../utils/openPdfInNewTab';
+import {
+  inspectPdfSafely,
+  unlockPdfWithPassword,
+  PdfPasswordError,
+} from '../../../utils/pdfUnlock';
 import { useTheme } from '../../../core/themeContext';
 import { Dropzone } from '../../ui/Dropzone';
 import { PdfPreviewModal } from './PdfPreviewModal';
+import { LockedPdfModal } from './LockedPdfModal';
 import { PdfToolGuideSection } from './PdfToolGuideSection';
 import { MobileStickyBar } from '../common/MobileStickyBar';
 import { SendToToolBar } from '../common/SendToToolBar';
@@ -39,8 +46,44 @@ export interface MergePdfFileItem {
   name: string;
   size: number;
   pageCount: number | null;
-  status: 'loading' | 'ready' | 'error';
+  pageRange: string; // empty = all pages; e.g. "1-3, 5"
+  thumbnailUrl?: string;
+  status: 'loading' | 'ready' | 'locked' | 'error';
   errorMessage?: string;
+}
+
+/** Parses 1-based page range string ("1-3, 5") into 0-based page indices. */
+function parsePageRangeIndices(rangeStr: string, totalPages: number): number[] {
+  const trimmed = rangeStr.trim();
+  if (!trimmed) {
+    return Array.from({ length: totalPages }, (_, i) => i);
+  }
+  const indices: number[] = [];
+  const seen = new Set<number>();
+  const parts = trimmed.split(',').map((p) => p.trim()).filter(Boolean);
+
+  for (const part of parts) {
+    const dashMatch = part.match(/^(\d+)\s*-\s*(\d+)$/);
+    if (dashMatch) {
+      const start = Math.max(1, parseInt(dashMatch[1], 10));
+      const end = Math.min(totalPages, parseInt(dashMatch[2], 10));
+      if (start <= end) {
+        for (let p = start; p <= end; p++) {
+          if (!seen.has(p - 1)) {
+            seen.add(p - 1);
+            indices.push(p - 1);
+          }
+        }
+      }
+    } else if (/^\d+$/.test(part)) {
+      const p = parseInt(part, 10);
+      if (p >= 1 && p <= totalPages && !seen.has(p - 1)) {
+        seen.add(p - 1);
+        indices.push(p - 1);
+      }
+    }
+  }
+  return indices;
 }
 
 export interface MergedPdfResult {
@@ -66,9 +109,12 @@ export const MergePdfTool: React.FC<MergePdfToolProps> = ({ onNotify, initialFil
   // File queue state
   const [files, setFiles] = useState<MergePdfFileItem[]>([]);
   const [isDragOver, setIsDragOver] = useState(false);
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
 
   // Configuration state
-  const [outputFilename, setOutputFilename] = useState('merged-document.pdf');
+  const [outputFilename, setOutputFilename] = useState('merged-document');
+  const [addPageNumbers, setAddPageNumbers] = useState(false);
 
   // Processing state
   const [isMerging, setIsMerging] = useState(false);
@@ -90,9 +136,16 @@ export const MergePdfTool: React.FC<MergePdfToolProps> = ({ onNotify, initialFil
   } | null>(null);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
 
+  // Locked PDF prompt state (resolves locked files one by one)
+  const [isLockModalOpen, setIsLockModalOpen] = useState(false);
+  const [focusedLockedId, setFocusedLockedId] = useState<string | null>(null);
+  const [isUnlockingLockedFile, setIsUnlockingLockedFile] = useState(false);
+  const [unlockModalError, setUnlockModalError] = useState<string | null>(null);
+
   // File inputs refs
   const fileInputRef = useRef<HTMLInputElement>(null);
   const addMoreInputRef = useRef<HTMLInputElement>(null);
+  const loadedInitialFilesRef = useRef<File[] | null>(null);
 
   // Track active object URLs to prevent memory leaks
   const activeUrlsRef = useRef<Set<string>>(new Set());
@@ -114,6 +167,7 @@ export const MergePdfTool: React.FC<MergePdfToolProps> = ({ onNotify, initialFil
   }, []);
 
   // Revoke all URLs on unmount
+  const queueGenRef = useRef<number>(0);
   useEffect(() => {
     const trackedUrls = activeUrlsRef.current;
     return () => {
@@ -126,17 +180,6 @@ export const MergePdfTool: React.FC<MergePdfToolProps> = ({ onNotify, initialFil
       });
       trackedUrls.clear();
     };
-  }, []);
-
-  // Inspect page counts asynchronously using pdf-lib
-  const inspectPdfPageCount = useCallback(async (file: File): Promise<number | null> => {
-    try {
-      const buffer = await file.arrayBuffer();
-      const pdfDoc = await PDFDocument.load(buffer, { ignoreEncryption: true });
-      return pdfDoc.getPageCount();
-    } catch {
-      return null;
-    }
   }, []);
 
   // Process incoming files
@@ -192,34 +235,65 @@ export const MergePdfTool: React.FC<MergePdfToolProps> = ({ onNotify, initialFil
         name: file.name,
         size: file.size,
         pageCount: null,
+        pageRange: '',
         status: 'loading',
       }));
 
+      const gen = queueGenRef.current;
       setFiles((prev) => [...prev, ...newItems]);
       onNotify?.('Added to Merge Queue', `Added ${newItems.length} document(s).`, 'info');
 
-      // Asynchronously resolve page count for each new item
+      // Asynchronously inspect, auto-unlock owner-locked PDFs, or flag password-locked PDFs
       newItems.forEach(async (item) => {
-        const count = await inspectPdfPageCount(item.file);
-        setFiles((prev) =>
-          prev.map((f) =>
-            f.id === item.id
-              ? {
-                  ...f,
-                  pageCount: count,
-                  status: count !== null ? 'ready' : 'ready',
-                }
-              : f
-          )
-        );
+        try {
+          const meta = await inspectPdfSafely(item.file);
+          if (queueGenRef.current !== gen) {
+            if (meta.thumbnailUrl) revokeTrackedUrl(meta.thumbnailUrl);
+            return;
+          }
+          if (meta.thumbnailUrl) registerTrackedUrl(meta.thumbnailUrl);
+          setFiles((prev) =>
+            prev.map((f) =>
+              f.id === item.id
+                ? {
+                    ...f,
+                    file: meta.file,
+                    size: meta.file.size,
+                    pageCount: meta.pageCount,
+                    thumbnailUrl: meta.thumbnailUrl,
+                    status: meta.status,
+                    errorMessage: meta.errorMessage,
+                  }
+                : f
+            )
+          );
+          if (meta.status === 'locked') {
+            setUnlockModalError(null);
+            setIsLockModalOpen(true);
+          }
+        } catch (err: any) {
+          if (queueGenRef.current !== gen) return;
+          setFiles((prev) =>
+            prev.map((f) =>
+              f.id === item.id
+                ? {
+                    ...f,
+                    status: 'error',
+                    errorMessage: err?.message || 'Failed to inspect PDF',
+                  }
+                : f
+            )
+          );
+        }
       });
     },
-    [inspectPdfPageCount, onNotify]
+    [onNotify, registerTrackedUrl, revokeTrackedUrl]
   );
 
-  // Load initial files if passed from global drop zone
+  // Load initial files if passed from global drop zone (guarded against duplicate appends)
   useEffect(() => {
-    if (initialFiles && initialFiles.length > 0) {
+    if (initialFiles && initialFiles.length > 0 && initialFiles !== loadedInitialFilesRef.current) {
+      loadedInitialFilesRef.current = initialFiles;
       handleAddFiles(initialFiles);
     }
   }, [initialFiles, handleAddFiles]);
@@ -349,8 +423,9 @@ export const MergePdfTool: React.FC<MergePdfToolProps> = ({ onNotify, initialFil
     }
   }, [handleAddFiles, onNotify]);
 
-  // Drag and drop handlers
+  // Drag and drop handlers (external files only; ignore internal queue item drags)
   const handleDragOver = (e: React.DragEvent) => {
+    if (!e.dataTransfer.types || !e.dataTransfer.types.includes('Files')) return;
     e.preventDefault();
     e.stopPropagation();
     setIsDragOver(true);
@@ -385,7 +460,48 @@ export const MergePdfTool: React.FC<MergePdfToolProps> = ({ onNotify, initialFil
   };
 
   const handleRemoveFile = (id: string) => {
-    setFiles((prev) => prev.filter((f) => f.id !== id));
+    setFiles((prev) => {
+      const victim = prev.find((f) => f.id === id);
+      const next = prev.filter((f) => f.id !== id);
+      if (victim?.thumbnailUrl && !next.some((f) => f.thumbnailUrl === victim.thumbnailUrl)) {
+        revokeTrackedUrl(victim.thumbnailUrl);
+      }
+      return next;
+    });
+  };
+
+  const handleDuplicateFile = (index: number) => {
+    setFiles((prev) => {
+      const target = prev[index];
+      if (!target) return prev;
+      const clone: MergePdfFileItem = {
+        ...target,
+        id: `${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
+      };
+      const copy = [...prev];
+      copy.splice(index + 1, 0, clone);
+      return copy;
+    });
+  };
+
+  const handlePageRangeChange = (id: string, nextRange: string) => {
+    setFiles((prev) => prev.map((f) => (f.id === id ? { ...f, pageRange: nextRange } : f)));
+  };
+
+  const handleDragReorderDrop = (targetIndex: number) => {
+    if (draggedIndex === null || draggedIndex === targetIndex) {
+      setDraggedIndex(null);
+      setDragOverIndex(null);
+      return;
+    }
+    setFiles((prev) => {
+      const copy = [...prev];
+      const [moved] = copy.splice(draggedIndex, 1);
+      if (moved) copy.splice(targetIndex, 0, moved);
+      return copy;
+    });
+    setDraggedIndex(null);
+    setDragOverIndex(null);
   };
 
   const handleReverseOrder = () => {
@@ -403,16 +519,104 @@ export const MergePdfTool: React.FC<MergePdfToolProps> = ({ onNotify, initialFil
   };
 
   const handleClearAll = () => {
+    queueGenRef.current += 1;
+    files.forEach((f) => {
+      if (f.thumbnailUrl) revokeTrackedUrl(f.thumbnailUrl);
+    });
     setFiles([]);
     setErrorMessage(null);
+    setIsLockModalOpen(false);
+    setFocusedLockedId(null);
+    setUnlockModalError(null);
+  };
+
+  // Locked queue & 1-by-1 unlock / remove handlers
+  const lockedFilesList = files.filter((f) => f.status === 'locked');
+  const activeLockedFile = isLockModalOpen
+    ? lockedFilesList.find((f) => f.id === focusedLockedId) || lockedFilesList[0] || null
+    : null;
+  const activeLockedIndex = activeLockedFile
+    ? Math.max(1, lockedFilesList.findIndex((f) => f.id === activeLockedFile.id) + 1)
+    : 1;
+
+  const handleUnlockCurrentLocked = async (password: string) => {
+    if (!activeLockedFile || isUnlockingLockedFile) return;
+    setIsUnlockingLockedFile(true);
+    setUnlockModalError(null);
+    try {
+      const unlocked = await unlockPdfWithPassword(activeLockedFile.file, password);
+      const targetId = activeLockedFile.id;
+      const remainingLocked = lockedFilesList.filter((f) => f.id !== targetId);
+
+      setFiles((prev) =>
+        prev.map((f) =>
+          f.id === targetId
+            ? {
+                ...f,
+                file: unlocked.file,
+                size: unlocked.file.size,
+                pageCount: unlocked.pageCount,
+                thumbnailUrl: unlocked.thumbnailUrl,
+                status: 'ready',
+                errorMessage: undefined,
+              }
+            : f
+        )
+      );
+
+      setIsUnlockingLockedFile(false);
+      setUnlockModalError(null);
+      setFocusedLockedId(remainingLocked[0]?.id || null);
+      if (remainingLocked.length === 0) {
+        setIsLockModalOpen(false);
+      }
+      onNotify?.('PDF Unlocked', `${activeLockedFile.name} unlocked and ready to merge.`, 'success');
+    } catch (err: unknown) {
+      setIsUnlockingLockedFile(false);
+      if (err instanceof PdfPasswordError) {
+        setUnlockModalError(err.message);
+      } else {
+        setUnlockModalError(err instanceof Error ? err.message : 'Failed to unlock PDF.');
+      }
+    }
+  };
+
+  const handleRemoveCurrentLocked = () => {
+    if (!activeLockedFile || isUnlockingLockedFile) return;
+    const targetId = activeLockedFile.id;
+    const remainingLocked = lockedFilesList.filter((f) => f.id !== targetId);
+    setFiles((prev) => prev.filter((f) => f.id !== targetId));
+    setUnlockModalError(null);
+    setFocusedLockedId(remainingLocked[0]?.id || null);
+    if (remainingLocked.length === 0) {
+      setIsLockModalOpen(false);
+    }
+  };
+
+  const handleRemoveAllLocked = () => {
+    if (isUnlockingLockedFile) return;
+    setFiles((prev) => prev.filter((f) => f.status !== 'locked'));
+    setUnlockModalError(null);
+    setFocusedLockedId(null);
+    setIsLockModalOpen(false);
   };
 
   // Execute PDF Merge via pdf-lib
   const handleExecuteMerge = async () => {
-    if (files.length < 2) {
-      const msg = 'Please add at least 2 PDF documents to merge.';
+    if (lockedFilesList.length > 0) {
+      setUnlockModalError(null);
+      setIsLockModalOpen(true);
+      return;
+    }
+
+    const readyFiles = files.filter((f) => f.status === 'ready');
+    if (readyFiles.length < 2) {
+      const msg =
+        files.length >= 2
+          ? 'At least 2 valid (non-encrypted, uncorrupted) PDF documents are required to merge.'
+          : 'Please add at least 2 PDF documents to merge.';
       setErrorMessage(msg);
-      onNotify?.('Minimum 2 Files Required', msg, 'error');
+      onNotify?.('Minimum 2 Valid PDFs Required', msg, 'error');
       return;
     }
 
@@ -425,42 +629,64 @@ export const MergePdfTool: React.FC<MergePdfToolProps> = ({ onNotify, initialFil
       const mergedPdf = await PDFDocument.create();
 
       // Set clean document metadata
-      const cleanTitle = (outputFilename || 'merged-document.pdf').replace(/\.pdf$/i, '');
+      const cleanTitle = (outputFilename || 'merged-document').replace(/\.pdf$/i, '');
       mergedPdf.setTitle(cleanTitle);
       mergedPdf.setProducer('FileWala Client-Side PDF Suite');
       mergedPdf.setCreator('FileWala Tool (100% In-Browser Engine)');
 
       let totalPagesCount = 0;
-      const totalOriginalBytes = files.reduce((acc, curr) => acc + curr.size, 0);
+      const totalOriginalBytes = readyFiles.reduce((acc, curr) => acc + curr.size, 0);
 
-      // 2. Iterate each file and copy all pages
-      for (let i = 0; i < files.length; i++) {
-        const item = files[i];
+      // 2. Iterate each valid file and copy selected pages
+      for (let i = 0; i < readyFiles.length; i++) {
+        const item = readyFiles[i];
         setMergeProgress({
           current: i + 1,
-          total: files.length,
-          stage: `Processing (${i + 1}/${files.length}): ${item.name}...`,
+          total: readyFiles.length,
+          stage: `Processing (${i + 1}/${readyFiles.length}): ${item.name}...`,
         });
 
-        // Read ArrayBuffer
         const buffer = await item.file.arrayBuffer();
-
-        // Load document
         const sourceDoc = await PDFDocument.load(buffer, {
-          ignoreEncryption: true,
+          ignoreEncryption: false,
         });
 
-        // Copy all pages
-        const pageIndices = sourceDoc.getPageIndices();
-        totalPagesCount += pageIndices.length;
+        const totalDocPages = sourceDoc.getPageCount();
+        const selectedIndices = parsePageRangeIndices(item.pageRange, totalDocPages);
+        if (selectedIndices.length === 0) {
+          throw new Error(`Invalid page range "${item.pageRange}" for "${item.name}" (has ${totalDocPages} pages).`);
+        }
+        totalPagesCount += selectedIndices.length;
 
-        const copiedPages = await mergedPdf.copyPages(sourceDoc, pageIndices);
+        const copiedPages = await mergedPdf.copyPages(sourceDoc, selectedIndices);
         copiedPages.forEach((page) => mergedPdf.addPage(page));
       }
 
+      if (addPageNumbers && totalPagesCount > 0) {
+        setMergeProgress({
+          current: readyFiles.length,
+          total: readyFiles.length,
+          stage: 'Stamping page footer numbers...',
+        });
+        const numFont = await mergedPdf.embedFont(StandardFonts.Helvetica);
+        const allPages = mergedPdf.getPages();
+        allPages.forEach((page, idx) => {
+          const label = `Page ${idx + 1} of ${allPages.length}`;
+          const { width } = page.getSize();
+          const labelW = numFont.widthOfTextAtSize(label, 9);
+          page.drawText(label, {
+            x: Math.max(12, (width - labelW) / 2),
+            y: 14,
+            size: 9,
+            font: numFont,
+            color: rgb(0.45, 0.45, 0.5),
+          });
+        });
+      }
+
       setMergeProgress({
-        current: files.length,
-        total: files.length,
+        current: readyFiles.length,
+        total: readyFiles.length,
         stage: 'Finalizing and compiling document stream...',
       });
 
@@ -483,9 +709,8 @@ export const MergePdfTool: React.FC<MergePdfToolProps> = ({ onNotify, initialFil
 
       const safeUrl = registerTrackedUrl(URL.createObjectURL(blob));
 
-      const finalName = outputFilename.trim().toLowerCase().endsWith('.pdf')
-        ? outputFilename.trim()
-        : `${outputFilename.trim() || 'merged-document'}.pdf`;
+      const baseClean = (outputFilename.trim() || 'merged-document').replace(/\.pdf$/i, '');
+      const finalName = `${baseClean}.pdf`;
 
       const result: MergedPdfResult = {
         blob,
@@ -493,7 +718,7 @@ export const MergePdfTool: React.FC<MergePdfToolProps> = ({ onNotify, initialFil
         size: blob.size,
         filename: finalName,
         pageCount: totalPagesCount,
-        filesMergedCount: files.length,
+        filesMergedCount: readyFiles.length,
         originalTotalBytes: totalOriginalBytes,
         processingTimeMs: elapsedMs,
       };
@@ -531,13 +756,17 @@ export const MergePdfTool: React.FC<MergePdfToolProps> = ({ onNotify, initialFil
 
   // Reset to merge another set
   const handleResetForNewSet = () => {
+    queueGenRef.current += 1;
+    files.forEach((f) => {
+      if (f.thumbnailUrl) revokeTrackedUrl(f.thumbnailUrl);
+    });
     if (mergedResult?.url) {
       revokeTrackedUrl(mergedResult.url);
     }
     setMergedResult(null);
     setFiles([]);
     setErrorMessage(null);
-    setOutputFilename('merged-document.pdf');
+    setOutputFilename('merged-document');
   };
 
   // Keyboard navigation
@@ -564,7 +793,7 @@ export const MergePdfTool: React.FC<MergePdfToolProps> = ({ onNotify, initialFil
       }
 
       if (e.key === 'Enter') {
-        if (files.length >= 2 && !mergedResult) {
+        if (!isMerging && files.length >= 2 && !mergedResult) {
           e.preventDefault();
           handleExecuteMerge();
           return;
@@ -573,12 +802,17 @@ export const MergePdfTool: React.FC<MergePdfToolProps> = ({ onNotify, initialFil
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [files.length, mergedResult, handleDownload, handleExecuteMerge, onNotify]);
+  }, [files.length, isMerging, mergedResult, handleDownload, handleExecuteMerge, onNotify]);
 
   // Calculate queue statistics
-  const totalQueueSize = files.reduce((acc, f) => acc + f.size, 0);
-  const totalKnownPages = files.reduce((acc, f) => acc + (f.pageCount || 0), 0);
-  const allPagesResolved = files.every((f) => f.pageCount !== null);
+  const readyFilesList = files.filter((f) => f.status === 'ready');
+  const errorFilesCount = files.filter((f) => f.status === 'error' || f.status === 'locked').length;
+  const totalQueueSize = readyFilesList.reduce((acc, f) => acc + f.size, 0);
+  const totalKnownPages = readyFilesList.reduce((acc, f) => {
+    if (f.pageCount === null) return acc;
+    return acc + parsePageRangeIndices(f.pageRange, f.pageCount).length;
+  }, 0);
+  const allPagesResolved = files.every((f) => f.status !== 'loading');
 
   const isEmpty = !mergedResult && files.length === 0;
 
@@ -740,6 +974,16 @@ export const MergePdfTool: React.FC<MergePdfToolProps> = ({ onNotify, initialFil
             </button>
 
             <button
+              type="button"
+              onClick={() => openPdfInNewTab(mergedResult.url)}
+              title="Open Full-Size Merged PDF in New Tab"
+              className="w-full sm:w-auto py-2.5 px-3.5 rounded-md text-xs font-medium flex items-center justify-center gap-1.5 border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-750 text-zinc-800 dark:text-zinc-200 transition-colors cursor-pointer"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              <span>New Tab</span>
+            </button>
+
+            <button
               onClick={handleResetForNewSet}
               className="w-full sm:w-auto py-2.5 px-3.5 rounded-md text-xs font-medium flex items-center justify-center gap-1.5 border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-750 text-zinc-800 dark:text-zinc-200 transition-colors cursor-pointer"
             >
@@ -762,7 +1006,7 @@ export const MergePdfTool: React.FC<MergePdfToolProps> = ({ onNotify, initialFil
         /* WORKSPACE: DROPZONE & QUEUE MANAGEMENT */
         <div className="space-y-6">
           {files.length === 0 ? (
-            <div className="max-w-[700px] mx-auto">
+            <div className="max-w-[700px] mx-auto space-y-2.5">
               <Dropzone
                 onFilesSelected={(files: File[]) => handleAddFiles(files)}
                 multiple
@@ -770,6 +1014,21 @@ export const MergePdfTool: React.FC<MergePdfToolProps> = ({ onNotify, initialFil
                 title="Drop PDFs here or browse"
                 description="Drag & drop or click to browse. Select 2 or more PDF documents."
               />
+              <div className="flex justify-center">
+                <button
+                  type="button"
+                  disabled={isMerging}
+                  onClick={handleLoadSamplePdfs}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer disabled:opacity-50 ${
+                    isDark
+                      ? 'border-zinc-800 bg-zinc-900/70 text-zinc-300 hover:bg-zinc-800 hover:text-white'
+                      : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 hover:text-zinc-950'
+                  }`}
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-red-500" />
+                  <span>Try with 2 Sample PDFs</span>
+                </button>
+              </div>
             </div>
           ) : (
             <div
@@ -791,6 +1050,7 @@ export const MergePdfTool: React.FC<MergePdfToolProps> = ({ onNotify, initialFil
                 className="hidden"
                 onChange={(e) => {
                   if (e.target.files) handleAddFiles(e.target.files);
+                  e.target.value = '';
                 }}
               />
 
@@ -824,9 +1084,14 @@ export const MergePdfTool: React.FC<MergePdfToolProps> = ({ onNotify, initialFil
                     Merge Sequence ({files.length} documents)
                   </h3>
                   <span className="text-[11px] font-mono px-2 py-0.5 rounded border bg-zinc-100 dark:bg-zinc-800 border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-400">
-                    {allPagesResolved ? `${totalKnownPages} Pages Total` : 'Analyzing Pages...'} ·{' '}
+                    {allPagesResolved ? `${totalKnownPages} Pages Selected` : 'Analyzing Pages...'} ·{' '}
                     {formatBytes(totalQueueSize)}
                   </span>
+                  {errorFilesCount > 0 && (
+                    <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-rose-500/10 border border-rose-500/30 text-rose-500">
+                      {errorFilesCount} Skipped
+                    </span>
+                  )}
                 </div>
 
                 {/* Queue Tools */}
@@ -839,6 +1104,7 @@ export const MergePdfTool: React.FC<MergePdfToolProps> = ({ onNotify, initialFil
                     className="hidden"
                     onChange={(e) => {
                       if (e.target.files) handleAddFiles(e.target.files);
+                      e.target.value = '';
                     }}
                   />
                   <button
@@ -876,95 +1142,220 @@ export const MergePdfTool: React.FC<MergePdfToolProps> = ({ onNotify, initialFil
                 </div>
               </div>
 
-              {/* Items List */}
-              <div className="space-y-1.5 max-h-[220px] sm:max-h-[260px] overflow-y-auto pr-1">
-                {files.map((item, index) => (
-                  <div
-                    key={item.id}
-                    className="group flex items-center justify-between gap-3 p-3 rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-800/40 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors"
-                  >
-                    {/* Index & File metadata */}
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="w-6 h-6 rounded text-xs font-mono font-medium flex items-center justify-center shrink-0 border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">
-                        #{index + 1}
-                      </span>
+              {/* Items List (Supports Drag & Drop Reorder + Page 1 Thumbnails + Per-File Page Range) */}
+              <div className="space-y-1.5 max-h-[280px] sm:max-h-[340px] overflow-y-auto pr-1">
+                {files.map((item, index) => {
+                  const selectedPageCount =
+                    item.pageCount !== null
+                      ? parsePageRangeIndices(item.pageRange, item.pageCount).length
+                      : 0;
+                  const hasInvalidRange =
+                    item.pageCount !== null &&
+                    item.pageRange.trim() !== '' &&
+                    selectedPageCount === 0;
 
-                      <div className="w-7 h-7 rounded flex items-center justify-center shrink-0 border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">
-                        <FileText className="w-3.5 h-3.5" />
-                      </div>
+                  return (
+                    <div
+                      key={item.id}
+                      draggable
+                      onDragStart={(e) => {
+                        setDraggedIndex(index);
+                        e.dataTransfer.effectAllowed = 'move';
+                        e.dataTransfer.setData('application/x-merge-item', String(index));
+                      }}
+                      onDragOver={(e) => {
+                        if (draggedIndex === null) return;
+                        e.preventDefault();
+                        e.dataTransfer.dropEffect = 'move';
+                        if (dragOverIndex !== index) setDragOverIndex(index);
+                      }}
+                      onDragLeave={() => {
+                        if (dragOverIndex === index) setDragOverIndex(null);
+                      }}
+                      onDrop={(e) => {
+                        if (draggedIndex === null) return;
+                        e.preventDefault();
+                        e.stopPropagation();
+                        handleDragReorderDrop(index);
+                      }}
+                      onDragEnd={() => {
+                        setDraggedIndex(null);
+                        setDragOverIndex(null);
+                      }}
+                      className={`group flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 p-2.5 rounded-lg border transition-colors ${
+                        item.status === 'locked'
+                          ? 'border-amber-500/40 bg-amber-500/5'
+                          : item.status === 'error'
+                            ? 'border-rose-500/40 bg-rose-500/5'
+                            : dragOverIndex === index
+                              ? 'border-red-500 bg-red-50/40 dark:bg-red-950/20'
+                              : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-800/40 hover:border-zinc-300 dark:hover:border-zinc-700'
+                      }`}
+                    >
+                      {/* Drag handle, Thumbnail & File metadata */}
+                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                        <span
+                          className="cursor-grab active:cursor-grabbing text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 shrink-0"
+                          title="Drag to reorder"
+                        >
+                          <GripVertical className="w-4 h-4" />
+                        </span>
 
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
+                        <span className="w-6 h-6 rounded text-[11px] font-mono font-semibold flex items-center justify-center shrink-0 border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">
+                          #{index + 1}
+                        </span>
+
+                        {item.thumbnailUrl ? (
+                          <img
+                            src={item.thumbnailUrl}
+                            alt={`Page 1 of ${item.name}`}
+                            draggable={false}
+                            className="w-8 h-10 rounded object-cover border border-zinc-200 dark:border-zinc-700 shrink-0 bg-white shadow-2xs"
+                          />
+                        ) : (
+                          <div className="w-8 h-10 rounded flex items-center justify-center shrink-0 border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-500">
+                            {item.status === 'locked' ? (
+                              <Lock className="w-3.5 h-3.5 text-amber-500" />
+                            ) : item.status === 'error' ? (
+                              <AlertCircle className="w-3.5 h-3.5 text-rose-500" />
+                            ) : (
+                              <FileText className="w-3.5 h-3.5" />
+                            )}
+                          </div>
+                        )}
+
+                        <div className="min-w-0 flex-1">
                           <p
                             className={`text-xs sm:text-sm font-medium truncate ${
-                              isDark ? 'text-zinc-100' : 'text-zinc-900'
+                              item.status === 'locked'
+                                ? 'text-amber-600 dark:text-amber-400'
+                                : item.status === 'error'
+                                  ? 'text-rose-600 dark:text-rose-400'
+                                  : isDark
+                                    ? 'text-zinc-100'
+                                    : 'text-zinc-900'
                             }`}
                             title={item.name}
                           >
                             {item.name}
                           </p>
-                        </div>
-                        <div className="flex items-center gap-2 text-[11px] font-mono mt-0.5 text-zinc-500 dark:text-zinc-400">
-                          <span>{formatBytes(item.size)}</span>
-                          <span>·</span>
-                          <span>
-                            {item.pageCount !== null
-                              ? `${item.pageCount} ${item.pageCount === 1 ? 'page' : 'pages'}`
-                              : 'counting...'}
-                          </span>
+                          <div className="flex items-center gap-1.5 text-[11px] font-mono mt-0.5 text-zinc-500 dark:text-zinc-400 flex-wrap">
+                            <span>{formatBytes(item.size)}</span>
+                            <span>·</span>
+                            {item.status === 'locked' ? (
+                              <span className="text-amber-600 dark:text-amber-400 font-semibold">
+                                Locked PDF — unlock or remove
+                              </span>
+                            ) : item.status === 'error' ? (
+                              <span className="text-rose-500 font-semibold">
+                                {item.errorMessage || 'Corrupted / Unreadable PDF'}
+                              </span>
+                            ) : item.pageCount !== null ? (
+                              <span>
+                                {item.pageRange.trim()
+                                  ? `${selectedPageCount} of ${item.pageCount} pages`
+                                  : `${item.pageCount} ${item.pageCount === 1 ? 'page' : 'pages'}`}
+                              </span>
+                            ) : (
+                              <span>counting...</span>
+                            )}
+                          </div>
                         </div>
                       </div>
+
+                      {/* Page Range, Unlock, Duplicate, Preview, Move & Delete Controls */}
+                      <div className="flex items-center gap-1 shrink-0 ml-auto">
+                        {item.status === 'locked' && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFocusedLockedId(item.id);
+                              setUnlockModalError(null);
+                              setIsLockModalOpen(true);
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-amber-500 hover:bg-amber-600 text-white cursor-pointer mr-1"
+                          >
+                            <Unlock className="w-3 h-3" />
+                            <span>Unlock</span>
+                          </button>
+                        )}
+                        {item.status === 'ready' && item.pageCount !== null && item.pageCount > 1 && (
+                          <input
+                            type="text"
+                            value={item.pageRange}
+                            onChange={(e) => handlePageRangeChange(item.id, e.target.value)}
+                            placeholder={`1-${item.pageCount}`}
+                            title="Pages to include (e.g. 1-3, 5). Leave blank for all pages."
+                            aria-label={`Page range for ${item.name}`}
+                            className={`w-20 px-2 py-1 rounded-md text-[11px] font-mono border focus:outline-none mr-1 ${
+                              hasInvalidRange
+                                ? 'border-rose-500 text-rose-500 bg-rose-500/10'
+                                : isDark
+                                  ? 'bg-zinc-900 border-zinc-700 text-zinc-100 placeholder-zinc-500'
+                                  : 'bg-white border-zinc-200 text-zinc-900 placeholder-zinc-400'
+                            }`}
+                          />
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPreviewItem({
+                              file: item.file,
+                              name: item.name,
+                              size: item.size,
+                            });
+                            setIsPreviewOpen(true);
+                          }}
+                          aria-label={`Preview ${item.name}`}
+                          className="p-1.5 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-750 text-zinc-700 dark:text-zinc-300 transition-colors cursor-pointer"
+                          title="Preview Document"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleDuplicateFile(index)}
+                          aria-label={`Duplicate ${item.name}`}
+                          className="p-1.5 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-750 text-zinc-700 dark:text-zinc-300 transition-colors cursor-pointer"
+                          title="Duplicate entry"
+                        >
+                          <Copy className="w-3.5 h-3.5" />
+                        </button>
+
+                        <button
+                          disabled={index === 0}
+                          onClick={() => handleMoveFile(index, 'up')}
+                          aria-label={`Move ${item.name} up`}
+                          className="p-1.5 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-750 text-zinc-700 dark:text-zinc-300 transition-colors cursor-pointer disabled:opacity-20 disabled:cursor-not-allowed"
+                          title="Move Up"
+                        >
+                          <ArrowUp className="w-3.5 h-3.5" />
+                        </button>
+
+                        <button
+                          disabled={index === files.length - 1}
+                          onClick={() => handleMoveFile(index, 'down')}
+                          aria-label={`Move ${item.name} down`}
+                          className="p-1.5 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-750 text-zinc-700 dark:text-zinc-300 transition-colors cursor-pointer disabled:opacity-20 disabled:cursor-not-allowed"
+                          title="Move Down"
+                        >
+                          <ArrowDown className="w-3.5 h-3.5" />
+                        </button>
+
+                        <button
+                          onClick={() => handleRemoveFile(item.id)}
+                          aria-label={`Remove ${item.name}`}
+                          className="p-1.5 rounded-md text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                          title="Remove Document"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
-
-                    {/* Reordering, Preview & Delete Controls */}
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPreviewItem({
-                            file: item.file,
-                            name: item.name,
-                            size: item.size,
-                          });
-                          setIsPreviewOpen(true);
-                        }}
-                        aria-label={`Preview ${item.name}`}
-                        className="p-1.5 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-750 text-zinc-700 dark:text-zinc-300 transition-colors cursor-pointer mr-0.5"
-                        title="Preview Document"
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        disabled={index === 0}
-                        onClick={() => handleMoveFile(index, 'up')}
-                        aria-label={`Move ${item.name} up`}
-                        className="p-1.5 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-750 text-zinc-700 dark:text-zinc-300 transition-colors cursor-pointer disabled:opacity-20 disabled:cursor-not-allowed"
-                        title="Move Up"
-                      >
-                        <ArrowUp className="w-3.5 h-3.5" />
-                      </button>
-
-                      <button
-                        disabled={index === files.length - 1}
-                        onClick={() => handleMoveFile(index, 'down')}
-                        aria-label={`Move ${item.name} down`}
-                        className="p-1.5 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-750 text-zinc-700 dark:text-zinc-300 transition-colors cursor-pointer disabled:opacity-20 disabled:cursor-not-allowed"
-                        title="Move Down"
-                      >
-                        <ArrowDown className="w-3.5 h-3.5" />
-                      </button>
-
-                      <button
-                        onClick={() => handleRemoveFile(item.id)}
-                        aria-label={`Remove ${item.name}`}
-                        className="p-1.5 rounded-md text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer ml-1"
-                        title="Remove Document"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
 
               {/* MERGE CONFIGURATION PANEL */}
@@ -974,7 +1365,7 @@ export const MergePdfTool: React.FC<MergePdfToolProps> = ({ onNotify, initialFil
                 }`}
               >
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
-                  <div className="sm:col-span-8 space-y-1.5">
+                  <div className="sm:col-span-5 space-y-1.5">
                     <label
                       htmlFor="output-filename"
                       className={`text-xs font-semibold ${
@@ -989,8 +1380,8 @@ export const MergePdfTool: React.FC<MergePdfToolProps> = ({ onNotify, initialFil
                         type="text"
                         value={outputFilename}
                         onChange={(e) => setOutputFilename(e.target.value)}
-                        placeholder="merged-document.pdf"
-                        className={`w-full px-3 py-2 rounded-md text-xs font-mono border focus:outline-none focus:ring-1 focus:ring-zinc-900 dark:focus:ring-zinc-100 ${
+                        placeholder="merged-document"
+                        className={`w-full pl-3 pr-12 py-2 rounded-md text-xs font-mono border focus:outline-none focus:ring-1 focus:ring-zinc-900 dark:focus:ring-zinc-100 ${
                           isDark
                             ? 'bg-zinc-950 border-zinc-800 text-zinc-100 placeholder-zinc-600'
                             : 'bg-white border-zinc-200 text-zinc-900 placeholder-zinc-400'
@@ -1002,9 +1393,21 @@ export const MergePdfTool: React.FC<MergePdfToolProps> = ({ onNotify, initialFil
                     </div>
                   </div>
 
+                  <div className="sm:col-span-3 flex items-center pb-2">
+                    <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-zinc-700 dark:text-zinc-300 select-none">
+                      <input
+                        type="checkbox"
+                        checked={addPageNumbers}
+                        onChange={(e) => setAddPageNumbers(e.target.checked)}
+                        className="rounded border-zinc-300 text-red-600 focus:ring-red-500 w-4 h-4"
+                      />
+                      <span>Add Page Numbers</span>
+                    </label>
+                  </div>
+
                   <div className="sm:col-span-4">
                     <button
-                      disabled={files.length < 2 || isMerging}
+                      disabled={readyFilesList.length < 2 || isMerging}
                       onClick={handleExecuteMerge}
                       className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer bg-red-600 hover:bg-red-700 active:scale-[0.99] text-white disabled:opacity-50 disabled:cursor-not-allowed"
                     >
@@ -1016,7 +1419,7 @@ export const MergePdfTool: React.FC<MergePdfToolProps> = ({ onNotify, initialFil
                       ) : (
                         <>
                           <Layers className="w-3.5 h-3.5" />
-                          <span>Merge {files.length} PDFs Now</span>
+                          <span>Merge {readyFilesList.length} PDFs Now</span>
                         </>
                       )}
                     </button>
@@ -1051,19 +1454,38 @@ export const MergePdfTool: React.FC<MergePdfToolProps> = ({ onNotify, initialFil
       )}
 
       {/* Floating Mobile Sticky Action Bar */}
-      {files.length >= 2 && (
+      {(readyFilesList.length >= 2 || mergedResult) && (
         <MobileStickyBar
           onDownload={mergedResult ? handleDownload : handleExecuteMerge}
           disabled={isMerging}
           isProcessing={isMerging}
-          statsLabel={mergedResult ? `Merged (${formatBytes(mergedResult.size)})` : `${files.length} PDFs Selected`}
-          statsSubLabel={mergedResult ? `${mergedResult.pageCount} Pages Total` : `${formatBytes(totalQueueSize)} in queue`}
-          downloadLabel={mergedResult ? `Download (${formatBytes(mergedResult.size)})` : `Merge ${files.length} PDFs`}
+          statsLabel={mergedResult ? `Merged (${formatBytes(mergedResult.size)})` : `${readyFilesList.length} PDFs Ready`}
+          statsSubLabel={mergedResult ? `${mergedResult.pageCount} Pages Total` : `${totalKnownPages} Pages · ${formatBytes(totalQueueSize)}`}
+          downloadLabel={mergedResult ? `Download (${formatBytes(mergedResult.size)})` : `Merge ${readyFilesList.length} PDFs`}
         />
       )}
 
       {/* Comprehensive Educational & Technical Guide Section */}
       <PdfToolGuideSection toolId="merge-pdf" />
+
+      {/* 1-by-1 Password Unlock / Remove Modal for Locked PDFs */}
+      <LockedPdfModal
+        isOpen={Boolean(activeLockedFile)}
+        fileName={activeLockedFile?.name || ''}
+        fileSize={activeLockedFile?.size}
+        queuePosition={activeLockedIndex}
+        totalLocked={lockedFilesList.length}
+        isDark={isDark}
+        isUnlocking={isUnlockingLockedFile}
+        errorMessage={unlockModalError}
+        onUnlock={handleUnlockCurrentLocked}
+        onRemove={handleRemoveCurrentLocked}
+        onRemoveAll={handleRemoveAllLocked}
+        onClose={() => {
+          setIsLockModalOpen(false);
+          setUnlockModalError(null);
+        }}
+      />
 
       {/* Built-in PDF Document Preview Modal */}
       <PdfPreviewModal

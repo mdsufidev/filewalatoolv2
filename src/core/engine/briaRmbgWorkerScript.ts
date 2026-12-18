@@ -114,43 +114,60 @@ async function getRmbgModelBuffer(onProgress) {
   }
 
   // Fallback if CacheStorage not available
-  var r = await fetch(PRIMARY_MODEL_URL);
-  if (!r.ok) r = await fetch(MIRROR_MODEL_URL);
-  return await r.arrayBuffer();
+  try {
+    var r = await fetch(PRIMARY_MODEL_URL);
+    if (r.ok) return await r.arrayBuffer();
+  } catch (errDirect) {
+    console.warn('Direct primary fetch failed, trying mirror:', errDirect);
+  }
+  var mr = await fetch(MIRROR_MODEL_URL);
+  if (!mr.ok) throw new Error('HTTP ' + mr.status + ' fetching BRIA RMBG model');
+  return await mr.arrayBuffer();
 }
+
+var rmbgSessionPromise = null;
 
 async function getRmbgSession(hasWebGPU, onProgress) {
   if (rmbgSession) return rmbgSession;
+  if (rmbgSessionPromise) return rmbgSessionPromise;
 
-  var ort = await loadOrtInWorker();
-  var buffer = await getRmbgModelBuffer(onProgress);
+  rmbgSessionPromise = (async function() {
+    var ort = await loadOrtInWorker();
+    var buffer = await getRmbgModelBuffer(onProgress);
 
-  onProgress(70, hasWebGPU ? 'Compiling WebGPU Neural Shaders...' : 'Initializing WASM CPU Pipeline...');
+    onProgress(70, hasWebGPU ? 'Compiling WebGPU Neural Shaders...' : 'Initializing WASM CPU Pipeline...');
 
-  var session = null;
-  // Preserve an un-detached buffer copy in case WebGPU session creation neuters the original buffer
-  var wasmBackupBuffer = buffer.slice(0);
+    var session = null;
+    // Preserve an un-detached buffer copy in case WebGPU session creation neuters the original buffer
+    var wasmBackupBuffer = buffer.slice(0);
 
-  if (hasWebGPU && typeof self.navigator !== 'undefined' && self.navigator.gpu) {
-    try {
-      session = await ort.InferenceSession.create(buffer, {
-        executionProviders: ['webgpu', 'wasm'],
+    if (hasWebGPU && typeof self.navigator !== 'undefined' && self.navigator.gpu) {
+      try {
+        session = await ort.InferenceSession.create(buffer, {
+          executionProviders: ['webgpu', 'wasm'],
+          graphOptimizationLevel: 'all'
+        });
+      } catch (err) {
+        console.warn('Worker WebGPU session init failed, falling back to WASM:', err);
+      }
+    }
+
+    if (!session) {
+      session = await ort.InferenceSession.create(wasmBackupBuffer, {
+        executionProviders: ['wasm'],
         graphOptimizationLevel: 'all'
       });
-    } catch (err) {
-      console.warn('Worker WebGPU session init failed, falling back to WASM:', err);
     }
-  }
 
-  if (!session) {
-    session = await ort.InferenceSession.create(wasmBackupBuffer, {
-      executionProviders: ['wasm'],
-      graphOptimizationLevel: 'all'
-    });
-  }
+    rmbgSession = session;
+    return session;
+  })();
 
-  rmbgSession = session;
-  return session;
+  try {
+    return await rmbgSessionPromise;
+  } finally {
+    rmbgSessionPromise = null;
+  }
 }
 
 async function warmupRmbg(hasWebGPU) {

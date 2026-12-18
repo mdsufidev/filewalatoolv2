@@ -331,7 +331,7 @@ export const PrivacyPolicy: React.FC<PrivacyPolicyProps> = ({ onBackHome, onNavi
               If you have any questions regarding this Privacy Policy, client-side data handling, or wish to report a security disclosure:
             </p>
             <div className="pt-2 font-mono text-xs space-y-1 text-zinc-800 dark:text-zinc-200">
-              <div><strong>Project Lead:</strong> Mohammad Sufiyan (@mdsufidev)</div>
+              <div><strong>Project Lead:</strong> Muhamd Sufiyan (@mdsufidev)</div>
               <div><strong>Location:</strong> Kushinagar, Uttar Pradesh, India</div>
               <div>
                 <strong>Official Email:</strong>{' '}

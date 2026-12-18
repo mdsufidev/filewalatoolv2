@@ -6,7 +6,7 @@
 Bug Found: Stale Compression Race Condition in Async toBlob -> Fix: Introduced `executionIdRef` counter. Each compression task tracks its sequence number; outdated async resolves are discarded, preventing out-of-order state overwrites during rapid slider dragging.
 
 Bug Found: HTML5 Canvas PNG Compression Fallback Flaw -> Fix: The canvas spec ignores quality factors for `image/png`. Added intelligent handling and visual user guidance when compressing PNGs, including automatic transparency-safe WebP conversion recommendations and dimensional scaling for Target KB mode.
-
+ 
 Bug Found: Target KB Impossible Quota Overflow -> Fix: When an image cannot reach a strict file quota (e.g. <20KB for signatures or PAN cards) even at minimal JPEG quality due to huge source dimensions, the solver automatically executes adaptive dimensional downscaling to guarantee meeting the portal quota.
 
 Bug Found: Negative Savings / NaN Progress Bar Overflow -> Fix: When re-encoding at 100% quality results in an output larger than original, `savedPercentage` could become negative or crash bar styles (`Math.max(5, 100 - savedPercentage)`). Added safety bounds, proper percentage clamping, and an informative "Size Increased" indicator with recommendations.
@@ -36,6 +36,7 @@ import {
 import JSZip from 'jszip';
 import { ComparisonSlider } from '../ui/ComparisonSlider';
 import { useTheme } from '../../core/themeContext';
+import { useFileTransfer } from '../../core/fileTransferContext';
 import { ImageToolGuideSection } from './image/ImageToolGuideSection';
 import { triggerFileDownload } from '../../utils/memory';
 import { convertHeicToJpeg } from '../../utils/heicHelper';
@@ -147,6 +148,8 @@ async function compressImageWithOptions(
       canvas.height = h;
       const ctx = canvas.getContext('2d', { alpha: resolvedMime !== 'image/jpeg' });
       if (!ctx) {
+        canvas.width = 0;
+        canvas.height = 0;
         reject(new Error('Could not initialize 2D canvas context'));
         return;
       }
@@ -179,6 +182,8 @@ async function compressImageWithOptions(
 
       canvas.toBlob(
         async (b) => {
+          canvas.width = 0;
+          canvas.height = 0;
           if (b) {
             if (resolvedMime === 'image/jpeg') {
               try {
@@ -316,6 +321,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
 }) => {
   const { theme } = useTheme();
   const isDark = theme === 'dark';
+  const { setActiveWorkingImage } = useFileTransfer();
 
   // Input Image State
   const [sourceImage, setSourceImage] = useState<ImageMetadata | null>(null);
@@ -349,7 +355,10 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
 
   // Concurrency & race condition guard
   const executionIdRef = useRef<number>(0);
+  const loadIdRef = useRef<number>(0);
   const isInitialCompressRef = useRef<boolean>(true);
+  const lastDiscreteSettingsRef = useRef<string>(`${mode}|${outputFormat}|${scalePercentage}`);
+  const hasUserSetTargetKbRef = useRef<boolean>(Boolean(initialTargetKb));
   const loadedInitialFileRef = useRef<File | null>(null);
   const loadedInitialFilesRef = useRef<File[] | null>(null);
   const lastCompressedUrlRef = useRef<string | null>(null);
@@ -401,7 +410,8 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
   }, []);
 
   // Validate incoming file
-  const validateAndLoadFile = useCallback(async (file: File, preferredName?: string) => {
+  const validateAndLoadFile = useCallback(async (file: File, preferredName?: string, existingLoadId?: number) => {
+    const currentLoadId = existingLoadId ?? ++loadIdRef.current;
     setErrorMessage(null);
     setUploadingFileMeta({ name: preferredName || file.name, size: file.size });
 
@@ -416,13 +426,25 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
       setIsProcessing(true);
       try {
         const jpegBlob = await convertHeicToJpeg(file);
+        if (currentLoadId !== loadIdRef.current) return;
+        const convertedPreview = URL.createObjectURL(jpegBlob);
+        queuePreviewUrlsRef.current.add(convertedPreview);
+        setQueue((prev) =>
+          prev.map((it) => {
+            if (it.file !== file) return it;
+            try { URL.revokeObjectURL(it.previewUrl); } catch { }
+            queuePreviewUrlsRef.current.delete(it.previewUrl);
+            return { ...it, previewUrl: convertedPreview };
+          })
+        );
         const convertedFile = new File(
           [jpegBlob],
           file.name.replace(/\.(heic|heif)$/i, '.jpg'),
           { type: 'image/jpeg' }
         );
-        validateAndLoadFile(convertedFile, preferredName);
+        await validateAndLoadFile(convertedFile, preferredName, currentLoadId);
       } catch (err: unknown) {
+        if (currentLoadId !== loadIdRef.current) return;
         setIsProcessing(false);
         setUploadingFileMeta(null);
         const msg = err instanceof Error ? err.message : 'Failed to decode iPhone HEIC photo.';
@@ -458,9 +480,15 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
     setIsProcessing(true);
     // Yield to let the loading spinner render before image decoding
     await new Promise((resolve) => setTimeout(resolve, 0));
+    if (currentLoadId !== loadIdRef.current) return;
     try {
       const img = await CanvasEngine.loadImage(file);
       const objectUrl = img.src.startsWith('blob:') ? img.src : registerObjectUrl(URL.createObjectURL(file));
+
+      if (currentLoadId !== loadIdRef.current) {
+        revokeTrackedUrl(objectUrl);
+        return;
+      }
 
       // Clean up previous image & result using refs to avoid dependency cycles
       if (currentSourceUrlRef.current && currentSourceUrlRef.current !== objectUrl) {
@@ -493,8 +521,8 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
       setCustomFilename((preferredName || file.name).replace(/\.[^/.]+$/, ''));
       isInitialCompressRef.current = true;
 
-      // Preserve programmatic target KB if page specifies one; otherwise suggest ~35% of original
-      if (!initialTargetKb) {
+      // Suggest ~35% of original size only until the user specifies a Target KB or initialTargetKb is set
+      if (!initialTargetKb && !hasUserSetTargetKbRef.current) {
         const autoTargetKb = Math.min(5000, Math.max(30, Math.round((file.size / 1024) * 0.35)));
         setTargetKb(autoTargetKb);
         setTargetKbInput(String(autoTargetKb));
@@ -503,6 +531,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
       setUploadingFileMeta(null);
       setIsProcessing(false);
     } catch (err: any) {
+      if (currentLoadId !== loadIdRef.current) return;
       setUploadingFileMeta(null);
       setIsProcessing(false);
       const msg = err?.message || 'Failed to decode image data. The file might be corrupted.';
@@ -541,28 +570,22 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
       if (mode === 'replace') {
         queuePreviewUrlsRef.current.forEach((u) => {
           if (!items.some((it) => it.previewUrl === u)) {
-            try { URL.revokeObjectURL(u); } catch {}
+            try { URL.revokeObjectURL(u); } catch { }
             queuePreviewUrlsRef.current.delete(u);
           }
         });
+        setActiveWorkingImage([items[0].file]);
         setQueue(items);
         setActiveQueueId(items[0].id);
-        await validateAndLoadFile(items[0].file);
+        await validateAndLoadFile(items[0].file, items[0].name);
       } else {
-        setQueue((prev) => {
-          const next = [...prev, ...items];
-          return next;
-        });
-        if (!sourceImage) {
-          setActiveQueueId(items[0].id);
-          await validateAndLoadFile(items[0].file);
-        } else {
-          setActiveQueueId(items[0].id);
-          await validateAndLoadFile(items[0].file);
-        }
+        setActiveWorkingImage([items[0].file]);
+        setQueue((prev) => [...prev, ...items]);
+        setActiveQueueId(items[0].id);
+        await validateAndLoadFile(items[0].file, items[0].name);
       }
     },
-    [onNotify, sourceImage, validateAndLoadFile]
+    [onNotify, setActiveWorkingImage, validateAndLoadFile]
   );
 
   // Load initial file(s) if passed from global drop zone, pipeline, or parent
@@ -578,12 +601,16 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
 
   // Clean reset
   const handleReset = useCallback(() => {
+    ++loadIdRef.current;
+    ++executionIdRef.current;
+    setActiveWorkingImage(null);
     if (currentSourceUrlRef.current) revokeTrackedUrl(currentSourceUrlRef.current);
     if (lastCompressedUrlRef.current) revokeTrackedUrl(lastCompressedUrlRef.current);
     currentSourceUrlRef.current = null;
     lastCompressedUrlRef.current = null;
     loadedInitialFileRef.current = null;
     loadedInitialFilesRef.current = null;
+    hasUserSetTargetKbRef.current = Boolean(initialTargetKb);
 
     if (imageElementRef.current) {
       imageElementRef.current.onload = null;
@@ -593,7 +620,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
     }
 
     queuePreviewUrlsRef.current.forEach((u) => {
-      try { URL.revokeObjectURL(u); } catch {}
+      try { URL.revokeObjectURL(u); } catch { }
     });
     queuePreviewUrlsRef.current.clear();
 
@@ -605,10 +632,11 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
     setCompressedResult(null);
     setErrorMessage(null);
     setUploadingFileMeta(null);
+    setIsProcessing(false);
     isInitialCompressRef.current = true;
     if (fileInputRef.current) fileInputRef.current.value = '';
     if (workspaceFileInputRef.current) workspaceFileInputRef.current.value = '';
-  }, [revokeTrackedUrl]);
+  }, [revokeTrackedUrl, initialTargetKb, setActiveWorkingImage]);
 
   const handleSelectQueueItem = useCallback(
     async (id: string) => {
@@ -624,7 +652,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
     async (id: string) => {
       const target = queue.find((it) => it.id === id);
       if (target) {
-        try { URL.revokeObjectURL(target.previewUrl); } catch {}
+        try { URL.revokeObjectURL(target.previewUrl); } catch { }
         queuePreviewUrlsRef.current.delete(target.previewUrl);
       }
       const remaining = queue.filter((it) => it.id !== id);
@@ -721,7 +749,10 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
     if (!sourceImage || !imageElement) return;
 
     // Allow CSS workspace entry animation (duration-200 = 200ms) to settle smoothly at 60fps before heavy canvas work
-    const delay = isInitialCompressRef.current ? 240 : 400;
+    const discreteKey = `${mode}|${outputFormat}|${scalePercentage}`;
+    const discreteChanged = discreteKey !== lastDiscreteSettingsRef.current;
+    lastDiscreteSettingsRef.current = discreteKey;
+    const delay = isInitialCompressRef.current ? 240 : discreteChanged ? 40 : 400;
     const timer = setTimeout(() => {
       isInitialCompressRef.current = false;
       requestAnimationFrame(() => {
@@ -790,7 +821,10 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
     sampleCanvas.width = 1600;
     sampleCanvas.height = 1000;
     const ctx = sampleCanvas.getContext('2d');
-    if (!ctx) return;
+    if (!ctx) {
+      setIsProcessing(false);
+      return;
+    }
 
     // High frequency background gradient
     const grad = ctx.createLinearGradient(0, 0, 1600, 1000);
@@ -826,11 +860,14 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
     ctx.fillText('Client-Side High Performance Compression Benchmark', 100, 530);
 
     sampleCanvas.toBlob((blob) => {
-      if (!blob) return;
+      if (!blob) {
+        setIsProcessing(false);
+        return;
+      }
       const file = new File([blob], 'filewala-benchmark-sample.png', { type: 'image/png' });
-      validateAndLoadFile(file);
+      void enqueueFiles([file], 'replace');
     }, 'image/png');
-  }, [validateAndLoadFile]);
+  }, [enqueueFiles]);
 
   // Global paste support (Ctrl+V / Cmd+V)
   useEffect(() => {
@@ -893,21 +930,32 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
         }
 
         const img = await CanvasEngine.loadImage(workingFile);
-        const output = await compressImageWithOptions(
-          img,
-          img.naturalWidth || 800,
-          img.naturalHeight || 600,
-          workingFile.size,
-          workingFile.type || 'image/jpeg',
-          { mode, quality, targetKb, outputFormat, scalePercentage }
-        );
+        let output: Awaited<ReturnType<typeof compressImageWithOptions>>;
+        try {
+          output = await compressImageWithOptions(
+            img,
+            img.naturalWidth || 800,
+            img.naturalHeight || 600,
+            workingFile.size,
+            workingFile.type || 'image/jpeg',
+            { mode, quality, targetKb, outputFormat, scalePercentage }
+          );
+        } finally {
+          if (img.src && img.src.startsWith('blob:')) {
+            URL.revokeObjectURL(img.src);
+          }
+        }
 
         const ext = output.format === 'image/webp' ? 'webp' : output.format === 'image/png' ? 'png' : 'jpg';
-        const baseName = item.name.replace(/\.[^/.]+$/, '').replace(/[\\/:*?"<>|]/g, '-');
-        let outName = `${baseName}-compressed.${ext}`;
+        const origBase = item.file.name.replace(/\.[^/.]+$/, '').replace(/[\\/:*?"<>|]/g, '-');
+        const editedBase = item.name.replace(/\.[^/.]+$/, '').replace(/[\\/:*?"<>|]/g, '-');
+        const cleanBase = editedBase || origBase || 'image';
+        const isRenamed = editedBase.length > 0 && editedBase !== origBase;
+        const stem = isRenamed ? cleanBase : `${cleanBase}-compressed`;
+        let outName = `${stem}.${ext}`;
         let dup = 2;
         while (usedNames.has(outName)) {
-          outName = `${baseName}-compressed-${dup++}.${ext}`;
+          outName = `${stem}-${dup++}.${ext}`;
         }
         usedNames.add(outName);
         zip.file(outName, output.blob);
@@ -962,6 +1010,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
   };
 
   const applyTargetKbPreset = (kb: number) => {
+    hasUserSetTargetKbRef.current = true;
     setMode('target-size');
     setTargetKb(kb);
     setTargetKbInput(String(kb));
@@ -1008,15 +1057,14 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
               }
             }}
             aria-label="Upload image to compress"
-            className={`relative group border border-dashed rounded-xl h-[240px] sm:h-[260px] lg:h-[280px] flex flex-col items-center justify-center p-5 text-center cursor-pointer transition-all duration-150 select-none outline-none ${
-              isDragOver
-                ? isDark
-                  ? 'border-red-500 bg-red-500/10'
-                  : 'border-red-500 bg-red-50/60'
-                : isDark
-                  ? 'border-zinc-800 bg-zinc-900/50 hover:border-zinc-700 hover:bg-zinc-900/80 shadow-xs'
-                  : 'border-zinc-300 bg-white hover:border-zinc-400 hover:bg-zinc-50/50 shadow-xs'
-            }`}
+            className={`relative group border border-dashed rounded-xl h-[240px] sm:h-[260px] lg:h-[280px] flex flex-col items-center justify-center p-5 text-center cursor-pointer transition-all duration-150 select-none outline-none ${isDragOver
+              ? isDark
+                ? 'border-red-500 bg-red-500/10'
+                : 'border-red-500 bg-red-50/60'
+              : isDark
+                ? 'border-zinc-800 bg-zinc-900/50 hover:border-zinc-700 hover:bg-zinc-900/80 shadow-xs'
+                : 'border-zinc-300 bg-white hover:border-zinc-400 hover:bg-zinc-50/50 shadow-xs'
+              }`}
           >
             <input
               ref={fileInputRef}
@@ -1135,19 +1183,17 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
         {/* LEFT COLUMN: Fixed-Height Before & After Comparison Preview Card */}
         <div className="lg:col-span-7 xl:col-span-8 flex flex-col">
           <div
-            className={`border rounded-2xl p-3 sm:p-3.5 flex flex-col justify-between space-y-2 lg:h-[550px] transition-colors relative overflow-hidden ${
-              isDark
-                ? 'bg-zinc-900/90 border-zinc-800 shadow-xs'
-                : 'bg-white border-zinc-200 shadow-xs'
-            }`}
+            className={`border rounded-2xl p-3 sm:p-3.5 flex flex-col justify-between space-y-2 lg:h-[550px] transition-colors relative overflow-hidden ${isDark
+              ? 'bg-zinc-900/90 border-zinc-800 shadow-xs'
+              : 'bg-white border-zinc-200 shadow-xs'
+              }`}
           >
             {/* Header bar inside left card with editable filename */}
             <div className="flex items-center justify-between gap-3 px-0.5 shrink-0">
               <div className="flex items-center gap-2.5 min-w-0 flex-1">
                 <div
-                  className={`w-7 h-7 rounded-lg shrink-0 flex items-center justify-center border ${
-                    isDark ? 'bg-zinc-800 border-zinc-700/60 text-zinc-400' : 'bg-zinc-100 border-zinc-200/80 text-zinc-500'
-                  }`}
+                  className={`w-7 h-7 rounded-lg shrink-0 flex items-center justify-center border ${isDark ? 'bg-zinc-800 border-zinc-700/60 text-zinc-400' : 'bg-zinc-100 border-zinc-200/80 text-zinc-500'
+                    }`}
                 >
                   <ImageIcon className="w-3.5 h-3.5" />
                 </div>
@@ -1169,11 +1215,10 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
                       }}
                       aria-label="Output picture filename"
                       placeholder="Image name"
-                      className={`w-full min-w-0 px-1.5 py-0.5 rounded-md text-xs font-semibold border transition-colors focus:outline-none ${
-                        isDark
-                          ? 'bg-transparent border-transparent hover:border-zinc-700 focus:border-red-500 focus:bg-zinc-950 text-zinc-100'
-                          : 'bg-transparent border-transparent hover:border-zinc-300 focus:border-red-500 focus:bg-zinc-50 text-zinc-900'
-                      }`}
+                      className={`w-full min-w-0 px-1.5 py-0.5 rounded-md text-xs font-semibold border transition-colors focus:outline-none ${isDark
+                        ? 'bg-transparent border-transparent hover:border-zinc-700 focus:border-red-500 focus:bg-zinc-950 text-zinc-100'
+                        : 'bg-transparent border-transparent hover:border-zinc-300 focus:border-red-500 focus:bg-zinc-50 text-zinc-900'
+                        }`}
                     />
                     <Pencil className="w-3 h-3 text-zinc-400 shrink-0 pointer-events-none" />
                   </div>
@@ -1221,11 +1266,10 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
                   type="button"
                   onClick={handleCopyToClipboard}
                   disabled={!compressedResult}
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium transition-colors cursor-pointer disabled:opacity-40 ${
-                    isDark
-                      ? 'bg-zinc-800 text-zinc-300 hover:text-white hover:bg-zinc-750'
-                      : 'bg-zinc-100 text-zinc-700 hover:text-zinc-900 hover:bg-zinc-200'
-                  }`}
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium transition-colors cursor-pointer disabled:opacity-40 ${isDark
+                    ? 'bg-zinc-800 text-zinc-300 hover:text-white hover:bg-zinc-750'
+                    : 'bg-zinc-100 text-zinc-700 hover:text-zinc-900 hover:bg-zinc-200'
+                    }`}
                 >
                   <Copy className="w-3 h-3 text-zinc-500" />
                   <span>{isCopied ? 'Copied' : 'Copy'}</span>
@@ -1236,11 +1280,10 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
                     type="button"
                     onClick={handleShare}
                     disabled={!compressedResult}
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium transition-colors cursor-pointer disabled:opacity-40 ${
-                      isDark
-                        ? 'bg-zinc-800 text-zinc-300 hover:text-white hover:bg-zinc-750'
-                        : 'bg-zinc-100 text-zinc-700 hover:text-zinc-900 hover:bg-zinc-200'
-                    }`}
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium transition-colors cursor-pointer disabled:opacity-40 ${isDark
+                      ? 'bg-zinc-800 text-zinc-300 hover:text-white hover:bg-zinc-750'
+                      : 'bg-zinc-100 text-zinc-700 hover:text-zinc-900 hover:bg-zinc-200'
+                      }`}
                   >
                     <Share2 className="w-3 h-3 text-zinc-500" />
                     <span>Share</span>
@@ -1255,9 +1298,8 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
         <div className="lg:col-span-5 xl:col-span-4 flex flex-col gap-2.5 lg:h-[550px]">
           {/* Card 1: Compact Output Summary */}
           <div
-            className={`p-3 rounded-2xl border space-y-2 transition-colors shrink-0 ${
-              isDark ? 'bg-zinc-900/90 border-zinc-800 shadow-xs' : 'bg-white border-zinc-200 shadow-xs'
-            }`}
+            className={`p-3 rounded-2xl border space-y-2 transition-colors shrink-0 ${isDark ? 'bg-zinc-900/90 border-zinc-800 shadow-xs' : 'bg-white border-zinc-200 shadow-xs'
+              }`}
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-baseline gap-1.5 min-w-0 font-mono text-xs tabular-nums">
@@ -1268,6 +1310,11 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
                 <span className={`font-bold text-sm ${isReduced ? 'text-emerald-600 dark:text-emerald-400' : isDark ? 'text-white' : 'text-zinc-950'}`}>
                   {compressedResult ? formatFileSize(compressedResult.size) : '...'}
                 </span>
+                {compressedResult && (
+                  <span className="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400">
+                    {compressedResult.format === 'image/webp' ? 'WEBP' : compressedResult.format === 'image/png' ? 'PNG' : 'JPG'}
+                  </span>
+                )}
               </div>
 
               {compressedResult ? (
@@ -1291,9 +1338,8 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
 
             <div className="w-full h-1.5 rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
               <div
-                className={`h-full rounded-full transition-all duration-300 ${
-                  isIncreased ? 'bg-amber-500' : 'bg-emerald-500'
-                }`}
+                className={`h-full rounded-full transition-all duration-300 ${isIncreased ? 'bg-amber-500' : 'bg-emerald-500'
+                  }`}
                 style={{
                   width: compressedResult
                     ? `${Math.max(6, Math.min(100, isReduced ? 100 - savedPercentage : 100))}%`
@@ -1305,47 +1351,43 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
 
           {/* Card 2: Fixed Controls + Pinned CTA */}
           <div
-            className={`p-3 sm:p-3.5 rounded-2xl border flex-1 flex flex-col justify-between min-h-0 transition-colors ${
-              isDark ? 'bg-zinc-900/90 border-zinc-800 shadow-xs' : 'bg-white border-zinc-200 shadow-xs'
-            }`}
+            className={`p-3 sm:p-3.5 rounded-2xl border flex-1 flex flex-col justify-between gap-2 min-h-0 overflow-y-auto no-scrollbar transition-colors ${isDark ? 'bg-zinc-900/90 border-zinc-800 shadow-xs' : 'bg-white border-zinc-200 shadow-xs'
+              }`}
           >
-            <div className="space-y-3">
+            <div className="space-y-2.5 shrink-0">
               {/* Header + Segmented Mode Switch */}
               <div className="flex items-center justify-between">
                 <span className={`text-xs font-semibold ${isDark ? 'text-zinc-200' : 'text-zinc-800'}`}>
                   Controls
                 </span>
 
-                <div className={`inline-flex p-0.5 rounded-lg text-xs border ${
-                  isDark ? 'bg-zinc-800 border-zinc-700/60' : 'bg-zinc-100 border-zinc-200/60'
-                }`}>
+                <div className={`inline-flex p-0.5 rounded-lg text-xs border ${isDark ? 'bg-zinc-800 border-zinc-700/60' : 'bg-zinc-100 border-zinc-200/60'
+                  }`}>
                   <button
                     type="button"
                     onClick={() => setMode('quality')}
-                    className={`px-2.5 py-0.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
-                      mode === 'quality'
-                        ? isDark
-                          ? 'bg-zinc-700 text-white shadow-2xs'
-                          : 'bg-white text-zinc-900 shadow-2xs'
-                        : isDark
-                          ? 'text-zinc-400 hover:text-white'
-                          : 'text-zinc-600 hover:text-zinc-900'
-                    }`}
+                    className={`px-2.5 py-0.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${mode === 'quality'
+                      ? isDark
+                        ? 'bg-zinc-700 text-white shadow-2xs'
+                        : 'bg-white text-zinc-900 shadow-2xs'
+                      : isDark
+                        ? 'text-zinc-400 hover:text-white'
+                        : 'text-zinc-600 hover:text-zinc-900'
+                      }`}
                   >
                     Quality
                   </button>
                   <button
                     type="button"
                     onClick={() => setMode('target-size')}
-                    className={`px-2.5 py-0.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
-                      mode === 'target-size'
-                        ? isDark
-                          ? 'bg-zinc-700 text-white shadow-2xs'
-                          : 'bg-white text-zinc-900 shadow-2xs'
-                        : isDark
-                          ? 'text-zinc-400 hover:text-white'
-                          : 'text-zinc-600 hover:text-zinc-900'
-                    }`}
+                    className={`px-2.5 py-0.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${mode === 'target-size'
+                      ? isDark
+                        ? 'bg-zinc-700 text-white shadow-2xs'
+                        : 'bg-white text-zinc-900 shadow-2xs'
+                      : isDark
+                        ? 'text-zinc-400 hover:text-white'
+                        : 'text-zinc-600 hover:text-zinc-900'
+                      }`}
                   >
                     Target KB
                   </button>
@@ -1353,7 +1395,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
               </div>
 
               {/* Fixed-Height Mode Box (Prevents buttons below from jumping) */}
-              <div className="h-[78px] flex flex-col justify-center pt-2 border-t border-zinc-100 dark:border-zinc-800/80">
+              <div className="h-[72px] flex flex-col justify-center pt-1.5 border-t border-zinc-100 dark:border-zinc-800/80">
                 {mode === 'quality' ? (
                   <div className="space-y-2">
                     <div className="flex items-center justify-between text-xs">
@@ -1390,24 +1432,26 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
                           setTargetKbInput(valStr);
                           const parsed = parseInt(valStr, 10);
                           if (!isNaN(parsed) && parsed >= 5 && parsed <= 25000) {
+                            hasUserSetTargetKbRef.current = true;
                             setTargetKb(parsed);
                           }
                         }}
                         onBlur={() => {
                           const parsed = parseInt(targetKbInput, 10);
                           if (isNaN(parsed) || parsed < 5) {
+                            hasUserSetTargetKbRef.current = true;
                             setTargetKbInput('20');
                             setTargetKb(20);
                           } else if (parsed > 25000) {
+                            hasUserSetTargetKbRef.current = true;
                             setTargetKbInput('25000');
                             setTargetKb(25000);
                           }
                         }}
-                        className={`w-full px-2.5 py-1 rounded-lg text-xs font-mono font-semibold border focus:outline-none focus:ring-1 focus:ring-red-500 ${
-                          isDark
-                            ? 'bg-zinc-850 border-zinc-750 text-white'
-                            : 'bg-zinc-50 border-zinc-200 text-zinc-900'
-                        }`}
+                        className={`w-full px-2.5 py-1 rounded-lg text-xs font-mono font-semibold border focus:outline-none focus:ring-1 focus:ring-red-500 ${isDark
+                          ? 'bg-zinc-850 border-zinc-750 text-white'
+                          : 'bg-zinc-50 border-zinc-200 text-zinc-900'
+                          }`}
                       />
                       <span className="text-xs text-zinc-400 font-mono font-semibold shrink-0">KB</span>
                     </div>
@@ -1418,13 +1462,12 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
                           key={kb}
                           type="button"
                           onClick={() => applyTargetKbPreset(kb)}
-                          className={`text-[10px] py-1 rounded-md font-mono font-semibold text-center transition-colors cursor-pointer ${
-                            targetKb === kb
-                              ? 'bg-red-600 text-white'
-                              : isDark
-                                ? 'bg-zinc-800 text-zinc-300 hover:text-white'
-                                : 'bg-zinc-100 text-zinc-700 hover:text-zinc-950'
-                          }`}
+                          className={`text-[10px] py-1 rounded-md font-mono font-semibold text-center transition-colors cursor-pointer ${targetKb === kb
+                            ? 'bg-red-600 text-white'
+                            : isDark
+                              ? 'bg-zinc-800 text-zinc-300 hover:text-white'
+                              : 'bg-zinc-100 text-zinc-700 hover:text-zinc-950'
+                            }`}
                         >
                           {kb}K
                         </button>
@@ -1435,10 +1478,19 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
               </div>
 
               {/* Format */}
-              <div className="space-y-1.5 pt-2 border-t border-zinc-100 dark:border-zinc-800/80">
-                <span className={`text-xs font-medium block ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
-                  Format
-                </span>
+              <div className="space-y-1.5 pt-1.5 border-t border-zinc-100 dark:border-zinc-800/80">
+                <div className="flex items-center justify-between">
+                  <span className={`text-xs font-medium ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
+                    Format
+                  </span>
+                  <span className="text-[10px] font-mono text-zinc-400">
+                    {mode === 'target-size'
+                      ? `Target ~${targetKb} KB active`
+                      : outputFormat === 'original'
+                        ? `Auto (${sourceImage.format.includes('png') ? 'PNG' : sourceImage.format.includes('webp') ? 'WEBP' : 'JPG'})`
+                        : ''}
+                  </span>
+                </div>
 
                 <div className="grid grid-cols-4 gap-1.5">
                   {[
@@ -1451,13 +1503,12 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
                       key={fmt.id}
                       type="button"
                       onClick={() => setOutputFormat(fmt.id as OutputFormat)}
-                      className={`py-1.5 px-1 rounded-lg text-xs font-semibold text-center transition-all cursor-pointer ${
-                        outputFormat === fmt.id
-                          ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
-                          : isDark
-                            ? 'border border-zinc-800 bg-zinc-850 text-zinc-400 hover:text-white hover:bg-zinc-800'
-                            : 'border border-zinc-200 bg-zinc-50 text-zinc-600 hover:text-zinc-950 hover:bg-zinc-100'
-                      }`}
+                      className={`py-1.5 px-1 rounded-lg text-xs font-semibold text-center transition-all cursor-pointer ${outputFormat === fmt.id
+                        ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                        : isDark
+                          ? 'border border-zinc-800 bg-zinc-850 text-zinc-400 hover:text-white hover:bg-zinc-800'
+                          : 'border border-zinc-200 bg-zinc-50 text-zinc-600 hover:text-zinc-950 hover:bg-zinc-100'
+                        }`}
                     >
                       {fmt.label}
                     </button>
@@ -1466,7 +1517,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
               </div>
 
               {/* Scale */}
-              <div className="space-y-1.5 pt-2 border-t border-zinc-100 dark:border-zinc-800/80">
+              <div className="space-y-1.5 pt-1.5 border-t border-zinc-100 dark:border-zinc-800/80">
                 <div className="flex items-center justify-between text-xs">
                   <span className={`font-medium ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
                     Scale
@@ -1482,13 +1533,12 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
                       key={pct}
                       type="button"
                       onClick={() => setScalePercentage(pct)}
-                      className={`py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                        scalePercentage === pct
-                          ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
-                          : isDark
-                            ? 'bg-zinc-850 text-zinc-400 hover:text-white'
-                            : 'bg-zinc-100 text-zinc-600 hover:text-zinc-950'
-                      }`}
+                      className={`py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${scalePercentage === pct
+                        ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                        : isDark
+                          ? 'bg-zinc-850 text-zinc-400 hover:text-white'
+                          : 'bg-zinc-100 text-zinc-600 hover:text-zinc-950'
+                        }`}
                     >
                       {pct}%
                     </button>
@@ -1497,8 +1547,8 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
               </div>
             </div>
 
-          {/* Pinned Bottom Actions */}
-          <div className="pt-2 space-y-2 shrink-0">
+            {/* Pinned Bottom Actions */}
+            <div className="pt-1.5 space-y-1.5 shrink-0">
               {queue.length > 1 ? (
                 <>
                   <button
@@ -1525,11 +1575,10 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
                     type="button"
                     disabled={!compressedResult || isProcessing}
                     onClick={handleDownload}
-                    className={`w-full py-1.5 px-3 rounded-lg text-xs font-medium border flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 ${
-                      isDark
-                        ? 'border-zinc-700 bg-zinc-800/80 text-zinc-200 hover:bg-zinc-800'
-                        : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100'
-                    }`}
+                    className={`w-full py-1.5 px-3 rounded-lg text-xs font-medium border flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 ${isDark
+                      ? 'border-zinc-700 bg-zinc-800/80 text-zinc-200 hover:bg-zinc-800'
+                      : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100'
+                      }`}
                   >
                     <Download className="w-3.5 h-3.5" />
                     <span>

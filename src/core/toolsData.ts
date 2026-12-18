@@ -6,6 +6,7 @@ export interface ToolItem {
   id: string;
   name: string;
   category: 'image-tools' | 'pdf-tools' | 'convert' | 'document-tools';
+  secondaryCategories?: Array<'image-tools' | 'pdf-tools' | 'convert' | 'document-tools'>;
   description: string;
   targetKeyword: string;
   badge?: string;
@@ -29,15 +30,15 @@ export const CATEGORIES_CONFIG: CategoryMeta[] = [
   {
     id: 'all',
     name: 'All Tools',
-    count: 45,
+    count: 35,
     badge: 'Complete Suite',
-    tagline: 'Complete suite of 40+ free browser file utilities',
+    tagline: 'Complete suite of 35+ free browser file utilities',
     description: 'Every tool you need for images, PDFs, format conversions, and government exam forms — completely private and free.',
   },
   {
     id: 'image-tools',
     name: 'Image Tools',
-    count: 20,
+    count: 12,
     badge: 'Popular',
     tagline: 'Compress, resize, crop, filter & edit photos',
     description: 'Reduce KB size, resize by pixels, crop, watermark, add filters, and extract palettes right in your browser.',
@@ -55,8 +56,8 @@ export const CATEGORIES_CONFIG: CategoryMeta[] = [
     name: 'Format Converter',
     count: 10,
     badge: 'Fast & Lossless',
-    tagline: 'Convert between PNG, JPG, WebP, HEIC & AVIF',
-    description: 'Instant client-side image format converter with transparency preservation and adjustable compression quality.',
+    tagline: 'Convert between PNG, JPG, WebP, HEIC, AVIF & PDF',
+    description: 'Instant client-side format converter with transparency preservation and adjustable compression quality.',
   },
   {
     id: 'document-tools',
@@ -70,7 +71,7 @@ export const CATEGORIES_CONFIG: CategoryMeta[] = [
 
 export const ALL_TOOLS: ToolItem[] = [
   // ==========================================
-  // IMAGE TOOLS (16 Tools)
+  // IMAGE TOOLS (12 Studio Tools)
   // ==========================================
   {
     id: 'compressor',
@@ -145,102 +146,6 @@ export const ALL_TOOLS: ToolItem[] = [
     ],
   },
   {
-    id: 'png-to-webp-img',
-    name: 'PNG to WebP Converter',
-    category: 'image-tools',
-    description: 'Convert PNG to lightweight Google WebP format while preserving transparent alpha channel.',
-    targetKeyword: 'Convert PNG to lightweight WebP',
-    badge: 'Fast',
-    badgeColor: 'cyan',
-    icon: 'Zap',
-    actionSection: 'convert',
-    subToolId: 'png-to-webp',
-  },
-  {
-    id: 'webp-to-jpg-img',
-    name: 'WebP to JPG Converter',
-    category: 'image-tools',
-    description: 'Convert modern WebP images to universal, universally compatible JPEG format with quality control.',
-    targetKeyword: 'Convert WebP to standard JPG',
-    badge: 'Essential',
-    badgeColor: 'indigo',
-    icon: 'ArrowRight',
-    actionSection: 'convert',
-    subToolId: 'webp-to-jpg',
-  },
-  {
-    id: 'heic-to-jpg-img',
-    name: 'HEIC to JPG Converter',
-    category: 'image-tools',
-    description: 'Convert Apple iPhone & iPad HEIC/HEIF camera photos directly to standard JPG in-browser.',
-    targetKeyword: 'Convert HEIC photos for Windows/Web',
-    badge: 'iPhone',
-    badgeColor: 'rose',
-    icon: 'Zap',
-    actionSection: 'convert',
-    subToolId: 'heic-to-jpg',
-  },
-  {
-    id: 'jpg-to-webp-img',
-    name: 'JPG to WebP Converter',
-    category: 'image-tools',
-    description: 'Optimize heavy JPEG photographs into next-generation WebP web assets with high compression savings.',
-    targetKeyword: 'Optimize JPEG to WebP format',
-    badge: 'Save Size',
-    badgeColor: 'emerald',
-    icon: 'Sparkles',
-    actionSection: 'convert',
-    subToolId: 'jpg-to-webp',
-  },
-  {
-    id: 'png-to-jpg-img',
-    name: 'PNG to JPG Converter',
-    category: 'image-tools',
-    description: 'Convert heavy PNG screenshots into lightweight JPG with clean white background fill.',
-    targetKeyword: 'Convert transparent PNG to solid JPG',
-    badge: 'Fast',
-    badgeColor: 'blue',
-    icon: 'ArrowRight',
-    actionSection: 'convert',
-    subToolId: 'png-to-jpg',
-  },
-  {
-    id: 'jpg-to-png-img',
-    name: 'JPG to PNG Converter',
-    category: 'image-tools',
-    description: 'Convert compressed JPEG into lossless raster PNG format without further lossy artifacts.',
-    targetKeyword: 'Convert JPG to transparent PNG',
-    badge: 'Lossless',
-    badgeColor: 'purple',
-    icon: 'ArrowRight',
-    actionSection: 'convert',
-    subToolId: 'jpg-to-png',
-  },
-  {
-    id: 'avif-to-jpg-img',
-    name: 'AVIF to JPG Converter',
-    category: 'image-tools',
-    description: 'Decode AV1-based AVIF graphics into legacy JPG viewable on all legacy devices and software.',
-    targetKeyword: 'Modern AVIF to legacy JPG format',
-    badge: 'Modern',
-    badgeColor: 'amber',
-    icon: 'Zap',
-    actionSection: 'convert',
-    subToolId: 'avif-to-jpg',
-  },
-  {
-    id: 'svg-to-png-img',
-    name: 'SVG to PNG Converter',
-    category: 'image-tools',
-    description: 'Rasterize vector SVG artwork into high-resolution Retina bitmap PNG with customizable scale.',
-    targetKeyword: 'Rasterize vector graphics',
-    badge: 'Vector',
-    badgeColor: 'indigo',
-    icon: 'Sparkles',
-    actionSection: 'convert',
-    subToolId: 'svg-to-png',
-  },
-  {
     id: 'base64-img',
     name: 'Image to Base64 Converter',
     category: 'image-tools',
@@ -301,6 +206,18 @@ export const ALL_TOOLS: ToolItem[] = [
     subToolId: 'palette',
   },
   {
+    id: 'image-to-text',
+    name: 'Image to Text (OCR)',
+    category: 'image-tools',
+    description: 'Extract editable English & Hindi text from photos, screenshots, and documents locally in your browser.',
+    targetKeyword: 'Extract text from image online / Photo to Text OCR',
+    badge: 'OCR',
+    badgeColor: 'rose',
+    icon: 'FileText',
+    actionSection: 'image-tools',
+    subToolId: 'image-to-text',
+  },
+  {
     id: 'batch-img',
     name: 'Batch Image Processor',
     category: 'image-tools',
@@ -326,7 +243,7 @@ export const ALL_TOOLS: ToolItem[] = [
   },
 
   // ==========================================
-  // PDF TOOLS (7 Tools)
+  // PDF TOOLS (8 Tools)
   // ==========================================
   {
     id: 'merge-pdf',
@@ -356,6 +273,7 @@ export const ALL_TOOLS: ToolItem[] = [
     id: 'pdf-to-jpg',
     name: 'PDF to Image Converter',
     category: 'pdf-tools',
+    secondaryCategories: ['convert'],
     description: 'Convert PDF pages to high-resolution JPG, PNG, or WebP images client-side with custom DPI scale and bulk ZIP download.',
     targetKeyword: 'Convert PDF pages to JPG, PNG, WebP images online',
     badge: 'JPG • PNG • WebP',
@@ -368,6 +286,7 @@ export const ALL_TOOLS: ToolItem[] = [
     id: 'image-to-pdf',
     name: 'Image to PDF Converter',
     category: 'pdf-tools',
+    secondaryCategories: ['convert'],
     description: 'Turn JPG or PNG photos into a single PDF document with custom margins and page orientations.',
     targetKeyword: 'Turn JPG or PNG photos into a single PDF document',
     badge: 'Free & Unlimited',
@@ -523,30 +442,6 @@ export const ALL_TOOLS: ToolItem[] = [
     icon: 'Sparkles',
     actionSection: 'convert',
     subToolId: 'svg-to-png',
-  },
-  {
-    id: 'convert-pdf-jpg',
-    name: 'PDF to JPG Converter',
-    category: 'convert',
-    description: 'Convert PDF pages into clear, high-resolution JPG images with one-click ZIP download.',
-    targetKeyword: 'Convert PDF to high-resolution JPG images',
-    badge: 'High Res',
-    badgeColor: 'amber',
-    icon: 'Zap',
-    actionSection: 'pdf-tools',
-    subToolId: 'pdf-to-jpg',
-  },
-  {
-    id: 'convert-img-pdf',
-    name: 'Image to PDF Converter',
-    category: 'convert',
-    description: 'Turn JPG, PNG, and WebP images into a clean single PDF document for printing and sharing.',
-    targetKeyword: 'Convert JPG PNG to single PDF document',
-    badge: 'Popular',
-    badgeColor: 'rose',
-    icon: 'FilePlus',
-    actionSection: 'pdf-tools',
-    subToolId: 'image-to-pdf',
   },
 
   // ==========================================
@@ -739,6 +634,9 @@ export const TOOL_SEARCH_ALIASES: Record<string, string[]> = {
     'palette', 'color palette', 'eyedropper', 'hex code', 'color picker', 'extract color', 'color extractor',
     'रंग चुनना', 'कलर पैलेट'
   ],
+  'image-to-text': [
+    'image to text', 'ocr', 'extract text', 'photo to text', 'screenshot to text', 'hindi ocr', 'फोटो से टेक्स्ट'
+  ],
   'base64-img': [
     'base64', 'image to base64', 'data uri', 'base64 string', 'html img', 'base64 converter', 'इमेज से बेस64'
   ],
@@ -779,87 +677,31 @@ export const TOOL_SEARCH_ALIASES: Record<string, string[]> = {
     'पीडीएफ से टेक्स्ट', 'टेक्स्ट निकालें'
   ],
 
-  // Format Converters (both id and subToolId keys)
+  // Format Converters (mapped cleanly by canonical subToolId)
   'heic-to-jpg': [
-    'iphone', 'apple', 'heic', 'heif', 'iphone photo', 'ios photo', 'heic to jpg', 'convert heic to jpg', 'heic converter',
-    'आईफोन फोटो', 'हेइक से जेपीजी'
-  ],
-  'heic-to-jpg-img': [
-    'iphone', 'apple', 'heic', 'heif', 'iphone photo', 'ios photo', 'heic to jpg', 'convert heic to jpg', 'heic converter',
-    'आईफोन फोटो', 'हेइक से जेपीजी'
-  ],
-  'convert-heic-jpg': [
     'iphone', 'apple', 'heic', 'heif', 'iphone photo', 'ios photo', 'heic to jpg', 'convert heic to jpg', 'heic converter',
     'आईफोन फोटो', 'हेइक से जेपीजी'
   ],
   'png-to-webp': [
     'webp', 'png', 'transparent', 'lightweight', 'png to webp', 'convert png to webp', 'webp converter', 'पीएनजी से वेबपी'
   ],
-  'png-to-webp-img': [
-    'webp', 'png', 'transparent', 'lightweight', 'png to webp', 'convert png to webp', 'webp converter', 'पीएनजी से वेबपी'
-  ],
-  'convert-png-webp': [
-    'webp', 'png', 'transparent', 'lightweight', 'png to webp', 'convert png to webp', 'webp converter', 'पीएनजी से वेबपी'
-  ],
   'webp-to-jpg': [
-    'webp to jpg', 'webp convert', 'jpg convert', 'convert webp to jpg', 'webp to jpeg', 'वेबपी से जेपीजी'
-  ],
-  'webp-to-jpg-img': [
-    'webp to jpg', 'webp convert', 'jpg convert', 'convert webp to jpg', 'webp to jpeg', 'वेबपी से जेपीजी'
-  ],
-  'convert-webp-jpg': [
     'webp to jpg', 'webp convert', 'jpg convert', 'convert webp to jpg', 'webp to jpeg', 'वेबपी से जेपीजी'
   ],
   'jpg-to-png': [
     'jpg to png', 'jpeg to png', 'convert jpg to png', 'lossless png', 'जेपीजी से पीएनजी'
   ],
-  'jpg-to-png-img': [
-    'jpg to png', 'jpeg to png', 'convert jpg to png', 'lossless png', 'जेपीजी से पीएनजी'
-  ],
-  'convert-jpg-png': [
-    'jpg to png', 'jpeg to png', 'convert jpg to png', 'lossless png', 'जेपीजी से पीएनजी'
-  ],
   'png-to-jpg': [
-    'png to jpg', 'png to jpeg', 'convert png to jpg', 'white background fill', 'पीएनजी से जेपीजी'
-  ],
-  'png-to-jpg-img': [
-    'png to jpg', 'png to jpeg', 'convert png to jpg', 'white background fill', 'पीएनजी से जेपीजी'
-  ],
-  'convert-png-jpg': [
     'png to jpg', 'png to jpeg', 'convert png to jpg', 'white background fill', 'पीएनजी से जेपीजी'
   ],
   'jpg-to-webp': [
     'jpg to webp', 'jpeg to webp', 'convert jpg to webp', 'optimize webp', 'जेपीजी से वेबपी'
   ],
-  'jpg-to-webp-img': [
-    'jpg to webp', 'jpeg to webp', 'convert jpg to webp', 'optimize webp', 'जेपीजी से वेबपी'
-  ],
-  'convert-jpg-webp': [
-    'jpg to webp', 'jpeg to webp', 'convert jpg to webp', 'optimize webp', 'जेपीजी से वेबपी'
-  ],
   'avif-to-jpg': [
-    'avif to jpg', 'convert avif to jpg', 'av1 to jpg', 'avif convert', 'एविफ से जेपीजी'
-  ],
-  'avif-to-jpg-img': [
-    'avif to jpg', 'convert avif to jpg', 'av1 to jpg', 'avif convert', 'एविफ से जेपीजी'
-  ],
-  'convert-avif-jpg': [
     'avif to jpg', 'convert avif to jpg', 'av1 to jpg', 'avif convert', 'एविफ से जेपीजी'
   ],
   'svg-to-png': [
     'svg to png', 'convert svg to png', 'vector to png', 'rasterize svg', 'एसवीजी से पीएनजी'
-  ],
-  'svg-to-png-img': [
-    'svg to png', 'convert svg to png', 'vector to png', 'rasterize svg', 'एसवीजी से पीएनजी'
-  ],
-  'convert-svg-png': [
-    'svg to png', 'convert svg to png', 'vector to png', 'rasterize svg', 'एसवीजी से पीएनजी'
-  ],
-  'convert-pdf-jpg': [
-    'pdf to jpg', 'pdf to photo', 'convert pdf to jpg', 'pdf to image', 'पीडीएफ से जेपीजी'
-  ],
-  'convert-img-pdf': [
-    'image to pdf', 'photo to pdf', 'jpg to pdf', 'png to pdf', 'convert image to pdf', 'फोटो से पीडीएफ'
   ],
 };
 
@@ -882,7 +724,9 @@ export function searchTools(
 ): ToolItem[] {
   let list = tools;
   if (category !== 'all') {
-    list = list.filter((t) => t.category === category);
+    list = list.filter(
+      (t) => t.category === category || Boolean(t.secondaryCategories?.includes(category))
+    );
   }
 
   const cleanQ = query.trim().toLowerCase();

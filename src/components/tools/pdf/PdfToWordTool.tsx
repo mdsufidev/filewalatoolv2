@@ -930,7 +930,7 @@ export const PdfToWordTool: React.FC<PdfToWordToolProps> = ({ onNotify, initialF
       }
 
       if (e.key === 'Enter') {
-        if (!result) {
+        if (!result && !isConverting && !isValidating) {
           e.preventDefault();
           handleExecuteConvertToWord();
           return;
@@ -939,7 +939,7 @@ export const PdfToWordTool: React.FC<PdfToWordToolProps> = ({ onNotify, initialF
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [file, result, handleDownloadDocx, handleExecuteConvertToWord, handleReset, onNotify]);
+  }, [file, result, isConverting, isValidating, handleDownloadDocx, handleExecuteConvertToWord, handleReset, onNotify]);
 
   const isEmpty = !file && !result;
 

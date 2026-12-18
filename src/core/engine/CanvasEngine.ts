@@ -89,7 +89,10 @@ export class CanvasEngine {
    * Safely loads an image from a File, Blob, or URL into an HTMLImageElement,
    * automatically applying EXIF orientation correction so phone camera photos never appear sideways.
    */
-  public static async loadImage(source: File | Blob | string): Promise<HTMLImageElement> {
+  public static async loadImage(
+    source: File | Blob | string,
+    options?: { maxDimension?: number }
+  ): Promise<HTMLImageElement> {
     if (typeof source !== 'string') {
       let processableSource: File | Blob = source;
       const isHeic =
@@ -105,7 +108,7 @@ export class CanvasEngine {
         }
       }
 
-      const oriented = await loadOrientedImage(processableSource);
+      const oriented = await loadOrientedImage(processableSource, options);
       return oriented.img;
     }
 
@@ -176,6 +179,10 @@ export class CanvasEngine {
       }
     }
 
+    const clamped = this.clampDimensions(targetW, targetH);
+    targetW = clamped.width;
+    targetH = clamped.height;
+
     canvas.width = targetW;
     canvas.height = targetH;
 
@@ -183,13 +190,13 @@ export class CanvasEngine {
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
 
-    // Background filling for non-transparent formats
+    // Background filling for non-transparent formats or explicit background fill
     if (isJpegFormat(format) || (backgroundColor && backgroundColor !== 'transparent')) {
       ctx.fillStyle = (!backgroundColor || backgroundColor === 'transparent') ? '#FFFFFF' : backgroundColor;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
 
-    if (fitMode === 'contain' && maintainAspectRatio) {
+    if (fitMode === 'contain') {
       const hRatio = targetW / img.naturalWidth;
       const vRatio = targetH / img.naturalHeight;
       const ratio = Math.min(hRatio, vRatio);
@@ -198,7 +205,7 @@ export class CanvasEngine {
       const drawX = (targetW - drawW) / 2;
       const drawY = (targetH - drawH) / 2;
       ctx.drawImage(img, drawX, drawY, drawW, drawH);
-    } else if (fitMode === 'cover' && maintainAspectRatio) {
+    } else if (fitMode === 'cover') {
       const hRatio = targetW / img.naturalWidth;
       const vRatio = targetH / img.naturalHeight;
       const ratio = Math.max(hRatio, vRatio);
@@ -319,7 +326,7 @@ export class CanvasEngine {
       ctx.fillRect(0, 0, safeW, safeH);
     }
 
-    ctx.drawImage(img, x, y, safeW, safeH, 0, 0, safeW, safeH);
+    ctx.drawImage(img, x, y, width, height, 0, 0, safeW, safeH);
     return this.canvasToBlob(canvas, format, quality);
   }
 
@@ -337,12 +344,16 @@ export class CanvasEngine {
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Canvas context unavailable');
 
+    const srcW = img.naturalWidth || img.width;
+    const srcH = img.naturalHeight || img.height;
     const rads = (angle * Math.PI) / 180;
-    const isQuarterTurn = angle % 180 !== 0;
+    const absCos = Math.abs(Math.cos(rads));
+    const absSin = Math.abs(Math.sin(rads));
 
-    const rawW = isQuarterTurn ? (img.naturalHeight || img.height) : (img.naturalWidth || img.width);
-    const rawH = isQuarterTurn ? (img.naturalWidth || img.width) : (img.naturalHeight || img.height);
+    const rawW = Math.max(1, Math.round(srcW * absCos + srcH * absSin));
+    const rawH = Math.max(1, Math.round(srcW * absSin + srcH * absCos));
     const { width: targetW, height: targetH } = this.clampDimensions(rawW, rawH);
+    const scaleFactor = rawW > 0 ? targetW / rawW : 1;
 
     canvas.width = targetW;
     canvas.height = targetH;
@@ -356,8 +367,8 @@ export class CanvasEngine {
     ctx.rotate(rads);
     ctx.scale(flipHorizontal ? -1 : 1, flipVertical ? -1 : 1);
 
-    const drawW = isQuarterTurn ? targetH : targetW;
-    const drawH = isQuarterTurn ? targetW : targetH;
+    const drawW = srcW * scaleFactor;
+    const drawH = srcH * scaleFactor;
     ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
 
     return this.canvasToBlob(canvas, format, quality);
@@ -380,6 +391,11 @@ export class CanvasEngine {
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Canvas context unavailable');
 
+    if (isJpegFormat(format)) {
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+
     const filterString = [
       `brightness(${filters.brightness}%)`,
       `contrast(${filters.contrast}%)`,
@@ -391,13 +407,8 @@ export class CanvasEngine {
     ].join(' ');
 
     ctx.filter = filterString;
-
-    if (isJpegFormat(format)) {
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-    }
-
     ctx.drawImage(img, 0, 0, targetW, targetH);
+    ctx.filter = 'none';
 
     // Optional unsharp mask / convolution filter
     if (filters.sharpen) {
@@ -502,7 +513,7 @@ export class CanvasEngine {
    * automatically scales down dimensions so the target limit is strictly met.
    */
   public static async compressToTargetSize(
-    img: HTMLImageElement,
+    img: HTMLImageElement | HTMLCanvasElement,
     options: CompressToTargetSizeOptions
   ): Promise<TargetCompressResult> {
     const {
@@ -514,7 +525,9 @@ export class CanvasEngine {
     } = options;
 
     const targetBytes = targetKb * 1024;
-    const clamped = this.clampDimensions(img.naturalWidth || img.width, img.naturalHeight || img.height);
+    const rawW = 'naturalWidth' in img ? img.naturalWidth || img.width : img.width;
+    const rawH = 'naturalHeight' in img ? img.naturalHeight || img.height : img.height;
+    const clamped = this.clampDimensions(rawW, rawH);
     let targetW = clamped.width;
     let targetH = clamped.height;
 
@@ -542,12 +555,13 @@ export class CanvasEngine {
     let bestQuality = 0.75;
     let smallestCandidateBlob: Blob | null = null;
 
-    // Binary search quality
+    // Binary search quality (lossless PNG ignores quality, so test once then resize if needed)
     let low = minQuality;
     let high = maxQuality;
+    const maxIters = format === 'image/png' ? 1 : 7;
 
-    for (let i = 0; i < 7; i++) {
-      const mid = (low + high) / 2;
+    for (let i = 0; i < maxIters; i++) {
+      const mid = format === 'image/png' ? maxQuality : (low + high) / 2;
       const candidate = await render(targetW, targetH, mid);
 
       if (!smallestCandidateBlob || candidate.size < smallestCandidateBlob.size) {

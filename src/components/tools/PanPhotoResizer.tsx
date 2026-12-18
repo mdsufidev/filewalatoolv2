@@ -2,44 +2,29 @@
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
-  Camera,
-  CheckCircle2,
   Download,
   RotateCw,
   ZoomIn,
   ZoomOut,
-  Move,
   RotateCcw,
-  Sparkles,
-  ShieldCheck,
-  AlertCircle,
-  Sliders,
-  FileCheck2,
-  RefreshCw,
-  Info,
-  Maximize2,
   Eye,
   EyeOff,
-  Check,
-  HelpCircle,
-  ChevronDown,
-  Layers,
-  ArrowUp,
-  ArrowDown,
-  ArrowLeft,
-  ArrowRight,
-  FlipHorizontal,
-  Copy,
-  Share2,
-  Keyboard,
+  UploadCloud,
+  FlipHorizontal2,
+  Sparkles,
+  ScanFace,
+  SlidersHorizontal,
+  LayoutGrid,
+  Image as ImageIcon,
 } from 'lucide-react';
-import { Dropzone } from '../ui/Dropzone';
-import { Button } from '../ui/Button';
-import { Slider } from '../ui/Slider';
+import { ImageDropzoneShell } from './common/ImageDropzoneShell';
+import { ImageWorkbenchFrame } from './common/ImageWorkbenchFrame';
+import { WorkbenchHeader } from './common/WorkbenchHeader';
+import { MobileStickyBar } from './common/MobileStickyBar';
+import { SendToToolBar } from './common/SendToToolBar';
 import { useTheme } from '../../core/themeContext';
-import { useLanguage } from '../../core/languageContext';
 import { CanvasEngine } from '../../core/engine/CanvasEngine';
-import { ComplianceProgressBar } from './ComplianceProgressBar';
+import { NeuralFaceEnhancer } from '../../core/engine/NeuralFaceEnhancer';
 import {
   createSafeObjectURL,
   revokeSafeObjectURL,
@@ -53,12 +38,10 @@ import {
 import {
   copyImageToClipboard,
   shareFileOrBlob,
-  isShareSupported,
 } from '../../utils/clipboardAndShare';
 import { GovToolGuideSection } from './gov/GovToolGuideSection';
 import { CyberCafeAiStudio } from './gov/CyberCafeAiStudio';
 import { HumanLoadingOverlay } from '../ui/HumanLoadingOverlay';
-import { SendToToolBar } from './common/SendToToolBar';
 
 export type PhotoPortalPreset = 'protean-197x276' | 'utiitsl-213x213' | 'custom';
 
@@ -71,8 +54,6 @@ interface PhotoPresetConfig {
   minKb: number;
   maxKb: number;
   dpi: number;
-  aspectRatio: number; // width / height
-  description: string;
 }
 
 const PHOTO_PRESETS: Record<PhotoPortalPreset, PhotoPresetConfig> = {
@@ -85,8 +66,6 @@ const PHOTO_PRESETS: Record<PhotoPortalPreset, PhotoPresetConfig> = {
     minKb: 20,
     maxKb: 50,
     dpi: 200,
-    aspectRatio: 197 / 276,
-    description: 'Exact 197 × 276 px (3.5 × 2.5 cm) · 20 KB to 50 KB · 200 DPI JPEG (Government Mandatory)',
   },
   'utiitsl-213x213': {
     id: 'utiitsl-213x213',
@@ -97,8 +76,6 @@ const PHOTO_PRESETS: Record<PhotoPortalPreset, PhotoPresetConfig> = {
     minKb: 15,
     maxKb: 30,
     dpi: 300,
-    aspectRatio: 1,
-    description: 'Exact 213 × 213 px (2.5 × 2.5 cm) · 15 KB to 30 KB · 300 DPI JPEG',
   },
   custom: {
     id: 'custom',
@@ -109,10 +86,16 @@ const PHOTO_PRESETS: Record<PhotoPortalPreset, PhotoPresetConfig> = {
     minKb: 20,
     maxKb: 50,
     dpi: 200,
-    aspectRatio: 197 / 276,
-    description: 'Custom dimensions and strict file size range',
   },
 };
+
+const PHOTO_ACCEPT = 'image/*,.svg,.heic,.heif,.avif,.webp,.bmp,.ico,.gif';
+
+function isValidImageFile(file: File): boolean {
+  if (!file || file.size <= 0) return false;
+  if (file.type.startsWith('image/')) return true;
+  return /\.(jpe?g|png|webp|avif|heic|heif|svg|bmp|gif|ico)$/i.test(file.name);
+}
 
 interface PanPhotoResizerProps {
   onNotify: (title: string, desc?: string, type?: 'success' | 'error' | 'info') => void;
@@ -122,28 +105,45 @@ interface PanPhotoResizerProps {
 export const PanPhotoResizer: React.FC<PanPhotoResizerProps> = ({ onNotify, initialFile }) => {
   const { theme } = useTheme();
   const isDark = theme === 'dark';
-  const { t, language } = useLanguage();
-  const loadedInitialFileRef = useRef<File | null>(null);
 
-  // Selected preset
+  // Selected preset & safe clamped custom config
   const [selectedPreset, setSelectedPreset] = useState<PhotoPortalPreset>('protean-197x276');
   const [customW, setCustomW] = useState<number>(197);
   const [customH, setCustomH] = useState<number>(276);
   const [customMinKb, setCustomMinKb] = useState<number>(20);
   const [customMaxKb, setCustomMaxKb] = useState<number>(50);
   const [customDpi, setCustomDpi] = useState<number>(200);
+  // String drafts prevent annoying jumps to min value while typing/backspacing custom fields
+  const [draftCustom, setDraftCustom] = useState({
+    w: '197',
+    h: '276',
+    minKb: '20',
+    maxKb: '50',
+    dpi: '200',
+  });
+  const [activeTab, setActiveTab] = useState<'portal' | 'background' | 'tone'>('portal');
+  const [aiStudioMounted, setAiStudioMounted] = useState<boolean>(false);
+  const [isAutoFraming, setIsAutoFraming] = useState<boolean>(false);
 
-  // Active configurations
   const activeConfig = PHOTO_PRESETS[selectedPreset];
-  const targetWidth = selectedPreset === 'custom' ? customW : activeConfig.width;
-  const targetHeight = selectedPreset === 'custom' ? customH : activeConfig.height;
-  const targetMinKb = selectedPreset === 'custom' ? customMinKb : activeConfig.minKb;
-  const targetMaxKb = selectedPreset === 'custom' ? customMaxKb : activeConfig.maxKb;
-  const targetDpi = selectedPreset === 'custom' ? customDpi : activeConfig.dpi;
-  const cropAspectRatio = targetWidth / targetHeight;
+  const targetWidth =
+    selectedPreset === 'custom' ? Math.max(32, Math.min(2400, customW || 197)) : activeConfig.width;
+  const targetHeight =
+    selectedPreset === 'custom' ? Math.max(32, Math.min(2400, customH || 276)) : activeConfig.height;
+  const targetMinKb =
+    selectedPreset === 'custom' ? Math.max(5, Math.min(2000, customMinKb || 5)) : activeConfig.minKb;
+  const targetMaxKb =
+    selectedPreset === 'custom'
+      ? Math.max(targetMinKb, Math.min(2500, customMaxKb || targetMinKb))
+      : activeConfig.maxKb;
+  const targetDpi =
+    selectedPreset === 'custom' ? Math.max(72, Math.min(600, customDpi || 200)) : activeConfig.dpi;
+  const cropAspectRatio = targetWidth / Math.max(1, targetHeight);
 
   // Image source state
   const [sourceFile, setSourceFile] = useState<File | null>(null);
+  const [customFilename, setCustomFilename] = useState<string>('pan-photo');
+  const [isCopied, setIsCopied] = useState<boolean>(false);
   const [imageSrc, setImageSrc] = useState<string | null>(null);
   const [imageElement, setImageElement] = useState<HTMLImageElement | null>(null);
   const [rawImageElement, setRawImageElement] = useState<HTMLImageElement | null>(null);
@@ -151,128 +151,212 @@ export const PanPhotoResizer: React.FC<PanPhotoResizerProps> = ({ onNotify, init
     width: 0,
     height: 0,
   });
+  const [isLoadingFile, setIsLoadingFile] = useState<boolean>(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [isWorkspaceDragOver, setIsWorkspaceDragOver] = useState<boolean>(false);
 
   const [studioProcessing, setStudioProcessing] = useState<boolean>(false);
   const [studioStage, setStudioStage] = useState<string>('');
   const [studioProgress, setStudioProgress] = useState<number>(0);
+  const [croppedAiImg, setCroppedAiImg] = useState<HTMLImageElement | null>(null);
+  const [isCropLockedForAi, setIsCropLockedForAi] = useState<boolean>(false);
+  const [hasAiEdits, setHasAiEdits] = useState<boolean>(false);
+  const [isCompilingCrop, setIsCompilingCrop] = useState<boolean>(false);
 
-  const handleStudioProcessedImage = useCallback((processedImg: HTMLImageElement | null) => {
-    if (processedImg) {
-      setImageElement(processedImg);
-      setImageSrc(processedImg.src);
-    } else if (rawImageElement) {
-      setImageElement(rawImageElement);
-      setImageSrc(rawImageElement.src);
-    }
-  }, [rawImageElement]);
+  const croppedAiUrlRef = useRef<string | null>(null);
+  const compileSeqRef = useRef<number>(0);
+  const preLockStateRef = useRef<{
+    pan: { x: number; y: number };
+    zoom: number;
+    rotation: number;
+    flipH: boolean;
+    natSize: { width: number; height: number };
+  } | null>(null);
 
-  // Interactive Viewport State (Zoom, Pan, Rotation, Flip)
+  const handleStudioProcessedImage = useCallback(
+    (processedImg: HTMLImageElement | null) => {
+      if (processedImg) {
+        setHasAiEdits(true);
+        setImageElement(processedImg);
+        setImageSrc(processedImg.src);
+      } else {
+        setHasAiEdits(false);
+        const fallbackImg = croppedAiImg || rawImageElement;
+        if (fallbackImg) {
+          setImageElement(fallbackImg);
+          setImageSrc(fallbackImg.src);
+        }
+      }
+    },
+    [croppedAiImg, rawImageElement]
+  );
+
+  // Interactive Viewport State
   const [zoom, setZoom] = useState<number>(1);
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
-  const [rotation, setRotation] = useState<number>(0); // 0, 90, 180, 270
+  const [rotation, setRotation] = useState<number>(0);
   const [flipH, setFlipH] = useState<boolean>(false);
-  const [isLiveSyncing, setIsLiveSyncing] = useState<boolean>(false);
-
-  // Adjustments
   const [brightness, setBrightness] = useState<number>(100);
   const [contrast, setContrast] = useState<number>(100);
+  const [showGuides, setShowGuides] = useState<boolean>(true);
+  const [showCompressedPreview, setShowCompressedPreview] = useState<boolean>(false);
+  const [isDragging, setIsDragging] = useState<boolean>(false);
+  const [isLiveSyncing, setIsLiveSyncing] = useState<boolean>(false);
 
-  // Viewport Box Dimensions (Strictly proportional to targetWidth / targetHeight)
+  // Viewport Box Dimensions (strictly proportional to targetWidth / targetHeight)
   const BOX_MAX_W = 260;
   const BOX_MAX_H = 320;
   let boxW = BOX_MAX_W;
   let boxH = Math.round(boxW / cropAspectRatio);
   if (boxH > BOX_MAX_H) {
     boxH = BOX_MAX_H;
-    boxW = Math.round(boxH * cropAspectRatio);
+    boxW = Math.max(1, Math.round(boxH * cropAspectRatio));
   }
 
-  // Base rendered image size in viewport (Cover mode so entire frame is filled)
+  // Rotation-aware cover dimensions so Zoom = 1 ALWAYS fills the crop box even at 90°/270°
+  const isSideways = rotation === 90 || rotation === 270;
+  const effNatW = isSideways ? imageNaturalSize.height : imageNaturalSize.width;
+  const effNatH = isSideways ? imageNaturalSize.width : imageNaturalSize.height;
   let baseW = boxW;
   let baseH = boxH;
-  if (imageNaturalSize.width > 0 && imageNaturalSize.height > 0) {
-    const imgAspect = imageNaturalSize.width / imageNaturalSize.height;
-    if (imgAspect > cropAspectRatio) {
-      baseH = boxH;
-      baseW = Math.round(boxH * imgAspect);
-    } else {
-      baseW = boxW;
-      baseH = Math.round(boxW / imgAspect);
-    }
+  if (imageNaturalSize.width > 0 && imageNaturalSize.height > 0 && effNatW > 0 && effNatH > 0) {
+    const coverScale = Math.max(boxW / effNatW, boxH / effNatH);
+    baseW = Math.round(imageNaturalSize.width * coverScale);
+    baseH = Math.round(imageNaturalSize.height * coverScale);
   }
 
-  // Dragging & Interaction state
-  const [isDragging, setIsDragging] = useState<boolean>(false);
-  const [showGuides, setShowGuides] = useState<boolean>(true);
+  // Processing & Results State
+  const [isProcessing, setIsProcessing] = useState<boolean>(false);
+  const [resultBlob, setResultBlob] = useState<Blob | null>(null);
+  const [resultUrl, setResultUrl] = useState<string | null>(null);
+  const [verifiedDpi, setVerifiedDpi] = useState<number | null>(null);
+  const [resultSizeBytes, setResultSizeBytes] = useState<number>(0);
+
+  // Refs
+  const loadedInitialFileRef = useRef<File | null>(null);
+  const replaceInputRef = useRef<HTMLInputElement>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const canvasContainerRef = useRef<HTMLDivElement>(null);
+  const resultUrlRef = useRef<string | null>(null);
+  const sourceUrlRef = useRef<string | null>(null);
+  const loadSeqRef = useRef<number>(0);
+  const processSeqRef = useRef<number>(0);
   const dragStartRef = useRef<{ x: number; y: number; initialPanX: number; initialPanY: number }>({
     x: 0,
     y: 0,
     initialPanX: 0,
     initialPanY: 0,
   });
+  const livePanRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const rafDragRef = useRef<number | null>(null);
+  const dimLayerRef = useRef<HTMLDivElement | null>(null);
+  const cropLayerRef = useRef<HTMLDivElement | null>(null);
   const pinchStartRef = useRef<{ dist: number; zoom: number }>({ dist: 0, zoom: 1 });
-  const viewportRef = useRef<HTMLDivElement>(null);
-  const canvasContainerRef = useRef<HTMLDivElement>(null);
+  const onNotifyRef = useRef(onNotify);
+  onNotifyRef.current = onNotify;
 
-  // Processing state & Results
-  const [isProcessing, setIsProcessing] = useState<boolean>(false);
-  const [resultBlob, setResultBlob] = useState<Blob | null>(null);
-  const [resultUrl, setResultUrl] = useState<string | null>(null);
-  const [verifiedDpi, setVerifiedDpi] = useState<number | null>(null);
-  const [resultSizeBytes, setResultSizeBytes] = useState<number>(0);
-  const [resultQuality, setResultQuality] = useState<number>(0.9);
+  useEffect(() => {
+    livePanRef.current = pan;
+  }, [pan]);
 
-  // FAQ Accordion State
-  const [openFaq, setOpenFaq] = useState<number | null>(null);
-
-  // Cleanup object URLs on unmount or new result
   useEffect(() => {
     return () => {
-      if (resultUrl) {
-        revokeSafeObjectURL(resultUrl);
+      ++loadSeqRef.current;
+      ++compileSeqRef.current;
+      ++processSeqRef.current;
+      if (rafDragRef.current !== null) cancelAnimationFrame(rafDragRef.current);
+      if (resultUrlRef.current) {
+        revokeSafeObjectURL(resultUrlRef.current);
+        resultUrlRef.current = null;
+      }
+      if (sourceUrlRef.current) {
+        revokeSafeObjectURL(sourceUrlRef.current);
+        sourceUrlRef.current = null;
+      }
+      if (croppedAiUrlRef.current) {
+        revokeSafeObjectURL(croppedAiUrlRef.current);
+        croppedAiUrlRef.current = null;
       }
     };
-  }, [resultUrl]);
+  }, []);
 
-  // Load selected image file
+  // Load selected image file (supports HEIC/AVIF/WebP/PNG/JPG cleanly)
   const handleFileSelected = useCallback((files: File[]) => {
     const file = files[0];
     if (!file) return;
 
-    if (!file.type.startsWith('image/')) {
-      onNotify('Invalid File', 'Please upload a valid JPEG, PNG, or WebP photo.', 'error');
+    if (!isValidImageFile(file)) {
+      const msg = 'Please upload a valid JPG, PNG, WebP, or HEIC photo.';
+      setUploadError(msg);
+      onNotifyRef.current('Invalid File', msg, 'error');
       return;
     }
 
-    if (resultUrl) {
-      revokeSafeObjectURL(resultUrl);
-      setResultUrl(null);
-      setResultBlob(null);
+    const loadId = ++loadSeqRef.current;
+    ++compileSeqRef.current;
+    setUploadError(null);
+    setIsLoadingFile(true);
+
+    if (resultUrlRef.current) {
+      revokeSafeObjectURL(resultUrlRef.current);
+      resultUrlRef.current = null;
     }
+    if (croppedAiUrlRef.current) {
+      revokeSafeObjectURL(croppedAiUrlRef.current);
+      croppedAiUrlRef.current = null;
+    }
+    setCroppedAiImg(null);
+    setIsCropLockedForAi(false);
+    setHasAiEdits(false);
+    preLockStateRef.current = null;
+    setResultUrl(null);
+    setResultBlob(null);
+    setShowCompressedPreview(false);
 
-    CanvasEngine.loadImage(file).then((img) => {
-      setImageNaturalSize({ width: img.naturalWidth, height: img.naturalHeight });
-      setImageElement(img);
-      setRawImageElement(img);
-      setImageSrc(img.src);
-      setSourceFile(file);
-      // Reset viewport transforms
-      setZoom(1);
-      setPan({ x: 0, y: 0 });
-      setRotation(0);
-      setBrightness(100);
-      setContrast(100);
-      onNotify(
-        'Photo Loaded',
-        `${file.name} (${img.naturalWidth}×${img.naturalHeight} px) ready for positioning.`,
-        'info'
-      );
-    }).catch(() => {
-      onNotify('Error Loading Image', 'Could not parse the selected image file.', 'error');
-    });
-  }, [resultUrl, onNotify]);
+    // Downscale massive phone photos (12MP-48MP) once on decode to max 1400px so framing & filters stay instant
+    CanvasEngine.loadImage(file, { maxDimension: 1400 })
+      .then((img) => {
+        if (loadId !== loadSeqRef.current) {
+          if (img.src.startsWith('blob:')) revokeSafeObjectURL(img.src);
+          return;
+        }
+        if (sourceUrlRef.current && sourceUrlRef.current !== img.src) {
+          revokeSafeObjectURL(sourceUrlRef.current);
+        }
+        sourceUrlRef.current = img.src.startsWith('blob:') ? img.src : null;
 
-  // Accept initialFile passed from pipeline or global drop
+        setImageNaturalSize({ width: img.naturalWidth, height: img.naturalHeight });
+        setImageElement(img);
+        setRawImageElement(img);
+        setImageSrc(img.src);
+        setSourceFile(file);
+        setCustomFilename(`${file.name.replace(/\.[^/.]+$/, '') || 'pan'}-photo`);
+        setZoom(1);
+        livePanRef.current = { x: 0, y: 0 };
+        setPan({ x: 0, y: 0 });
+        setRotation(0);
+        setFlipH(false);
+        setBrightness(100);
+        setContrast(100);
+        setActiveTab('portal');
+        onNotifyRef.current(
+          'Photo Loaded',
+          `${file.name} (${formatBytes(file.size)}) ready for framing.`,
+          'info'
+        );
+      })
+      .catch(() => {
+        if (loadId !== loadSeqRef.current) return;
+        setUploadError('Could not decode the selected image file.');
+        onNotifyRef.current('Error Loading Image', 'Could not parse the selected image.', 'error');
+      })
+      .finally(() => {
+        if (loadId === loadSeqRef.current) {
+          setIsLoadingFile(false);
+        }
+      });
+  }, []);
+
   useEffect(() => {
     if (initialFile && initialFile !== loadedInitialFileRef.current) {
       loadedInitialFileRef.current = initialFile;
@@ -280,38 +364,294 @@ export const PanPhotoResizer: React.FC<PanPhotoResizerProps> = ({ onNotify, init
     }
   }, [initialFile, handleFileSelected]);
 
-  // Reset transforms
-  const handleResetViewport = useCallback(() => {
-    setZoom(1);
-    setPan({ x: 0, y: 0 });
-    setRotation(0);
-    setFlipH(false);
-    setBrightness(100);
-    setContrast(100);
-  }, []);
-
   const handleCenter = useCallback(() => {
+    livePanRef.current = { x: 0, y: 0 };
     setPan({ x: 0, y: 0 });
   }, []);
-
   const nudge = useCallback((dx: number, dy: number) => {
-    setPan((p) => ({ x: p.x + dx, y: p.y + dy }));
+    setPan((p) => {
+      const next = { x: p.x + dx, y: p.y + dy };
+      livePanRef.current = next;
+      return next;
+    });
   }, []);
-
-  const rotateCCW = useCallback(() => setRotation((prev) => (prev - 90 + 360) % 360), []);
   const rotateCW = useCallback(() => setRotation((prev) => (prev + 90) % 360), []);
   const toggleFlipH = useCallback(() => setFlipH((prev) => !prev), []);
 
-  // Global Clipboard Paste Support (Ctrl+V / Cmd+V)
+  // Unlock cropped AI image and restore raw uncropped photo + previous framing
+  const handleUnlockRawCrop = useCallback(() => {
+    ++compileSeqRef.current;
+    if (croppedAiUrlRef.current) {
+      revokeSafeObjectURL(croppedAiUrlRef.current);
+      croppedAiUrlRef.current = null;
+    }
+    setCroppedAiImg(null);
+    setIsCropLockedForAi(false);
+    setHasAiEdits(false);
+    if (rawImageElement) {
+      setImageElement(rawImageElement);
+      setImageSrc(rawImageElement.src);
+      const saved = preLockStateRef.current;
+      if (saved) {
+        setImageNaturalSize(saved.natSize);
+        setZoom(saved.zoom);
+        livePanRef.current = { ...saved.pan };
+        setPan({ ...saved.pan });
+        setRotation(saved.rotation);
+        setFlipH(saved.flipH);
+      } else {
+        setImageNaturalSize({
+          width: rawImageElement.naturalWidth,
+          height: rawImageElement.naturalHeight,
+        });
+      }
+    }
+    preLockStateRef.current = null;
+  }, [rawImageElement]);
+
+  // Compile currently framed crop at 3x PAN dimensions so White BG & Face Enhance run 3-5x faster
+  const compileCurrentCropForAi = useCallback(async () => {
+    if (!rawImageElement || isCropLockedForAi) return;
+    const seq = ++compileSeqRef.current;
+    setIsCompilingCrop(true);
+
+    try {
+      const rawW = rawImageElement.naturalWidth || rawImageElement.width || 1;
+      const rawH = rawImageElement.naturalHeight || rawImageElement.height || 1;
+      const savedPan = { ...livePanRef.current };
+      const savedZoom = zoom;
+      const savedRot = rotation;
+      const savedFlip = flipH;
+
+      const rawSideways = savedRot === 90 || savedRot === 270;
+      const rawEffW = rawSideways ? rawH : rawW;
+      const rawEffH = rawSideways ? rawW : rawH;
+      const rawCoverScale = Math.max(boxW / rawEffW, boxH / rawEffH);
+      const rawBaseW = Math.round(rawW * rawCoverScale);
+      const rawBaseH = Math.round(rawH * rawCoverScale);
+
+      // Supersampled 3x portrait crop (e.g. 591x828 for Protean, 639x639 for UTIITSL, max 900px)
+      const compileScale = Math.min(3, 900 / Math.max(targetWidth, targetHeight, 1));
+      const compileW = Math.max(targetWidth, Math.round(targetWidth * Math.max(1, compileScale)));
+      const compileH = Math.max(targetHeight, Math.round(targetHeight * Math.max(1, compileScale)));
+
+      const canvas = document.createElement('canvas');
+      canvas.width = compileW;
+      canvas.height = compileH;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Canvas 2D context unavailable');
+
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, compileW, compileH);
+
+      const scale = compileW / boxW;
+      ctx.save();
+      ctx.translate(compileW / 2, compileH / 2);
+      ctx.translate(savedPan.x * scale, savedPan.y * scale);
+      ctx.rotate((savedRot * Math.PI) / 180);
+      ctx.scale(savedZoom * (savedFlip ? -1 : 1), savedZoom);
+      const drawW = rawBaseW * scale;
+      const drawH = rawBaseH * scale;
+      ctx.drawImage(rawImageElement, -drawW / 2, -drawH / 2, drawW, drawH);
+      ctx.restore();
+
+      const cropBlob: Blob = await new Promise((resolve, reject) => {
+        canvas.toBlob(
+          (b) => (b ? resolve(b) : reject(new Error('Failed to compile crop preview'))),
+          'image/png'
+        );
+      });
+      canvas.width = 0;
+      canvas.height = 0;
+
+      if (seq !== compileSeqRef.current) return;
+
+      const url = createSafeObjectURL(cropBlob);
+      const croppedImg = new Image();
+      await new Promise<void>((resolve, reject) => {
+        croppedImg.onload = () => resolve();
+        croppedImg.onerror = () => {
+          revokeSafeObjectURL(url);
+          reject(new Error('Failed to load compiled crop image'));
+        };
+        croppedImg.src = url;
+      });
+
+      if (seq !== compileSeqRef.current) {
+        revokeSafeObjectURL(url);
+        return;
+      }
+
+      if (croppedAiUrlRef.current) {
+        revokeSafeObjectURL(croppedAiUrlRef.current);
+      }
+      croppedAiUrlRef.current = url;
+
+      preLockStateRef.current = {
+        pan: savedPan,
+        zoom: savedZoom,
+        rotation: savedRot,
+        flipH: savedFlip,
+        natSize: { width: rawW, height: rawH },
+      };
+
+      setCroppedAiImg(croppedImg);
+      setIsCropLockedForAi(true);
+      setHasAiEdits(false);
+      setImageNaturalSize({ width: compileW, height: compileH });
+      setImageElement(croppedImg);
+      setImageSrc(url);
+      setZoom(1);
+      livePanRef.current = { x: 0, y: 0 };
+      setPan({ x: 0, y: 0 });
+      setRotation(0);
+      setFlipH(false);
+    } catch {
+      // Non-fatal fallback: AI studio still works cleanly with raw image
+    } finally {
+      if (seq === compileSeqRef.current) {
+        setIsCompilingCrop(false);
+      }
+    }
+  }, [rawImageElement, isCropLockedForAi, zoom, rotation, flipH, boxW, boxH, targetWidth, targetHeight]);
+
+  // 1-Click Auto Face Detection & PAN Oval Alignment (orientation & zoom-range aware)
+  const handleAutoFitFace = useCallback(async () => {
+    const sourceImg = isCropLockedForAi ? imageElement : (rawImageElement || imageElement);
+    if (!sourceImg || isAutoFraming) return;
+    setIsAutoFraming(true);
+    try {
+      const natW = sourceImg.naturalWidth || sourceImg.width || 1;
+      const natH = sourceImg.naturalHeight || sourceImg.height || 1;
+      const effW = isSideways ? natH : natW;
+      const effH = isSideways ? natW : natH;
+
+      // Render oriented preview canvas so detection matches user's current rotation & horizontal flip
+      const detectCanvas = document.createElement('canvas');
+      const detScale = Math.min(1, 800 / Math.max(effW, effH));
+      const detW = Math.max(32, Math.round(effW * detScale));
+      const detH = Math.max(32, Math.round(effH * detScale));
+      detectCanvas.width = detW;
+      detectCanvas.height = detH;
+      const dctx = detectCanvas.getContext('2d');
+      if (dctx) {
+        dctx.save();
+        dctx.translate(detW / 2, detH / 2);
+        dctx.rotate((rotation * Math.PI) / 180);
+        dctx.scale(flipH ? -1 : 1, 1);
+        const drawW = natW * detScale;
+        const drawH = natH * detScale;
+        dctx.drawImage(sourceImg, -drawW / 2, -drawH / 2, drawW, drawH);
+        dctx.restore();
+      }
+
+      let fallbackTimer: number | null = null;
+      let box: ReturnType<typeof NeuralFaceEnhancer.estimateFaceBoundingBox>;
+      try {
+        box = await Promise.race([
+          NeuralFaceEnhancer.detectFaceBox(detectCanvas),
+          new Promise<ReturnType<typeof NeuralFaceEnhancer.estimateFaceBoundingBox>>((resolve) => {
+            fallbackTimer = window.setTimeout(() => {
+              if (detectCanvas.width > 0 && detectCanvas.height > 0) {
+                resolve(NeuralFaceEnhancer.estimateFaceBoundingBox(detectCanvas));
+              } else {
+                resolve({
+                  x: 0,
+                  y: 0,
+                  width: detW,
+                  height: detH,
+                  eyeCenterX: detW / 2,
+                  eyeCenterY: detH * 0.38,
+                  eyeDist: Math.max(16, detW * 0.4),
+                  angleRad: 0,
+                  hasKeypoints: false,
+                });
+              }
+            }, 5500);
+          }),
+        ]);
+      } finally {
+        if (fallbackTimer !== null) {
+          window.clearTimeout(fallbackTimer);
+        }
+        detectCanvas.width = 0;
+        detectCanvas.height = 0;
+      }
+
+      // Scale detected coordinates cleanly back to effective (rotated) image pixel space
+      const eyeCX = ((box.eyeCenterX ?? box.x + box.width / 2) / detW) * effW;
+      const eyeCY = ((box.eyeCenterY ?? box.y + box.height * 0.38) / detH) * effH;
+      const eyeDistPx = ((box.eyeDist ?? box.width * 0.4) / detW) * effW;
+      const faceWPx = (box.width / detW) * effW;
+      const faceHPx = (box.height / detH) * effH;
+
+      const scaleCover = Math.max(boxW / effW, boxH / effH);
+      let rawZoom: number;
+      if (box.hasKeypoints && eyeDistPx > 4) {
+        // Inter-pupillary distance spans ~23.5% of PAN frame width (head oval = ~58% width)
+        rawZoom = (boxW * 0.235) / (eyeDistPx * scaleCover);
+      } else {
+        const zoomByW = faceWPx > 4 ? (boxW * 0.5) / (faceWPx * scaleCover) : 1.15;
+        const zoomByH = faceHPx > 4 ? (boxH * 0.52) / (faceHPx * scaleCover) : 1.15;
+        rawZoom = Math.min(zoomByW, zoomByH);
+      }
+      const nextZoom = Math.min(3.0, Math.max(0.75, parseFloat(rawZoom.toFixed(2))));
+
+      const effCoverW = effW * scaleCover;
+      const effCoverH = effH * scaleCover;
+      const relX = (eyeCX / effW - 0.5) * effCoverW;
+      const relY = (eyeCY / effH - 0.5) * effCoverH;
+
+      // Align eye midpoint horizontally at 0 and vertically to eye-line (37% from top = -0.13 * boxH)
+      let nextX = Math.round(-relX * nextZoom);
+      let nextY = Math.round(-0.13 * boxH - relY * nextZoom);
+
+      if (nextZoom >= 1) {
+        const maxPanX = Math.max(0, Math.round((effCoverW * nextZoom - boxW) / 2));
+        const maxPanY = Math.max(0, Math.round((effCoverH * nextZoom - boxH) / 2));
+        nextX = Math.max(-maxPanX, Math.min(maxPanX, nextX));
+        nextY = Math.max(-maxPanY, Math.min(maxPanY, nextY));
+      }
+
+      setZoom(nextZoom);
+      livePanRef.current = { x: nextX, y: nextY };
+      setPan({ x: nextX, y: nextY });
+      setShowCompressedPreview(false);
+      onNotifyRef.current(
+        'Face Auto-Aligned',
+        box.hasKeypoints
+          ? 'Aligned eyes & head cleanly inside PAN oval guide.'
+          : 'Centered detected face cluster inside PAN oval.',
+        'success'
+      );
+    } catch {
+      onNotifyRef.current('Auto-Align Skipped', 'Drag or zoom manually to frame the face.', 'info');
+    } finally {
+      setIsAutoFraming(false);
+    }
+  }, [isCropLockedForAi, rawImageElement, imageElement, isAutoFraming, isSideways, rotation, flipH, boxW, boxH]);
+
+  const applyTransformToDom = useCallback(
+    (nx: number, ny: number) => {
+      const transform = `translate(${nx}px, ${ny}px) rotate(${rotation}deg) scale(${zoom * (flipH ? -1 : 1)}, ${zoom})`;
+      if (dimLayerRef.current) dimLayerRef.current.style.transform = transform;
+      if (cropLayerRef.current) cropLayerRef.current.style.transform = transform;
+    },
+    [rotation, zoom, flipH]
+  );
+
+  // Clipboard Paste (Ctrl+V)
   useEffect(() => {
     const handlePaste = (e: ClipboardEvent) => {
       const items = e.clipboardData?.items;
       if (!items) return;
       for (let i = 0; i < items.length; i++) {
         if (items[i].type.startsWith('image/')) {
-          const file = items[i].getAsFile();
-          if (file) {
-            handleFileSelected([file]);
+          const f = items[i].getAsFile();
+          if (f) {
+            handleFileSelected([f]);
             break;
           }
         }
@@ -321,41 +661,16 @@ export const PanPhotoResizer: React.FC<PanPhotoResizerProps> = ({ onNotify, init
     return () => window.removeEventListener('paste', handlePaste);
   }, [handleFileSelected]);
 
-  // Global Keyboard Shortcuts for Zoom: '=' / '+' to Zoom In, '-' to Zoom Out, '0' to Reset
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement ||
-        (e.target as HTMLElement)?.isContentEditable
-      ) {
-        return;
-      }
-      if (e.key === '=' || e.key === '+' || e.code === 'NumpadAdd' || e.code === 'Equal') {
-        e.preventDefault();
-        setZoom((prev) => Math.min(3.5, parseFloat((prev + 0.1).toFixed(2))));
-      } else if (e.key === '-' || e.key === '_' || e.code === 'NumpadSubtract' || e.code === 'Minus') {
-        e.preventDefault();
-        setZoom((prev) => Math.max(0.6, parseFloat((prev - 0.1).toFixed(2))));
-      } else if (e.key === '0' || e.key === '/') {
-        e.preventDefault();
-        setZoom(1);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
-
-  // Ultra-Smooth Pointer Capture Dragging Handlers
+  // Pointer Drag Handlers — updates DOM transforms at 60 FPS without re-rendering React tree mid-drag
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!imageElement) return;
+    if (!imageElement || showCompressedPreview) return;
     (e.currentTarget as HTMLDivElement).setPointerCapture(e.pointerId);
     setIsDragging(true);
     dragStartRef.current = {
       x: e.clientX,
       y: e.clientY,
-      initialPanX: pan.x,
-      initialPanY: pan.y,
+      initialPanX: livePanRef.current.x,
+      initialPanY: livePanRef.current.y,
     };
   };
 
@@ -363,47 +678,57 @@ export const PanPhotoResizer: React.FC<PanPhotoResizerProps> = ({ onNotify, init
     if (!isDragging) return;
     const dx = e.clientX - dragStartRef.current.x;
     const dy = e.clientY - dragStartRef.current.y;
-    setPan({
-      x: Math.round(dragStartRef.current.initialPanX + dx),
-      y: Math.round(dragStartRef.current.initialPanY + dy),
+    const nx = Math.round(dragStartRef.current.initialPanX + dx);
+    const ny = Math.round(dragStartRef.current.initialPanY + dy);
+    livePanRef.current = { x: nx, y: ny };
+    if (rafDragRef.current !== null) cancelAnimationFrame(rafDragRef.current);
+    rafDragRef.current = requestAnimationFrame(() => {
+      applyTransformToDom(nx, ny);
     });
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isDragging) return;
     try {
       (e.currentTarget as HTMLDivElement).releasePointerCapture(e.pointerId);
-    } catch {}
+    } catch {
+      // ignore
+    }
+    if (rafDragRef.current !== null) {
+      cancelAnimationFrame(rafDragRef.current);
+      rafDragRef.current = null;
+    }
     setIsDragging(false);
+    setPan({ ...livePanRef.current });
   };
 
-  // Native non-passive wheel listener: strictly prevents page scrolling while zooming on canvas
+  // Native Wheel Zoom inside crop viewport
   useEffect(() => {
     const el = canvasContainerRef.current;
-    if (!el) return;
+    if (!el || showCompressedPreview) return;
 
     const handleNativeWheel = (e: WheelEvent) => {
       e.preventDefault();
       e.stopPropagation();
-      const zoomDelta = e.deltaY < 0 ? 0.08 : -0.08;
-      setZoom((prev) => Math.min(4, Math.max(0.6, parseFloat((prev + zoomDelta).toFixed(2)))));
+      const delta = e.deltaY < 0 ? 0.08 : -0.08;
+      setZoom((prev) => Math.min(3.5, Math.max(0.6, parseFloat((prev + delta).toFixed(2)))));
     };
 
     el.addEventListener('wheel', handleNativeWheel, { passive: false });
-    return () => {
-      el.removeEventListener('wheel', handleNativeWheel);
-    };
-  }, [imageSrc, imageElement]);
+    return () => el.removeEventListener('wheel', handleNativeWheel);
+  }, [imageSrc, imageElement, showCompressedPreview]);
 
-  // Touch handlers for mobile pan & 2-finger pinch
+  // Touch pinch/pan handlers (zero React re-renders during single-finger pan)
   const handleTouchStart = (e: React.TouchEvent) => {
+    if (showCompressedPreview) return;
     if (e.touches.length === 1) {
-      const touch = e.touches[0];
+      const t = e.touches[0];
       setIsDragging(true);
       dragStartRef.current = {
-        x: touch.clientX,
-        y: touch.clientY,
-        initialPanX: pan.x,
-        initialPanY: pan.y,
+        x: t.clientX,
+        y: t.clientY,
+        initialPanX: livePanRef.current.x,
+        initialPanY: livePanRef.current.y,
       };
     } else if (e.touches.length === 2) {
       setIsDragging(false);
@@ -416,13 +741,15 @@ export const PanPhotoResizer: React.FC<PanPhotoResizerProps> = ({ onNotify, init
   };
 
   const handleTouchMove = (e: React.TouchEvent) => {
+    if (showCompressedPreview) return;
     if (e.touches.length === 1 && isDragging) {
-      const touch = e.touches[0];
-      const dx = touch.clientX - dragStartRef.current.x;
-      const dy = touch.clientY - dragStartRef.current.y;
-      setPan({
-        x: Math.round(dragStartRef.current.initialPanX + dx),
-        y: Math.round(dragStartRef.current.initialPanY + dy),
+      const t = e.touches[0];
+      const nx = Math.round(dragStartRef.current.initialPanX + (t.clientX - dragStartRef.current.x));
+      const ny = Math.round(dragStartRef.current.initialPanY + (t.clientY - dragStartRef.current.y));
+      livePanRef.current = { x: nx, y: ny };
+      if (rafDragRef.current !== null) cancelAnimationFrame(rafDragRef.current);
+      rafDragRef.current = requestAnimationFrame(() => {
+        applyTransformToDom(nx, ny);
       });
     } else if (e.touches.length === 2 && pinchStartRef.current.dist > 0) {
       const dist = Math.hypot(
@@ -435,63 +762,52 @@ export const PanPhotoResizer: React.FC<PanPhotoResizerProps> = ({ onNotify, init
   };
 
   const handleTouchEnd = () => {
+    if (rafDragRef.current !== null) {
+      cancelAnimationFrame(rafDragRef.current);
+      rafDragRef.current = null;
+    }
+    if (isDragging) {
+      setPan({ ...livePanRef.current });
+    }
     setIsDragging(false);
     pinchStartRef.current = { dist: 0, zoom: 1 };
   };
 
-  // Process & Generate Portal Compliant Photo (100% Exact Parity)
+  // Race-Condition-Safe Canvas Export + JFIF Binary Compression
   const handleProcessPhoto = useCallback(
     async (options?: { silent?: boolean }) => {
-      if (!imageElement || !viewportRef.current) return;
-      if (options?.silent) {
-        setIsLiveSyncing(true);
-      } else {
-        setIsProcessing(true);
-      }
+      if (!imageElement) return;
+      const seq = ++processSeqRef.current;
+
+      if (options?.silent) setIsLiveSyncing(true);
+      else setIsProcessing(true);
 
       try {
-        // 1. Create target dimension canvas
         const canvas = document.createElement('canvas');
         canvas.width = targetWidth;
         canvas.height = targetHeight;
         const ctx = canvas.getContext('2d');
         if (!ctx) throw new Error('Could not initialize canvas context');
 
-        // Enable high-quality smoothing
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = 'high';
-
-        // Fill pure white background (Government standard: no transparent or gray borders)
         ctx.fillStyle = '#FFFFFF';
         ctx.fillRect(0, 0, targetWidth, targetHeight);
 
-        // Exact scale ratio mapping viewport coordinates to target canvas
         const scale = targetWidth / boxW;
-
-        // Apply brightness/contrast filter
         ctx.filter = `brightness(${brightness}%) contrast(${contrast}%)`;
 
-        // Transform matrix mapping viewport positioning to target canvas
         ctx.save();
-        // Center canvas origin
         ctx.translate(targetWidth / 2, targetHeight / 2);
-        // Pan offset scaled to target dimensions
         ctx.translate(pan.x * scale, pan.y * scale);
-        // Rotation
         ctx.rotate((rotation * Math.PI) / 180);
-        // Zoom and horizontal flip
         ctx.scale(zoom * (flipH ? -1 : 1), zoom);
-
-        // Draw centered matching viewport base dimensions scaled up
         const drawW = baseW * scale;
         const drawH = baseH * scale;
         ctx.drawImage(imageElement, -drawW / 2, -drawH / 2, drawW, drawH);
         ctx.restore();
-
-        // Reset filter
         ctx.filter = 'none';
 
-        // 2. Binary search compression & 200 DPI embedding
         const compressionResult = await compressCanvasToPortalSpecs(canvas, {
           minKb: targetMinKb,
           maxKb: targetMaxKb,
@@ -500,34 +816,37 @@ export const PanPhotoResizer: React.FC<PanPhotoResizerProps> = ({ onNotify, init
         canvas.width = 0;
         canvas.height = 0;
 
-        // Verify embedded DPI directly from output binary
+        if (seq !== processSeqRef.current) return;
+
         const dpiInfo = await readJpegDpi(compressionResult.blob);
+        if (seq !== processSeqRef.current) return;
         const verified = dpiInfo ? dpiInfo.dpiX : targetDpi;
 
-        if (resultUrl) revokeSafeObjectURL(resultUrl);
         const outUrl = createSafeObjectURL(compressionResult.blob);
+        if (resultUrlRef.current) revokeSafeObjectURL(resultUrlRef.current);
+        resultUrlRef.current = outUrl;
 
         setResultBlob(compressionResult.blob);
         setResultUrl(outUrl);
         setResultSizeBytes(compressionResult.sizeBytes);
         setVerifiedDpi(verified);
-        setResultQuality(compressionResult.quality);
 
         if (!options?.silent) {
-          onNotify(
-            'Government Compliant Photo Ready!',
-            `Size: ${formatBytes(compressionResult.sizeBytes)} · Dimensions: ${targetWidth}×${targetHeight} px · DPI: ${verified}`,
+          onNotifyRef.current(
+            'Compliant Photo Ready!',
+            `Size: ${formatBytes(compressionResult.sizeBytes)} · ${targetWidth}×${targetHeight} px · ${verified} DPI`,
             'success'
           );
         }
       } catch (err: any) {
-        console.error(err);
-        if (!options?.silent) {
-          onNotify('Processing Error', err?.message || 'Could not resize photo', 'error');
+        if (seq === processSeqRef.current && !options?.silent) {
+          onNotifyRef.current('Processing Error', err?.message || 'Could not resize photo', 'error');
         }
       } finally {
-        setIsProcessing(false);
-        setIsLiveSyncing(false);
+        if (seq === processSeqRef.current) {
+          setIsProcessing(false);
+          setIsLiveSyncing(false);
+        }
       }
     },
     [
@@ -547,181 +866,154 @@ export const PanPhotoResizer: React.FC<PanPhotoResizerProps> = ({ onNotify, init
       targetMinKb,
       targetMaxKb,
       targetDpi,
-      resultUrl,
-      onNotify,
     ]
   );
 
-  // Auto-sync Live Portal Validation in real-time as viewport adjusts
+  // Live Portal Validation sync — pauses during active pointer drag so framing stays 60 FPS
   useEffect(() => {
-    if (!imageElement) return;
-    const timer = setTimeout(() => {
-      handleProcessPhoto({ silent: true });
-    }, 120);
-    return () => clearTimeout(timer);
-  }, [
-    imageElement,
-    pan.x,
-    pan.y,
-    zoom,
-    rotation,
-    flipH,
-    brightness,
-    contrast,
-    targetWidth,
-    targetHeight,
-    targetDpi,
-    targetMinKb,
-    targetMaxKb,
-    selectedPreset,
-  ]);
+    if (!imageElement || isDragging) return;
+    const timer = window.setTimeout(() => {
+      void handleProcessPhoto({ silent: true });
+    }, 280);
+    return () => window.clearTimeout(timer);
+  }, [imageElement, isDragging, handleProcessPhoto]);
 
-  // Trigger Download
   const handleDownload = useCallback(() => {
     if (!resultBlob) return;
-    const cleanName = sourceFile
-      ? sourceFile.name.replace(/\.[^/.]+$/, '')
-      : 'pan-photo';
-    const filename = `${cleanName}-${targetWidth}x${targetHeight}-${targetDpi}dpi.jpg`;
+    const cleanName = customFilename.trim() || (sourceFile ? sourceFile.name.replace(/\.[^/.]+$/, '') : 'pan-photo');
+    const filename = cleanName.toLowerCase().endsWith('.jpg') ? cleanName : `${cleanName}.jpg`;
     triggerFileDownload(resultBlob, filename);
-    onNotify('Download Started', `Saved ${filename}`, 'success');
-  }, [resultBlob, sourceFile, targetWidth, targetHeight, targetDpi, onNotify]);
+    onNotifyRef.current('Download Started', `Saved ${filename}`, 'success');
+  }, [resultBlob, customFilename, sourceFile]);
 
   const handleCopyImage = useCallback(async () => {
     if (!resultBlob) return;
     const res = await copyImageToClipboard(resultBlob, { width: targetWidth, height: targetHeight });
     if (res.success) {
-      onNotify('Copied to Clipboard', 'PAN compliant photo copied as PNG!', 'success');
+      setIsCopied(true);
+      window.setTimeout(() => setIsCopied(false), 1500);
+      onNotifyRef.current('Copied to Clipboard', 'PAN compliant photo copied.', 'success');
     } else {
-      onNotify('Copy Failed', res.error || 'Clipboard copy not supported in this browser', 'error');
+      onNotifyRef.current('Copy Failed', res.error || 'Clipboard copy unsupported.', 'error');
     }
-  }, [resultBlob, targetWidth, targetHeight, onNotify]);
+  }, [resultBlob, targetWidth, targetHeight]);
 
   const handleShareImage = useCallback(async () => {
     if (!resultBlob) return;
-    const cleanName = sourceFile
-      ? sourceFile.name.replace(/\.[^/.]+$/, '')
-      : 'pan-photo';
+    const cleanName = sourceFile ? sourceFile.name.replace(/\.[^/.]+$/, '') : 'pan-photo';
     const filename = `${cleanName}-${targetWidth}x${targetHeight}.jpg`;
     const shared = await shareFileOrBlob({
       blob: resultBlob,
       filename,
       title: 'PAN Card Photo',
-      text: `PAN Card Photo (${targetWidth}×${targetHeight}px, ${formatBytes(resultSizeBytes)}) via FileWala`,
+      text: `PAN Photo (${targetWidth}×${targetHeight}px, ${formatBytes(resultSizeBytes)})`,
     });
     if (shared.shared) {
-      onNotify('Shared Successfully', '', 'success');
+      onNotifyRef.current('Shared Successfully', '', 'success');
     }
-  }, [resultBlob, sourceFile, targetWidth, targetHeight, resultSizeBytes, onNotify]);
-
-  const isSizeCompliant =
-    resultSizeBytes >= targetMinKb * 1024 && resultSizeBytes <= targetMaxKb * 1024;
-
-  const currentStep = !imageElement ? 1 : !resultBlob ? 2 : 3;
+  }, [resultBlob, sourceFile, targetWidth, targetHeight, resultSizeBytes]);
 
   const handleResetFile = useCallback(() => {
-    if (resultUrl) revokeSafeObjectURL(resultUrl);
+    ++loadSeqRef.current;
+    ++compileSeqRef.current;
+    ++processSeqRef.current;
+    if (resultUrlRef.current) {
+      revokeSafeObjectURL(resultUrlRef.current);
+      resultUrlRef.current = null;
+    }
+    if (sourceUrlRef.current) {
+      revokeSafeObjectURL(sourceUrlRef.current);
+      sourceUrlRef.current = null;
+    }
+    if (croppedAiUrlRef.current) {
+      revokeSafeObjectURL(croppedAiUrlRef.current);
+      croppedAiUrlRef.current = null;
+    }
+    setCroppedAiImg(null);
+    setIsCropLockedForAi(false);
+    setHasAiEdits(false);
+    preLockStateRef.current = null;
     setResultUrl(null);
     setResultBlob(null);
     setImageElement(null);
     setRawImageElement(null);
     setImageSrc(null);
     setSourceFile(null);
-  }, [resultUrl]);
+    setShowCompressedPreview(false);
+    setActiveTab('portal');
+    setUploadError(null);
+    if (replaceInputRef.current) replaceInputRef.current.value = '';
+  }, []);
 
-  const handleReAdjust = useCallback(() => {
-    if (resultUrl) revokeSafeObjectURL(resultUrl);
-    setResultUrl(null);
-    setResultBlob(null);
-  }, [resultUrl]);
+  // Strict Real Portal Compliance Checks
+  const isSizeCompliant =
+    Boolean(resultBlob) &&
+    resultSizeBytes >= targetMinKb * 1024 &&
+    resultSizeBytes <= targetMaxKb * 1024;
+  const isDpiCompliant =
+    Boolean(resultBlob) && Math.abs((verifiedDpi || targetDpi) - targetDpi) <= 1;
+  const isAllCompliant = isSizeCompliant && isDpiCompliant;
 
-  // Global Zero-Latency Keyboard Engine
+  // Global Keyboard Shortcuts (safely skips inputs, buttons, and links!)
   useEffect(() => {
     const onWindowKeyDown = (e: KeyboardEvent) => {
-      // Don't intercept when user is typing in form inputs
-      const targetTag = (e.target as HTMLElement)?.tagName?.toLowerCase();
-      if (targetTag === 'input' || targetTag === 'textarea' || targetTag === 'select') return;
+      const el = e.target as HTMLElement | null;
+      const tag = el?.tagName?.toLowerCase();
+      if (
+        tag === 'input' ||
+        tag === 'textarea' ||
+        tag === 'select' ||
+        tag === 'button' ||
+        tag === 'a' ||
+        el?.isContentEditable
+      ) {
+        return;
+      }
 
-      // Global Presets: 1, 2, 3
       if (e.key === '1') {
         e.preventDefault();
         setSelectedPreset('protean-197x276');
-        onNotify('Preset: Protean (NSDL)', '197×276 px · 20–50 KB · 200 DPI', 'info');
         return;
       }
       if (e.key === '2') {
         e.preventDefault();
         setSelectedPreset('utiitsl-213x213');
-        onNotify('Preset: UTIITSL', '213×213 px · 15–30 KB · 300 DPI', 'info');
         return;
       }
       if (e.key === '3') {
         e.preventDefault();
         setSelectedPreset('custom');
-        onNotify('Preset: Custom Dimensions', 'Configure custom dimensions', 'info');
         return;
       }
 
-      // If no image is loaded yet, only preset keys can be pressed
       if (!imageElement) return;
 
-      // Download: D or Ctrl+S / Cmd+S
-      if (e.key === 'd' || e.key === 'D' || ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S'))) {
+      if (e.key === 'd' || e.key === 'D' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's')) {
         e.preventDefault();
-        if (resultBlob) {
-          handleDownload();
-        } else {
-          handleProcessPhoto();
-        }
+        if (resultBlob) handleDownload();
         return;
       }
-
-      // Copy: C or Ctrl+C / Cmd+C (without selection)
-      if ((e.key === 'c' || e.key === 'C') && !e.ctrlKey && !e.metaKey) {
-        if (resultBlob) {
-          e.preventDefault();
-          handleCopyImage();
-          return;
-        }
-      }
-
-      // Process / Format: Enter or Space
-      if (e.key === 'Enter' || e.key === ' ') {
+      if ((e.key === 'c' || e.key === 'C') && !e.ctrlKey && !e.metaKey && resultBlob) {
         e.preventDefault();
-        handleProcessPhoto();
+        void handleCopyImage();
         return;
       }
-
-      // Reset / New: N or Esc
-      if (e.key === 'n' || e.key === 'N' || e.key === 'Escape') {
-        e.preventDefault();
-        handleResetFile();
-        onNotify('Reset', 'Cleared image and reset viewport.', 'info');
-        return;
-      }
-
-      // Rotate: T
       if (e.key === 't' || e.key === 'T') {
         e.preventDefault();
         rotateCW();
         return;
       }
-
-      // Flip: H
       if (e.key === 'h' || e.key === 'H') {
         e.preventDefault();
         toggleFlipH();
         return;
       }
-
-      // Biometric guides toggle: G
       if (e.key === 'g' || e.key === 'G') {
         e.preventDefault();
         setShowGuides((prev) => !prev);
         return;
       }
 
-      // Pan & Zoom
       const step = e.shiftKey ? 10 : 2;
       if (e.key === 'ArrowLeft') {
         e.preventDefault();
@@ -735,460 +1027,803 @@ export const PanPhotoResizer: React.FC<PanPhotoResizerProps> = ({ onNotify, init
       } else if (e.key === 'ArrowDown') {
         e.preventDefault();
         nudge(0, step);
-      } else if (e.key === '+' || e.key === '=') {
+      } else if (e.key === '+' || e.key === '=' || e.code === 'NumpadAdd') {
         e.preventDefault();
-        setZoom((prev) => Math.min(3.5, parseFloat((prev + 0.05).toFixed(2))));
-      } else if (e.key === '-' || e.key === '_') {
+        setZoom((prev) => Math.min(3.5, parseFloat((prev + 0.08).toFixed(2))));
+      } else if (e.key === '-' || e.key === '_' || e.code === 'NumpadSubtract') {
         e.preventDefault();
-        setZoom((prev) => Math.max(0.6, parseFloat((prev - 0.05).toFixed(2))));
+        setZoom((prev) => Math.max(0.6, parseFloat((prev - 0.08).toFixed(2))));
+      } else if (e.key === '0') {
+        e.preventDefault();
+        setZoom(1);
       }
     };
 
     window.addEventListener('keydown', onWindowKeyDown);
     return () => window.removeEventListener('keydown', onWindowKeyDown);
-  }, [
-    imageElement,
-    resultBlob,
-    handleDownload,
-    handleCopyImage,
-    handleProcessPhoto,
-    handleResetFile,
-    rotateCW,
-    toggleFlipH,
-    nudge,
-    onNotify,
-  ]);
+  }, [imageElement, resultBlob, handleDownload, handleCopyImage, rotateCW, toggleFlipH, nudge]);
 
-  /* -------------------------------------------------------------
-     RENDER: EMPTY STATE (CLEAN, DIRECT DROPZONE, NO BOX-IN-BOX)
-  ------------------------------------------------------------- */
-  if (!imageElement) {
-    return (
-      <div className="w-full max-w-6xl mx-auto space-y-3 sm:space-y-3.5 animate-in fade-in duration-200 select-none">
-        <div className="text-center">
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
-            PAN Photo Resizer &amp; DPI Formatter
-          </h1>
-          <p className="sr-only">
-            Crop, resize, and align photos with exact NSDL &amp; UTIITSL dimensions, 20–50 KB size, and 200/300 DPI.
-          </p>
-        </div>
-
-        <div className="max-w-[700px] mx-auto">
-          <Dropzone
-            accept="image/jpeg,image/png,image/webp,image/jpg"
-            onFilesSelected={handleFileSelected}
-            title="Drop photo here or browse"
-            description="Drag & drop or click to browse. Auto-formats to official portal specs."
-          />
-        </div>
-
-        <GovToolGuideSection toolId="pan-photo-resize" />
-      </div>
-    );
-  }
-
-  /* -------------------------------------------------------------
-     RENDER: ACTIVE WORKSPACE (PHOTO LOADED & READY)
-  ------------------------------------------------------------- */
   return (
-    <div className="w-full max-w-6xl mx-auto space-y-2 sm:space-y-2.5 animate-in fade-in duration-200 select-none">
-      {/* Top Inline Hero Row */}
-      <div className="flex items-center justify-between gap-2 px-1 py-0.5">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-zinc-100 truncate">
-            PAN Photo Resizer
-          </span>
-          {/* Preset switch pills */}
-          <div className="hidden sm:flex items-center gap-1">
-            {(Object.keys(PHOTO_PRESETS) as PhotoPortalPreset[]).map((key) => {
-              const preset = PHOTO_PRESETS[key];
-              const isSelected = selectedPreset === key;
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setSelectedPreset(key)}
-                  className={`px-2 py-0.5 rounded text-[10px] font-mono transition-colors cursor-pointer ${
-                    isSelected
-                      ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 font-semibold'
-                      : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 hover:text-zinc-900 dark:hover:text-white'
-                  }`}
-                >
-                  {preset.width}×{preset.height}
-                </button>
-              );
-            })}
-          </div>
-          <span className="text-[10px] font-mono text-zinc-400 hidden md:inline-block truncate max-w-[120px]">
-            {sourceFile?.name}
-          </span>
-        </div>
+    <div
+      className="relative w-full max-w-6xl mx-auto space-y-2 sm:space-y-2.5 animate-in fade-in duration-200 select-none pb-20 lg:pb-0"
+      onDragOver={(e) => {
+        if (!imageElement) return;
+        if (!e.dataTransfer.types || !e.dataTransfer.types.includes('Files')) return;
+        e.preventDefault();
+        e.stopPropagation();
+        setIsWorkspaceDragOver(true);
+      }}
+      onDragLeave={(e) => {
+        if (!imageElement) return;
+        e.preventDefault();
+        if (e.currentTarget === e.target) setIsWorkspaceDragOver(false);
+      }}
+      onDrop={(e) => {
+        if (!imageElement) return;
+        e.preventDefault();
+        e.stopPropagation();
+        setIsWorkspaceDragOver(false);
+        if (e.dataTransfer.files?.length) {
+          handleFileSelected(Array.from(e.dataTransfer.files));
+        }
+      }}
+    >
+      <input
+        ref={replaceInputRef}
+        type="file"
+        accept={PHOTO_ACCEPT}
+        className="hidden"
+        onChange={(e) => {
+          if (e.target.files?.length) {
+            handleFileSelected(Array.from(e.target.files));
+          }
+          e.target.value = '';
+        }}
+      />
 
-        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-          {/* Live Compliance Pill */}
-          <div className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-medium border bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400">
-            <CheckCircle2 className="w-3 h-3" />
-            <span>
-              {resultBlob
-                ? `✓ ${formatBytes(resultSizeBytes)} · ${verifiedDpi || targetDpi} DPI`
-                : `${targetWidth}×${targetHeight}px · ${targetDpi} DPI`}
+      {isWorkspaceDragOver && imageElement && (
+        <div className="fixed inset-0 z-50 bg-zinc-950/60 backdrop-blur-xs flex items-center justify-center pointer-events-none">
+          <div className="px-6 py-4 rounded-2xl bg-white dark:bg-zinc-900 border-2 border-dashed border-red-500 shadow-xl flex items-center gap-3">
+            <UploadCloud className="w-6 h-6 text-red-500" />
+            <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+              Drop photo to replace
             </span>
           </div>
-
-          <button
-            onClick={handleResetFile}
-            className="inline-flex items-center gap-1 py-1 px-2 rounded-lg text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
-          >
-            <RefreshCw className="w-3 h-3" />
-            <span>New</span>
-          </button>
         </div>
-      </div>
+      )}
 
-      {/* Viewport & Controls Grid - Equal Height */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4 items-stretch">
-        {/* Left Column: Interactive Crop Viewport (lg:col-span-7 xl:col-span-8) */}
-        <div className="lg:col-span-7 xl:col-span-8 flex flex-col h-full space-y-2">
-          {/* Studio Canvas Viewport */}
-          <div
-            ref={canvasContainerRef}
-            tabIndex={0}
-            className="relative overflow-hidden rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-100/70 dark:bg-zinc-950/70 flex items-center justify-center select-none cursor-grab active:cursor-grabbing focus:outline-none transition-colors touch-none h-[380px] sm:h-[430px] lg:h-[480px] xl:h-[510px] flex-1 min-h-[360px] sm:min-h-[400px] lg:min-h-[460px] xl:min-h-[490px]"
-            style={{
-              backgroundImage: isDark
-                ? 'radial-gradient(circle, rgba(255,255,255,0.06) 1px, transparent 1px)'
-                : 'radial-gradient(circle, rgba(0,0,0,0.07) 1px, transparent 1px)',
-              backgroundSize: '16px 16px',
-            }}
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
-            onPointerCancel={handlePointerUp}
-            onTouchStart={handleTouchStart}
-            onTouchMove={handleTouchMove}
-            onTouchEnd={handleTouchEnd}
-          >
-            {/* Fixed Aspect Ratio Crop Box */}
-            <div
-              ref={viewportRef}
-              className="relative overflow-hidden border-2 border-zinc-900/90 dark:border-white rounded-xs shadow-xl bg-[linear-gradient(45deg,#e4e4e7_25%,transparent_25%),linear-gradient(-45deg,#e4e4e7_25%,transparent_25%),linear-gradient(45deg,transparent_75%,#e4e4e7_75%),linear-gradient(-45deg,transparent_75%,#e4e4e7_75%)] bg-[size:12px_12px] bg-[position:0_0,0_6px,6px_-6px,-6px_0] bg-white dark:bg-zinc-900 pointer-events-none ring-4 ring-zinc-950/5 dark:ring-white/10"
-              style={{
-                width: `${boxW}px`,
-                height: `${boxH}px`,
-              }}
-            >
-              {/* Studio AI Loading Overlay */}
-              {studioProcessing && (
-                <HumanLoadingOverlay
-                  stage={studioStage}
-                  percent={studioProgress}
-                  accentColor="rose"
-                />
-              )}
+      {!imageElement ? (
+        <div className="space-y-4">
+          <ImageDropzoneShell
+            title="PAN Photo Resizer & DPI Formatter"
+            srSubtitle="Crop, resize, and align photos with exact NSDL & UTIITSL dimensions, 20–50 KB size, and 200/300 DPI."
+            ariaLabel="Drop photo or click to browse"
+            accept={PHOTO_ACCEPT}
+            isBusy={isLoadingFile}
+            errorMessage={uploadError}
+            isDark={isDark}
+            onFilesSelected={handleFileSelected}
+          />
+          <GovToolGuideSection toolId="pan-photo-resize" />
+        </div>
+      ) : (
+        <>
+          <WorkbenchHeader
+            title="PAN Photo Resizer"
+            onReset={handleResetFile}
+            onReplace={() => replaceInputRef.current?.click()}
+            replaceLabel="Change image"
+          />
 
-              {/* Viewport Image Canvas Rendering */}
+          <ImageWorkbenchFrame
+            isDark={isDark}
+            thumbnailSrc={imageSrc}
+            iconFallback={<ImageIcon className="w-3.5 h-3.5" />}
+            filename={customFilename}
+            onFilenameChange={setCustomFilename}
+            metaText={
+              <>
+                <span>{targetWidth} × {targetHeight} px</span>
+                <span>·</span>
+                <span>{targetDpi} DPI</span>
+                {sourceFile && (
+                  <>
+                    <span>·</span>
+                    <span className="font-semibold">{formatBytes(sourceFile.size)}</span>
+                  </>
+                )}
+              </>
+            }
+            headerAction={
+              <button
+                type="button"
+                onClick={handleAutoFitFace}
+                disabled={isAutoFraming}
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer border disabled:opacity-50 ${
+                  isDark
+                    ? 'border-zinc-700 bg-zinc-800 text-zinc-300 hover:text-white'
+                    : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100'
+                }`}
+                title="Auto-center face inside PAN frame"
+              >
+                <ScanFace className="w-3 h-3 text-zinc-500" />
+                <span>{isAutoFraming ? 'Aligning...' : 'Auto Face'}</span>
+              </button>
+            }
+            canvasClassName="p-0"
+            canvasContent={
               <div
-                className="absolute inset-0 flex items-center justify-center origin-center pointer-events-none"
-                style={{
-                  transform: `translate(${pan.x}px, ${pan.y}px) rotate(${rotation}deg) scale(${zoom * (flipH ? -1 : 1)}, ${zoom})`,
-                  transformOrigin: 'center center',
-                  filter: `brightness(${brightness}%) contrast(${contrast}%)`,
-                  transition: isDragging ? 'none' : 'transform 0.05s ease-out',
-                }}
+                ref={canvasContainerRef}
+                tabIndex={0}
+                className={`relative w-full h-full flex items-center justify-center overflow-hidden select-none focus:outline-none touch-none ${
+                  showCompressedPreview ? 'cursor-default' : 'cursor-grab active:cursor-grabbing'
+                }`}
+                onPointerDown={handlePointerDown}
+                onPointerMove={handlePointerMove}
+                onPointerUp={handlePointerUp}
+                onPointerCancel={handlePointerUp}
+                onTouchStart={handleTouchStart}
+                onTouchMove={handleTouchMove}
+                onTouchEnd={handleTouchEnd}
               >
-                <img
-                  src={imageSrc || imageElement.src}
-                  alt="PAN Photo Preview"
-                  className="max-w-none pointer-events-none select-none"
-                  style={{
-                    width: `${baseW}px`,
-                    height: `${baseH}px`,
-                  }}
-                  draggable={false}
-                />
-              </div>
-
-              {/* Viewfinder Corner L-Brackets */}
-              <div className="absolute -top-0.5 -left-0.5 w-3 h-3 border-t-2 border-l-2 border-zinc-900 dark:border-white pointer-events-none z-10" />
-              <div className="absolute -top-0.5 -right-0.5 w-3 h-3 border-t-2 border-r-2 border-zinc-900 dark:border-white pointer-events-none z-10" />
-              <div className="absolute -bottom-0.5 -left-0.5 w-3 h-3 border-b-2 border-l-2 border-zinc-900 dark:border-white pointer-events-none z-10" />
-              <div className="absolute -bottom-0.5 -right-0.5 w-3 h-3 border-b-2 border-r-2 border-zinc-900 dark:border-white pointer-events-none z-10" />
-
-              {/* Composition Grid Overlay */}
-              {showGuides && (
-                <div className="absolute inset-0 pointer-events-none border border-zinc-400/40 dark:border-white/30">
-                  <div className="absolute top-1/3 left-0 right-0 border-t border-dashed border-zinc-500/40 dark:border-white/30" />
-                  <div className="absolute top-2/3 left-0 right-0 border-t border-dashed border-zinc-500/40 dark:border-white/30" />
-                  <div className="absolute left-1/3 top-0 bottom-0 border-l border-dashed border-zinc-500/40 dark:border-white/30" />
-                  <div className="absolute left-2/3 top-0 bottom-0 border-l border-dashed border-zinc-500/40 dark:border-white/30" />
-                  <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-3 h-3 pointer-events-none opacity-60">
-                    <div className="absolute top-1/2 left-0 right-0 h-px bg-zinc-700 dark:bg-white" />
-                    <div className="absolute left-1/2 top-0 bottom-0 w-px bg-zinc-700 dark:bg-white" />
+                {/* Clean spotlight outer context layer */}
+                {!showCompressedPreview && (
+                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none overflow-hidden">
+                    <div
+                      ref={dimLayerRef}
+                      className="flex items-center justify-center origin-center"
+                      style={{
+                        transform: `translate(${pan.x}px, ${pan.y}px) rotate(${rotation}deg) scale(${zoom * (flipH ? -1 : 1)}, ${zoom})`,
+                        transformOrigin: 'center center',
+                        filter: `brightness(${brightness}%) contrast(${contrast}%)`,
+                        transition: isDragging ? 'none' : 'transform 0.05s ease-out',
+                      }}
+                    >
+                      <img
+                        src={imageSrc || imageElement.src}
+                        alt=""
+                        aria-hidden="true"
+                        className="max-w-none pointer-events-none select-none"
+                        style={{ width: `${baseW}px`, height: `${baseH}px` }}
+                        draggable={false}
+                      />
+                    </div>
+                    <div className="absolute inset-0 bg-zinc-950/60" />
                   </div>
+                )}
+
+                {/* Pure crop frame with zero floating badges or noisy overlays */}
+                <div
+                  ref={viewportRef}
+                  className="relative overflow-hidden border-2 border-white rounded-xs shadow-2xl bg-white dark:bg-zinc-900 pointer-events-none"
+                  style={{ width: `${boxW}px`, height: `${boxH}px` }}
+                >
+                  {studioProcessing && (
+                    <HumanLoadingOverlay
+                      stage={studioStage}
+                      percent={studioProgress}
+                      accentColor="rose"
+                    />
+                  )}
+
+                  {showCompressedPreview && resultUrl ? (
+                    <img
+                      src={resultUrl}
+                      alt="Final compressed PAN photo"
+                      className="w-full h-full object-fill pointer-events-none select-none"
+                      draggable={false}
+                    />
+                  ) : (
+                    <div
+                      ref={cropLayerRef}
+                      className="absolute inset-0 flex items-center justify-center origin-center pointer-events-none"
+                      style={{
+                        transform: `translate(${pan.x}px, ${pan.y}px) rotate(${rotation}deg) scale(${zoom * (flipH ? -1 : 1)}, ${zoom})`,
+                        transformOrigin: 'center center',
+                        filter: `brightness(${brightness}%) contrast(${contrast}%)`,
+                        transition: isDragging ? 'none' : 'transform 0.05s ease-out',
+                      }}
+                    >
+                      <img
+                        src={imageSrc || imageElement.src}
+                        alt="PAN Photo Crop Preview"
+                        className="max-w-none pointer-events-none select-none"
+                        style={{ width: `${baseW}px`, height: `${baseH}px` }}
+                        draggable={false}
+                      />
+                    </div>
+                  )}
+
+                  {showGuides && !showCompressedPreview && (
+                    <div className="absolute inset-0 pointer-events-none">
+                      <div className="absolute left-1/2 -translate-x-1/2 top-[11%] w-[58%] h-[56%] rounded-full border border-dashed border-white/60 shadow-[0_0_0_1px_rgba(0,0,0,0.25)]" />
+                      <div className="absolute top-[37%] left-[15%] right-[15%] border-t border-dotted border-white/45" />
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
-
-            {/* Top-Left Live Metadata Pill */}
-            <div className="absolute top-2 left-2 flex items-center gap-1 pointer-events-none z-10">
-              <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-zinc-900/80 text-white border border-zinc-700/50 backdrop-blur-xs flex items-center gap-1">
-                <Maximize2 className="w-2.5 h-2.5 text-zinc-300" />
-                {targetWidth} × {targetHeight} px · {targetDpi} DPI
-              </span>
-              <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-zinc-900/80 text-zinc-200 border border-zinc-700/50 backdrop-blur-xs">
-                {Math.round(zoom * 100)}%
-              </span>
-            </div>
-          </div>
-
-          {/* Docked Precision Controls Strip */}
-          <div className="p-1.5 sm:p-2 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 flex items-center justify-between flex-wrap gap-1.5">
-            {/* Zoom Slider + Precision Buttons */}
-            <div className="flex items-center gap-1 flex-1 min-w-[200px]">
-              <button
-                type="button"
-                onClick={() => setZoom((prev) => Math.max(0.6, parseFloat((prev - 0.1).toFixed(2))))}
-                className="w-5 h-5 rounded flex items-center justify-center text-zinc-500 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer"
-                title="Zoom Out [-]"
-              >
-                <ZoomOut className="w-3 h-3" />
-              </button>
-              <input
-                type="range"
-                min="0.6"
-                max="3.5"
-                step="0.05"
-                value={zoom}
-                onChange={(e) => setZoom(parseFloat(e.target.value))}
-                className="w-20 sm:w-28 h-1 bg-zinc-200 dark:bg-zinc-700 rounded-lg appearance-none cursor-pointer accent-zinc-900 dark:accent-zinc-100"
-              />
-              <button
-                type="button"
-                onClick={() => setZoom((prev) => Math.min(3.5, parseFloat((prev + 0.1).toFixed(2))))}
-                className="w-5 h-5 rounded flex items-center justify-center text-zinc-500 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer"
-                title="Zoom In [= or +]"
-              >
-                <ZoomIn className="w-3 h-3" />
-              </button>
-              <div className="flex items-center gap-1">
-                {[
-                  { label: 'Fit', val: 1 },
-                  { label: '125%', val: 1.25 },
-                  { label: '150%', val: 1.5 },
-                ].map((p) => (
-                  <button
-                    key={p.label}
-                    type="button"
-                    onClick={() => setZoom(p.val)}
-                    className={`px-1.5 py-0.5 text-[10px] font-mono rounded transition-colors cursor-pointer ${
-                      Math.abs(zoom - p.val) < 0.05
-                        ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 font-semibold'
-                        : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900'
+              </div>
+            }
+            footerLeft={
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={!resultUrl}
+                  onClick={() => setShowCompressedPreview((v) => !v)}
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium transition-colors cursor-pointer disabled:opacity-40 ${
+                    showCompressedPreview
+                      ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                      : isDark
+                        ? 'bg-zinc-800 text-zinc-300 hover:text-white'
+                        : 'bg-zinc-100 text-zinc-700 hover:text-zinc-900'
+                  }`}
+                >
+                  <Eye className="w-3 h-3" />
+                  <span>{showCompressedPreview ? 'Edit Crop' : 'Preview Output'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowGuides((prev) => !prev)}
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                    showGuides
+                      ? isDark
+                        ? 'bg-zinc-800 text-zinc-200'
+                        : 'bg-zinc-100 text-zinc-800'
+                      : isDark
+                        ? 'bg-zinc-800/50 text-zinc-500 hover:text-zinc-300'
+                        : 'bg-zinc-50 text-zinc-400 hover:text-zinc-700'
+                  }`}
+                  title={showGuides ? 'Hide oval guide [G]' : 'Show oval guide [G]'}
+                >
+                  {showGuides ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
+                  <span>Guide</span>
+                </button>
+              </div>
+            }
+            onCopy={() => void handleCopyImage()}
+            isCopied={isCopied}
+            copyDisabled={!resultBlob || isProcessing}
+            onShare={() => void handleShareImage()}
+            shareDisabled={!resultBlob || isProcessing}
+            rightSummaryCard={
+              <>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-baseline gap-1.5 min-w-0 font-mono text-xs tabular-nums">
+                    <span className="text-zinc-500 dark:text-zinc-400">
+                      {sourceFile ? formatBytes(sourceFile.size) : '...'}
+                    </span>
+                    <span className="text-zinc-400">→</span>
+                    <span
+                      className={`text-sm font-bold ${
+                        isAllCompliant
+                          ? 'text-emerald-600 dark:text-emerald-400'
+                          : isDark
+                            ? 'text-zinc-100'
+                            : 'text-zinc-900'
+                      }`}
+                    >
+                      {resultBlob ? formatBytes(resultSizeBytes) : '...'}
+                    </span>
+                  </div>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold shrink-0 ${
+                      !resultBlob || isLiveSyncing
+                        ? isDark
+                          ? 'bg-zinc-800 text-zinc-400'
+                          : 'bg-zinc-100 text-zinc-500'
+                        : isAllCompliant
+                          ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                          : 'bg-red-500/10 text-red-600 dark:text-red-400'
                     }`}
                   >
-                    {p.label}
+                    {!resultBlob || isLiveSyncing
+                      ? 'Syncing...'
+                      : isAllCompliant
+                        ? 'PASS'
+                        : 'Adjust'}
+                  </span>
+                </div>
+                <div className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400 truncate">
+                  {targetWidth}×{targetHeight} px · {verifiedDpi || targetDpi} DPI · Limit {targetMinKb}–{targetMaxKb} KB
+                </div>
+              </>
+            }
+            rightControls={
+              <>
+                {/* Monochrome 3-Tab Switcher matching app design system */}
+                <div
+                  className={`grid grid-cols-3 gap-1 p-1 rounded-xl border ${
+                    isDark ? 'bg-zinc-950 border-zinc-800' : 'bg-zinc-100/80 border-zinc-200'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab('portal');
+                      if (isCropLockedForAi && !hasAiEdits) {
+                        handleUnlockRawCrop();
+                      }
+                    }}
+                    className={`py-1.5 px-2 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1 transition-all cursor-pointer ${
+                      activeTab === 'portal'
+                        ? 'bg-white dark:bg-zinc-800 text-zinc-950 dark:text-white shadow-2xs'
+                        : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200'
+                    }`}
+                  >
+                    <LayoutGrid className="w-3 h-3" />
+                    <span>Portal</span>
                   </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Quick Actions: Rotate, Center, Guides */}
-            <div className="flex items-center gap-1 shrink-0">
-              <button
-                type="button"
-                onClick={() => setRotation((prev) => (prev - 90 + 360) % 360)}
-                className="p-1 rounded text-zinc-500 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
-                title="Rotate -90°"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setRotation((prev) => (prev + 90) % 360)}
-                className="p-1 rounded text-zinc-500 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
-                title="Rotate +90°"
-              >
-                <RotateCw className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={handleCenter}
-                className="px-2 py-0.5 rounded text-[10px] font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 cursor-pointer"
-              >
-                Center
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowGuides((prev) => !prev)}
-                className={`p-1 rounded cursor-pointer ${
-                  showGuides ? 'text-emerald-500' : 'text-zinc-400 hover:text-zinc-600'
-                }`}
-                title={showGuides ? 'Hide guides' : 'Show guides'}
-              >
-                {showGuides ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Right Column: Portal Compliance & Download (lg:col-span-5 xl:col-span-4) - Equal Height */}
-        <div className="lg:col-span-5 xl:col-span-4 flex flex-col gap-3 h-full">
-          <div
-            className={`p-3 sm:p-3.5 rounded-2xl border flex flex-col justify-between flex-1 space-y-3 transition-colors ${
-              isDark ? 'bg-zinc-900/90 border-zinc-800 shadow-xs' : 'bg-white border-zinc-200 shadow-xs'
-            }`}
-          >
-            <div className="space-y-2">
-              {/* Cyber Cafe AI Studio: Face Enhancer + BG Remover + Colors */}
-              <CyberCafeAiStudio
-                rawImage={rawImageElement}
-                onProcessedImage={handleStudioProcessedImage}
-                onNotify={onNotify}
-                onProcessingChange={(processing, stage, pct) => {
-                  setStudioProcessing(processing);
-                  if (stage) setStudioStage(stage);
-                  if (typeof pct === 'number') setStudioProgress(pct);
-                }}
-              />
-
-              <div className="flex items-center justify-between pb-1 border-b border-zinc-100 dark:border-zinc-800">
-                <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 flex items-center gap-1">
-                  <FileCheck2 className="w-3 h-3 text-emerald-500" />
-                  <span>Portal Validation</span>
-                </span>
-                <span className="text-[10px] font-mono text-zinc-400">
-                  {isLiveSyncing ? 'Syncing...' : 'Live Mirror'}
-                </span>
-              </div>
-
-              {/* 3 Compact Requirement Check Rows */}
-              <div className="space-y-1 text-xs">
-                <div className="p-1.5 rounded-lg border border-zinc-100 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-850/60 flex items-center justify-between">
-                  <span className="text-[11px] text-zinc-600 dark:text-zinc-400">
-                    Dims: {targetWidth} × {targetHeight} px
-                  </span>
-                  <span className="font-mono text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
-                    {resultBlob ? 'PASS ✓' : 'Pending'}
-                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAiStudioMounted(true);
+                      setActiveTab('background');
+                      if (!isCropLockedForAi) {
+                        void compileCurrentCropForAi();
+                      }
+                    }}
+                    className={`py-1.5 px-2 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1 transition-all cursor-pointer ${
+                      activeTab === 'background'
+                        ? 'bg-white dark:bg-zinc-800 text-zinc-950 dark:text-white shadow-2xs'
+                        : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200'
+                    }`}
+                  >
+                    <Sparkles className="w-3 h-3" />
+                    <span>White BG</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('tone')}
+                    className={`py-1.5 px-2 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1 transition-all cursor-pointer ${
+                      activeTab === 'tone'
+                        ? 'bg-white dark:bg-zinc-800 text-zinc-950 dark:text-white shadow-2xs'
+                        : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200'
+                    }`}
+                  >
+                    <SlidersHorizontal className="w-3 h-3" />
+                    <span>Tone</span>
+                  </button>
                 </div>
-                <div className="p-1.5 rounded-lg border border-zinc-100 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-850/60 flex items-center justify-between">
-                  <span className="text-[11px] text-zinc-600 dark:text-zinc-400">
-                    Size: {targetMinKb}–{targetMaxKb} KB
-                  </span>
-                  <span className="font-mono text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
-                    {resultBlob ? `${formatBytes(resultSizeBytes)} ✓` : 'Pending'}
-                  </span>
-                </div>
-                <div className="p-1.5 rounded-lg border border-zinc-100 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-850/60 flex items-center justify-between">
-                  <span className="text-[11px] text-zinc-600 dark:text-zinc-400">
-                    DPI: {targetDpi} DPI JFIF
-                  </span>
-                  <span className="font-mono text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
-                    {resultBlob ? `${verifiedDpi || targetDpi} DPI ✓` : 'Pending'}
-                  </span>
-                </div>
-              </div>
 
-              {/* Tone Balance Slider Compact Row */}
-              <div className="pt-1 border-t border-zinc-100 dark:border-zinc-800">
-                <div className="grid grid-cols-2 gap-2 text-[10px]">
-                  <div>
-                    <div className="flex justify-between text-zinc-400 mb-0.5">
-                      <span>Brightness</span>
-                      <span className="font-mono">{brightness}%</span>
+                {/* TAB 1: Portal Presets & Framing Controls */}
+                {activeTab === 'portal' && (
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {(Object.keys(PHOTO_PRESETS) as PhotoPortalPreset[]).map((key) => {
+                        const preset = PHOTO_PRESETS[key];
+                        const active = selectedPreset === key;
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            onClick={() => setSelectedPreset(key)}
+                            className={`py-2 px-2 rounded-xl border text-left transition-colors cursor-pointer ${
+                              active
+                                ? 'bg-zinc-900 text-white border-zinc-900 dark:bg-zinc-100 dark:text-zinc-900 dark:border-zinc-100 shadow-2xs'
+                                : isDark
+                                  ? 'bg-zinc-950 border-zinc-800 text-zinc-300 hover:border-zinc-700'
+                                  : 'bg-zinc-50 border-zinc-200 text-zinc-700 hover:border-zinc-300'
+                            }`}
+                          >
+                            <div className="text-[11px] font-semibold leading-tight truncate">
+                              {key === 'custom'
+                                ? 'Custom'
+                                : key.startsWith('protean')
+                                  ? 'NSDL / Protean'
+                                  : 'UTIITSL'}
+                            </div>
+                            <div
+                              className={`text-[9px] font-mono mt-0.5 truncate ${
+                                active ? 'opacity-80' : 'text-zinc-500'
+                              }`}
+                            >
+                              {key === 'custom'
+                                ? 'Own Specs'
+                                : `${preset.width}×${preset.height} · ${preset.minKb}-${preset.maxKb}KB`}
+                            </div>
+                          </button>
+                        );
+                      })}
                     </div>
-                    <input
-                      type="range"
-                      min="70"
-                      max="140"
-                      step="2"
-                      value={brightness}
-                      onChange={(e) => setBrightness(parseInt(e.target.value))}
-                      className="w-full h-1 bg-zinc-200 dark:bg-zinc-700 rounded-lg appearance-none cursor-pointer accent-red-600"
-                    />
-                  </div>
-                  <div>
-                    <div className="flex justify-between text-zinc-400 mb-0.5">
-                      <span>Contrast</span>
-                      <span className="font-mono">{contrast}%</span>
+
+                    {selectedPreset === 'custom' && (
+                      <div
+                        className={`p-2.5 rounded-xl border grid grid-cols-3 gap-2 text-[11px] ${
+                          isDark ? 'bg-zinc-950 border-zinc-800' : 'bg-zinc-50 border-zinc-200'
+                        }`}
+                      >
+                        <label className="space-y-0.5">
+                          <span className="text-[10px] text-zinc-500">Width (px)</span>
+                          <input
+                            type="number"
+                            min={32}
+                            max={2400}
+                            value={draftCustom.w}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setDraftCustom((d) => ({ ...d, w: val }));
+                              const num = Number(val);
+                              if (val !== '' && Number.isFinite(num) && num >= 32) {
+                                setCustomW(Math.min(2400, Math.round(num)));
+                              }
+                            }}
+                            onBlur={() => {
+                              const clamped = Math.max(32, Math.min(2400, Math.round(Number(draftCustom.w) || 197)));
+                              setCustomW(clamped);
+                              setDraftCustom((d) => ({ ...d, w: String(clamped) }));
+                            }}
+                            className={`w-full px-2 py-1 rounded border font-mono text-xs ${
+                              isDark ? 'bg-zinc-900 border-zinc-700 text-white' : 'bg-white border-zinc-300 text-zinc-900'
+                            }`}
+                          />
+                        </label>
+                        <label className="space-y-0.5">
+                          <span className="text-[10px] text-zinc-500">Height (px)</span>
+                          <input
+                            type="number"
+                            min={32}
+                            max={2400}
+                            value={draftCustom.h}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setDraftCustom((d) => ({ ...d, h: val }));
+                              const num = Number(val);
+                              if (val !== '' && Number.isFinite(num) && num >= 32) {
+                                setCustomH(Math.min(2400, Math.round(num)));
+                              }
+                            }}
+                            onBlur={() => {
+                              const clamped = Math.max(32, Math.min(2400, Math.round(Number(draftCustom.h) || 276)));
+                              setCustomH(clamped);
+                              setDraftCustom((d) => ({ ...d, h: String(clamped) }));
+                            }}
+                            className={`w-full px-2 py-1 rounded border font-mono text-xs ${
+                              isDark ? 'bg-zinc-900 border-zinc-700 text-white' : 'bg-white border-zinc-300 text-zinc-900'
+                            }`}
+                          />
+                        </label>
+                        <label className="space-y-0.5">
+                          <span className="text-[10px] text-zinc-500">DPI</span>
+                          <input
+                            type="number"
+                            min={72}
+                            max={600}
+                            value={draftCustom.dpi}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setDraftCustom((d) => ({ ...d, dpi: val }));
+                              const num = Number(val);
+                              if (val !== '' && Number.isFinite(num) && num >= 72) {
+                                setCustomDpi(Math.min(600, Math.round(num)));
+                              }
+                            }}
+                            onBlur={() => {
+                              const clamped = Math.max(72, Math.min(600, Math.round(Number(draftCustom.dpi) || 200)));
+                              setCustomDpi(clamped);
+                              setDraftCustom((d) => ({ ...d, dpi: String(clamped) }));
+                            }}
+                            className={`w-full px-2 py-1 rounded border font-mono text-xs ${
+                              isDark ? 'bg-zinc-900 border-zinc-700 text-white' : 'bg-white border-zinc-300 text-zinc-900'
+                            }`}
+                          />
+                        </label>
+                        <label className="space-y-0.5">
+                          <span className="text-[10px] text-zinc-500">Min KB</span>
+                          <input
+                            type="number"
+                            min={5}
+                            max={2000}
+                            value={draftCustom.minKb}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setDraftCustom((d) => ({ ...d, minKb: val }));
+                              const num = Number(val);
+                              if (val !== '' && Number.isFinite(num) && num >= 5) {
+                                setCustomMinKb(Math.min(2000, Math.round(num)));
+                              }
+                            }}
+                            onBlur={() => {
+                              const clamped = Math.max(5, Math.min(2000, Math.round(Number(draftCustom.minKb) || 20)));
+                              setCustomMinKb(clamped);
+                              setDraftCustom((d) => ({ ...d, minKb: String(clamped) }));
+                            }}
+                            className={`w-full px-2 py-1 rounded border font-mono text-xs ${
+                              isDark ? 'bg-zinc-900 border-zinc-700 text-white' : 'bg-white border-zinc-300 text-zinc-900'
+                            }`}
+                          />
+                        </label>
+                        <label className="space-y-0.5 col-span-2">
+                          <span className="text-[10px] text-zinc-500">Max KB</span>
+                          <input
+                            type="number"
+                            min={5}
+                            max={2500}
+                            value={draftCustom.maxKb}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setDraftCustom((d) => ({ ...d, maxKb: val }));
+                              const num = Number(val);
+                              if (val !== '' && Number.isFinite(num) && num >= 5) {
+                                setCustomMaxKb(Math.min(2500, Math.round(num)));
+                              }
+                            }}
+                            onBlur={() => {
+                              const clamped = Math.max(
+                                customMinKb,
+                                Math.min(2500, Math.round(Number(draftCustom.maxKb) || 50))
+                              );
+                              setCustomMaxKb(clamped);
+                              setDraftCustom((d) => ({ ...d, maxKb: String(clamped) }));
+                            }}
+                            className={`w-full px-2 py-1 rounded border font-mono text-xs ${
+                              isDark ? 'bg-zinc-900 border-zinc-700 text-white' : 'bg-white border-zinc-300 text-zinc-900'
+                            }`}
+                          />
+                        </label>
+                      </div>
+                    )}
+
+                    {/* Clean Zoom Control */}
+                    <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800 space-y-2">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="font-medium text-zinc-600 dark:text-zinc-400">
+                          Zoom ({Math.round(zoom * 100)}%)
+                        </span>
+                        <div className="flex items-center gap-1">
+                          {[
+                            { label: 'Fit', val: 1 },
+                            { label: '125%', val: 1.25 },
+                            { label: '150%', val: 1.5 },
+                          ].map((p) => (
+                            <button
+                              key={p.label}
+                              type="button"
+                              onClick={() => setZoom(p.val)}
+                              className={`px-1.5 py-0.5 text-[10px] font-mono rounded transition-colors cursor-pointer ${
+                                Math.abs(zoom - p.val) < 0.05
+                                  ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 font-semibold'
+                                  : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900'
+                              }`}
+                            >
+                              {p.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setZoom((prev) => Math.max(0.6, parseFloat((prev - 0.1).toFixed(2))))}
+                          className="w-6 h-6 rounded flex items-center justify-center text-zinc-500 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer shrink-0"
+                          title="Zoom Out [-]"
+                        >
+                          <ZoomOut className="w-3.5 h-3.5" />
+                        </button>
+                        <input
+                          type="range"
+                          min="0.6"
+                          max="3.5"
+                          step="0.05"
+                          value={zoom}
+                          aria-label="Photo zoom"
+                          onChange={(e) => setZoom(parseFloat(e.target.value))}
+                          className="w-full h-1.5 bg-zinc-200 dark:bg-zinc-700 rounded-lg appearance-none cursor-pointer accent-red-600"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setZoom((prev) => Math.min(3.5, parseFloat((prev + 0.1).toFixed(2))))}
+                          className="w-6 h-6 rounded flex items-center justify-center text-zinc-500 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer shrink-0"
+                          title="Zoom In [= or +]"
+                        >
+                          <ZoomIn className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
-                    <input
-                      type="range"
-                      min="70"
-                      max="140"
-                      step="2"
-                      value={contrast}
-                      onChange={(e) => setContrast(parseInt(e.target.value))}
-                      className="w-full h-1 bg-zinc-200 dark:bg-zinc-700 rounded-lg appearance-none cursor-pointer accent-red-600"
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
 
-            {/* Download CTA Button (Red Brand CTA) */}
-            <div className="pt-2 shrink-0">
-              <button
-                type="button"
-                onClick={handleDownload}
-                disabled={!resultBlob || isProcessing}
-                className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold bg-red-600 hover:bg-red-700 active:scale-[0.99] text-white flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <Download className="w-4 h-4 stroke-[2.5]" />
-                <span>
-                  {resultBlob
-                    ? `Download Compliant Photo (${formatBytes(resultSizeBytes)})`
-                    : 'Generate to Download'}
-                </span>
-              </button>
+                    {isCropLockedForAi && hasAiEdits && (
+                      <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-[11px]">
+                        <span className="text-zinc-500 dark:text-zinc-400 truncate">
+                          Using cropped AI photo
+                        </span>
+                        <button
+                          type="button"
+                          onClick={handleUnlockRawCrop}
+                          className="font-semibold text-red-600 hover:underline shrink-0 cursor-pointer"
+                        >
+                          Re-crop Original
+                        </button>
+                      </div>
+                    )}
 
-              {resultBlob && (
-                <>
-                  <div className="grid grid-cols-2 gap-1.5 pt-1.5">
-                    <button
-                      type="button"
-                      onClick={handleCopyImage}
-                      className="py-1 px-2 rounded-lg text-[11px] font-medium flex items-center justify-center gap-1 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-750 text-zinc-700 dark:text-zinc-300 transition cursor-pointer"
-                    >
-                      <Copy className="w-3 h-3 text-zinc-400" />
-                      <span>Copy</span>
-                    </button>
-                    {isShareSupported() && (
+                    {/* Orientation & Frame Actions */}
+                    <div className="grid grid-cols-5 gap-1.5">
                       <button
                         type="button"
-                        onClick={handleShareImage}
-                        className="py-1 px-2 rounded-lg text-[11px] font-medium flex items-center justify-center gap-1 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-750 text-zinc-700 dark:text-zinc-300 transition cursor-pointer"
+                        onClick={() => setRotation((prev) => (prev - 90 + 360) % 360)}
+                        className="py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white flex items-center justify-center cursor-pointer"
+                        title="Rotate -90°"
                       >
-                        <Share2 className="w-3 h-3 text-zinc-400" />
-                        <span>Share</span>
+                        <RotateCcw className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={rotateCW}
+                        className="py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white flex items-center justify-center cursor-pointer"
+                        title="Rotate +90° [T]"
+                      >
+                        <RotateCw className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={toggleFlipH}
+                        className={`py-1.5 rounded-lg border flex items-center justify-center cursor-pointer transition-colors ${
+                          flipH
+                            ? 'bg-zinc-900 text-white border-zinc-900 dark:bg-zinc-100 dark:text-zinc-900 dark:border-zinc-100'
+                            : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-zinc-600 dark:text-zinc-300 hover:text-zinc-900'
+                        }`}
+                        title="Flip Horizontal [H]"
+                      >
+                        <FlipHorizontal2 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleCenter}
+                        className="col-span-2 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-[11px] font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+                        title="Reset position and zoom"
+                      >
+                        Center
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* TAB 2: White / Blue BG & AI Retouch (Runs on tightly cropped 3x portrait for 3-5x speedup) */}
+                {aiStudioMounted && (
+                  <div className={activeTab === 'background' ? 'space-y-2' : 'hidden'}>
+                    {isCompilingCrop ? (
+                      <div className="py-6 text-center text-xs text-zinc-500 font-mono">
+                        Preparing cropped portrait for fast AI...
+                      </div>
+                    ) : (
+                      <CyberCafeAiStudio
+                        rawImage={croppedAiImg || rawImageElement}
+                        maxWorkingDimension={900}
+                        fastStudioMode={true}
+                        onProcessedImage={handleStudioProcessedImage}
+                        onNotify={onNotify}
+                        onProcessingChange={(processing, stage, pct) => {
+                          setStudioProcessing(processing);
+                          if (stage) setStudioStage(stage);
+                          if (typeof pct === 'number') setStudioProgress(pct);
+                        }}
+                      />
+                    )}
+                    {isCropLockedForAi && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleUnlockRawCrop();
+                          setActiveTab('portal');
+                        }}
+                        className="w-full py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 text-[11px] font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white cursor-pointer transition-colors"
+                      >
+                        Re-crop Original Photo
                       </button>
                     )}
                   </div>
-                  <div className="pt-2">
-                    <SendToToolBar
-                      currentToolId="pan-photo-resize"
-                      targets={['compressor', 'resizer', 'image-to-pdf', 'gov-compressor']}
-                      getFiles={() => [
-                        new File(
-                          [resultBlob],
-                          `${sourceFile?.name.replace(/\.[^/.]+$/, '') || 'pan'}-photo.jpg`,
-                          { type: 'image/jpeg' }
-                        ),
-                      ]}
-                    />
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
+                )}
 
-      {/* Guide Section */}
-      <div className="pt-2">
-        <GovToolGuideSection toolId="pan-photo-resize" />
-      </div>
+                {/* TAB 3: Light & Tone Adjustments */}
+                {activeTab === 'tone' && (
+                  <div className="space-y-3 pt-1">
+                    <div className="space-y-2.5 text-[11px]">
+                      <div>
+                        <div className="flex justify-between text-zinc-500 dark:text-zinc-400 mb-1">
+                          <span>Brightness</span>
+                          <span className="font-mono">{brightness}%</span>
+                        </div>
+                        <input
+                          type="range"
+                          min="70"
+                          max="140"
+                          step="2"
+                          value={brightness}
+                          onChange={(e) => setBrightness(parseInt(e.target.value, 10))}
+                          className="w-full h-1.5 bg-zinc-200 dark:bg-zinc-700 rounded-lg appearance-none cursor-pointer accent-red-600"
+                        />
+                      </div>
+                      <div>
+                        <div className="flex justify-between text-zinc-500 dark:text-zinc-400 mb-1">
+                          <span>Contrast</span>
+                          <span className="font-mono">{contrast}%</span>
+                        </div>
+                        <input
+                          type="range"
+                          min="70"
+                          max="140"
+                          step="2"
+                          value={contrast}
+                          onChange={(e) => setContrast(parseInt(e.target.value, 10))}
+                          className="w-full h-1.5 bg-zinc-200 dark:bg-zinc-700 rounded-lg appearance-none cursor-pointer accent-red-600"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setBrightness(108);
+                          setContrast(108);
+                        }}
+                        className="py-1.5 px-2.5 rounded-xl text-[11px] font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white cursor-pointer transition-colors"
+                      >
+                        Studio Light Boost
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setBrightness(100);
+                          setContrast(100);
+                        }}
+                        className="py-1.5 px-2.5 rounded-xl text-[11px] font-medium bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-750 text-zinc-700 dark:text-zinc-300 cursor-pointer transition-colors"
+                      >
+                        Reset Tone
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </>
+            }
+            rightActions={
+              <>
+                <button
+                  type="button"
+                  onClick={handleDownload}
+                  disabled={!resultBlob || isProcessing}
+                  className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold bg-red-600 hover:bg-red-700 active:scale-[0.99] text-white flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <Download className="w-4 h-4 stroke-[2.5]" />
+                  <span>
+                    {resultBlob
+                      ? `Download Photo (${formatBytes(resultSizeBytes)})`
+                      : 'Preparing Photo...'}
+                  </span>
+                </button>
+
+                {resultBlob && (
+                  <SendToToolBar
+                    currentToolId="pan-photo-resize"
+                    targets={['compressor', 'resizer', 'image-to-pdf', 'gov-compressor']}
+                    getFiles={() => [
+                      new File(
+                        [resultBlob],
+                        `${customFilename.trim() || 'pan-photo'}.jpg`,
+                        { type: 'image/jpeg' }
+                      ),
+                    ]}
+                  />
+                )}
+              </>
+            }
+          />
+
+          <MobileStickyBar
+            onDownload={handleDownload}
+            disabled={!resultBlob || isProcessing}
+            isProcessing={isProcessing || isLiveSyncing}
+            statsLabel={resultBlob ? formatBytes(resultSizeBytes) : `${targetWidth}×${targetHeight}px`}
+            statsSubLabel={`${targetWidth}×${targetHeight}px · ${verifiedDpi || targetDpi} DPI`}
+            badge={isAllCompliant ? 'PASS' : undefined}
+            downloadLabel={
+              resultBlob ? `Download (${formatBytes(resultSizeBytes)})` : 'Formatting...'
+            }
+          />
+
+          <div className="pt-2">
+            <GovToolGuideSection toolId="pan-photo-resize" />
+          </div>
+        </>
+      )}
     </div>
   );
 };

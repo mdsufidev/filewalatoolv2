@@ -144,7 +144,7 @@ export const PDF_TOOLS_CONTENT: Record<string, PdfToolContentData> = {
     supportedFormats: 'Inputs: Standard PDF files (.pdf) conforming to PDF 1.3 through 2.0. Output: Unified ISO 32000-1 stream-compressed PDF.',
     limitations: [
       'Cannot merge password-protected or DRM-locked PDFs without prior decryption.',
-      'Dynamic Adobe LiveCycle / XML Forms Architecture (XFA) forms must be flattened to standard AcroForms before merging.'
+      'Dynamic XFA (XML Forms Architecture) forms must be flattened to standard AcroForms before merging.'
     ],
     faqs: [
       {

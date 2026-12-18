@@ -2,21 +2,12 @@
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
-  ArrowRight,
   Download,
-  RefreshCw,
-  Sparkles,
   FileCode,
-  Sliders,
-  CheckCircle2,
-  Layers,
+  Loader2,
+  Eye,
   Zap,
-  ShieldCheck,
-  Target,
 } from 'lucide-react';
-import { Dropzone } from '../ui/Dropzone';
-import { Button } from '../ui/Button';
-import { Slider } from '../ui/Slider';
 import { CanvasEngine, ImageFormat } from '../../core/engine/CanvasEngine';
 import { convertHeicToJpeg } from '../../utils/heicHelper';
 import {
@@ -25,10 +16,15 @@ import {
   formatBytes,
   triggerFileDownload,
 } from '../../utils/memory';
+import { copyImageToClipboard, shareFileOrBlob } from '../../utils/clipboardAndShare';
 import { useTheme } from '../../core/themeContext';
+import { useFileTransfer } from '../../core/fileTransferContext';
 import { ImageToolGuideSection } from './image/ImageToolGuideSection';
 import { MobileStickyBar } from './common/MobileStickyBar';
 import { SendToToolBar } from './common/SendToToolBar';
+import { WorkbenchHeader } from './common/WorkbenchHeader';
+import { ImageWorkbenchFrame } from './common/ImageWorkbenchFrame';
+import { ImageDropzoneShell } from './common/ImageDropzoneShell';
 
 export type ConverterToolId =
   | 'png-to-webp'
@@ -165,21 +161,32 @@ export const FormatConverterSuite: React.FC<FormatConverterSuiteProps> = ({
   const [sourcePreviewUrl, setSourcePreviewUrl] = useState<string | null>(null);
   const [convertedBlob, setConvertedBlob] = useState<Blob | null>(null);
   const [convertedPreviewUrl, setConvertedPreviewUrl] = useState<string | null>(null);
-  const [mode, setMode] = useState<'target-size' | 'quality'>('target-size');
-  const [quality, setQuality] = useState<number>(85);
+  const [mode, setMode] = useState<'target-size' | 'quality'>('quality');
+  const [quality, setQuality] = useState<number>(92);
+  const [svgScale, setSvgScale] = useState<1 | 2 | 4>(2);
   const [targetKb, setTargetKb] = useState<number>(100);
   const [targetKbInput, setTargetKbInput] = useState<string>('100');
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [imgDimensions, setImgDimensions] = useState<{ width: number; height: number } | null>(null);
   const [outputDimensions, setOutputDimensions] = useState<{ width: number; height: number } | null>(null);
   const [wasDownscaled, setWasDownscaled] = useState<boolean>(false);
+  const [customFilename, setCustomFilename] = useState<string>('');
+  const [showOriginalPreview, setShowOriginalPreview] = useState<boolean>(false);
+  const [isCopied, setIsCopied] = useState<boolean>(false);
 
   const imageElementRef = useRef<HTMLImageElement | null>(null);
+  const replaceInputRef = useRef<HTMLInputElement>(null);
   const executionIdRef = useRef<number>(0);
+  const loadIdRef = useRef<number>(0);
   const debounceTimerRef = useRef<any>(null);
 
   const { theme } = useTheme();
   const isDark = theme === 'dark';
+  const { setActiveWorkingImage } = useFileTransfer();
+  const sourcePreviewUrlRef = useRef<string | null>(null);
+  const convertedPreviewUrlRef = useRef<string | null>(null);
+  sourcePreviewUrlRef.current = sourcePreviewUrl;
+  convertedPreviewUrlRef.current = convertedPreviewUrl;
 
   useEffect(() => {
     if (initialToolId) {
@@ -189,55 +196,75 @@ export const FormatConverterSuite: React.FC<FormatConverterSuiteProps> = ({
 
   const activeMeta = CONVERTER_TOOLS.find((t) => t.id === activeToolId) || CONVERTER_TOOLS[0];
 
-  const handleToolChange = (newToolId: ConverterToolId) => {
-    setActiveToolId(newToolId);
-    setSourceFile(null);
-    setConvertedBlob(null);
-    if (sourcePreviewUrl) revokeSafeObjectURL(sourcePreviewUrl);
-    if (convertedPreviewUrl && convertedPreviewUrl !== sourcePreviewUrl) revokeSafeObjectURL(convertedPreviewUrl);
-    setSourcePreviewUrl(null);
-    setConvertedPreviewUrl(null);
-    setImgDimensions(null);
-    setOutputDimensions(null);
-    setWasDownscaled(false);
-    imageElementRef.current = null;
-    try {
-      window.history.pushState(null, '', `/${newToolId}`);
-    } catch {
-      // safe fallback if history API is restricted
-    }
-  };
-
   const runConversion = async (
     img: HTMLImageElement,
     currentQuality: number,
     currentTargetKb: number,
     currentMode: 'target-size' | 'quality',
-    notifyOnSuccess: boolean = true
+    notifyOnSuccess: boolean = true,
+    metaOverride?: ConverterToolMeta,
+    sourceFileOverride?: File | null,
+    currentSvgScale: 1 | 2 | 4 = svgScale
   ) => {
+    const targetMeta = metaOverride || activeMeta;
+    const activeSrcFile = sourceFileOverride !== undefined ? sourceFileOverride : sourceFile;
     const currentTaskId = ++executionIdRef.current;
     setIsProcessing(true);
     setWasDownscaled(false);
     try {
       let blob: Blob;
-      let outW = img.naturalWidth || img.width;
-      let outH = img.naturalHeight || img.height;
+      const baseW = img.naturalWidth || img.width;
+      const baseH = img.naturalHeight || img.height;
+      const isSvgSrc = Boolean(
+        activeSrcFile &&
+          (activeSrcFile.type.toLowerCase().includes('svg') || /\.svg$/i.test(activeSrcFile.name))
+      );
+      let outW = isSvgSrc ? Math.round(baseW * currentSvgScale) : baseW;
+      let outH = isSvgSrc ? Math.round(baseH * currentSvgScale) : baseH;
       let didDownscale = false;
 
-      if (currentMode === 'target-size') {
+      const normalizeMime = (mime?: string, name?: string) => {
+        const raw = (mime || '').toLowerCase();
+        if (raw === 'image/jpg' || (!raw && name && /\.jpe?g$/i.test(name))) return 'image/jpeg';
+        if (raw === 'image/png' || (!raw && name && /\.png$/i.test(name))) return 'image/png';
+        if (raw === 'image/webp' || (!raw && name && /\.webp$/i.test(name))) return 'image/webp';
+        if (raw === 'image/avif' || (!raw && name && /\.avif$/i.test(name))) return 'image/avif';
+        return raw;
+      };
+
+      const sourceMime = activeSrcFile ? normalizeMime(activeSrcFile.type, activeSrcFile.name) : '';
+      const isExactSameFormat =
+        currentMode === 'quality' &&
+        Boolean(activeSrcFile) &&
+        !isSvgSrc &&
+        sourceMime !== '' &&
+        sourceMime === targetMeta.targetFormat;
+
+      if (isExactSameFormat && activeSrcFile) {
+        // Exact same format pass-through: preserve original bytes with 0% size distortion & zero generation loss
+        blob = activeSrcFile;
+      } else if (currentMode === 'target-size') {
         const res = await CanvasEngine.compressToTargetSize(img, {
           targetKb: currentTargetKb,
-          format: activeMeta.targetFormat,
+          format: targetMeta.targetFormat,
           allowDownscaling: true,
         });
         blob = res.blob;
         outW = res.width;
         outH = res.height;
         didDownscale = res.wasDownscaled;
+      } else if (isSvgSrc && currentSvgScale > 1) {
+        blob = await CanvasEngine.resize(img, {
+          width: outW,
+          height: outH,
+          maintainAspectRatio: true,
+          format: targetMeta.targetFormat,
+          quality: targetMeta.targetFormat === 'image/png' ? 1.0 : currentQuality / 100,
+        });
       } else {
-        const q = activeMeta.targetFormat === 'image/png' ? 1.0 : currentQuality / 100;
+        const q = targetMeta.targetFormat === 'image/png' ? 1.0 : currentQuality / 100;
         blob = await CanvasEngine.compress(img, {
-          format: activeMeta.targetFormat,
+          format: targetMeta.targetFormat,
           quality: q,
         });
       }
@@ -249,10 +276,11 @@ export const FormatConverterSuite: React.FC<FormatConverterSuiteProps> = ({
       setWasDownscaled(didDownscale);
       setOutputDimensions({ width: outW, height: outH });
 
-      if (convertedPreviewUrl && convertedPreviewUrl !== sourcePreviewUrl) {
-        revokeSafeObjectURL(convertedPreviewUrl);
+      if (convertedPreviewUrlRef.current && convertedPreviewUrlRef.current !== sourcePreviewUrlRef.current) {
+        revokeSafeObjectURL(convertedPreviewUrlRef.current);
       }
       const resUrl = createSafeObjectURL(blob);
+      convertedPreviewUrlRef.current = resUrl;
       setConvertedPreviewUrl(resUrl);
 
       if (didDownscale) {
@@ -262,7 +290,7 @@ export const FormatConverterSuite: React.FC<FormatConverterSuiteProps> = ({
           'info'
         );
       } else if (notifyOnSuccess) {
-        onNotify('Converted Successfully', `Target: ${activeMeta.to} format (${formatBytes(blob.size)})`, 'success');
+        onNotify('Converted Successfully', `Target: ${targetMeta.to} format (${formatBytes(blob.size)})`, 'success');
       }
     } catch (e: any) {
       if (currentTaskId !== executionIdRef.current) return;
@@ -274,15 +302,49 @@ export const FormatConverterSuite: React.FC<FormatConverterSuiteProps> = ({
     }
   };
 
+  const handleToolChange = (newToolId: ConverterToolId) => {
+    if (newToolId === activeToolId) return;
+    const nextMeta = CONVERTER_TOOLS.find((t) => t.id === newToolId) || CONVERTER_TOOLS[0];
+    setActiveToolId(newToolId);
+    setShowOriginalPreview(false);
+    try {
+      window.history.pushState(null, '', `/${newToolId}`);
+    } catch {
+      // safe fallback if history API is restricted
+    }
+
+    if (sourceFile && imageElementRef.current) {
+      // Keep the loaded image intact and immediately auto-convert to the newly selected target format
+      void runConversion(imageElementRef.current, quality, targetKb, mode, true, nextMeta);
+    } else {
+      setConvertedBlob(null);
+      if (convertedPreviewUrlRef.current && convertedPreviewUrlRef.current !== sourcePreviewUrlRef.current) {
+        revokeSafeObjectURL(convertedPreviewUrlRef.current);
+      }
+      convertedPreviewUrlRef.current = null;
+      setConvertedPreviewUrl(null);
+    }
+  };
+
   const triggerConversionDebounced = (
     newQuality: number,
     newTargetKb: number,
-    newMode: 'target-size' | 'quality'
+    newMode: 'target-size' | 'quality',
+    newSvgScale: 1 | 2 | 4 = svgScale
   ) => {
     if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
     debounceTimerRef.current = setTimeout(() => {
       if (imageElementRef.current) {
-        runConversion(imageElementRef.current, newQuality, newTargetKb, newMode, false);
+        void runConversion(
+          imageElementRef.current,
+          newQuality,
+          newTargetKb,
+          newMode,
+          false,
+          undefined,
+          undefined,
+          newSvgScale
+        );
       }
     }, 70);
   };
@@ -291,7 +353,11 @@ export const FormatConverterSuite: React.FC<FormatConverterSuiteProps> = ({
     const file = files[0];
     if (!file) return;
 
+    const currentLoadId = ++loadIdRef.current;
+    setActiveWorkingImage([file]);
     setSourceFile(file);
+    setCustomFilename(file.name.replace(/\.[^/.]+$/, ''));
+    setShowOriginalPreview(false);
     setConvertedBlob(null);
     if (convertedPreviewUrl && convertedPreviewUrl !== sourcePreviewUrl) {
       revokeSafeObjectURL(convertedPreviewUrl);
@@ -301,13 +367,15 @@ export const FormatConverterSuite: React.FC<FormatConverterSuiteProps> = ({
 
     // Yield to the event loop so loading state renders immediately
     await new Promise((resolve) => setTimeout(resolve, 0));
+    if (currentLoadId !== loadIdRef.current) return;
 
     try {
       let img: HTMLImageElement;
       let preview: string;
 
-      if (activeToolId === 'heic-to-jpg') {
+      if (activeToolId === 'heic-to-jpg' || /\.(heic|heif)$/i.test(file.name) || file.type.includes('heic') || file.type.includes('heif')) {
         const jpegBlob = await convertHeicToJpeg(file);
+        if (currentLoadId !== loadIdRef.current) return;
         img = await CanvasEngine.loadImage(jpegBlob);
         preview = createSafeObjectURL(jpegBlob);
       } else {
@@ -316,6 +384,7 @@ export const FormatConverterSuite: React.FC<FormatConverterSuiteProps> = ({
         preview = img.src.startsWith('blob:') ? img.src : createSafeObjectURL(file);
       }
 
+      if (currentLoadId !== loadIdRef.current) return;
       imageElementRef.current = img;
       setSourcePreviewUrl(preview);
       const w = img.naturalWidth || img.width || 800;
@@ -323,17 +392,40 @@ export const FormatConverterSuite: React.FC<FormatConverterSuiteProps> = ({
       setImgDimensions({ width: w, height: h });
       setOutputDimensions({ width: w, height: h });
 
-      // Intelligently choose initial target KB (~35% of original size, clamped between 30 and 4000 KB)
+      // Intelligently suggest Target KB (~35% of original size, clamped between 30 and 4000 KB) for optional Target KB mode
       const initialTarget = Math.min(4000, Math.max(30, Math.round((file.size / 1024) * 0.35)));
       setTargetKb(initialTarget);
       setTargetKbInput(String(initialTarget));
 
-      await runConversion(img, quality, initialTarget, mode, true);
+      await runConversion(img, quality, initialTarget, mode, true, activeMeta, file);
     } catch (err: any) {
+      if (currentLoadId !== loadIdRef.current) return;
       setIsProcessing(false);
       onNotify('File Error', err?.message || 'Could not decode image.', 'error');
     }
   };
+
+  const handleFileLoadedRef = useRef(handleFileLoaded);
+  handleFileLoadedRef.current = handleFileLoaded;
+
+  // Global clipboard paste (Ctrl+V)
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (let i = 0; i < items.length; i++) {
+        if (items[i].type.startsWith('image/')) {
+          const file = items[i].getAsFile();
+          if (file) {
+            void handleFileLoadedRef.current([file]);
+            break;
+          }
+        }
+      }
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, []);
 
   // Load initial files if passed from global drop zone
   useEffect(() => {
@@ -343,37 +435,76 @@ export const FormatConverterSuite: React.FC<FormatConverterSuiteProps> = ({
     }
   }, [initialFiles]);
 
+  const getSuggestedFilename = useCallback(() => {
+    if (!sourceFile) return `converted.${activeMeta.extension}`;
+    const fallbackBase = sourceFile.name.replace(/\.[^/.]+$/, '');
+    const cleanBase = (customFilename.trim() || fallbackBase).replace(/[\\/:*?"<>|]/g, '-');
+    return `${cleanBase}.${activeMeta.extension}`;
+  }, [sourceFile, customFilename, activeMeta.extension]);
+
   const handleDownload = useCallback(() => {
     if (!convertedBlob || !sourceFile) return;
-    const baseName = sourceFile.name.replace(/\.[^/.]+$/, '');
-    const outName = `${baseName}.${activeMeta.extension}`;
+    const outName = getSuggestedFilename();
     triggerFileDownload(convertedBlob, outName);
     onNotify('Download Started', `Saved ${outName}`, 'success');
-  }, [convertedBlob, sourceFile, activeMeta.extension, onNotify]);
+  }, [convertedBlob, sourceFile, getSuggestedFilename, onNotify]);
+
+  const handleCopy = useCallback(async () => {
+    if (!convertedBlob) return;
+    const res = await copyImageToClipboard(convertedBlob);
+    if (res.success) {
+      setIsCopied(true);
+      setTimeout(() => setIsCopied(false), 1500);
+    } else {
+      onNotify('Copy Failed', res.error || 'Clipboard copy not supported.', 'error');
+    }
+  }, [convertedBlob, onNotify]);
+
+  const handleShare = useCallback(async () => {
+    if (!convertedBlob || !sourceFile) return;
+    await shareFileOrBlob({
+      blob: convertedBlob,
+      filename: getSuggestedFilename(),
+      title: `${activeMeta.name} Output`,
+      text: `Converted to ${activeMeta.to.toUpperCase()} (${formatBytes(convertedBlob.size)}) via FileWala`,
+    });
+  }, [convertedBlob, sourceFile, getSuggestedFilename, activeMeta.name, activeMeta.to]);
 
   const handleReset = useCallback(() => {
+    ++loadIdRef.current;
+    ++executionIdRef.current;
+    setActiveWorkingImage(null);
     setSourceFile(null);
+    setCustomFilename('');
+    setShowOriginalPreview(false);
     setConvertedBlob(null);
-    if (sourcePreviewUrl) revokeSafeObjectURL(sourcePreviewUrl);
-    if (convertedPreviewUrl && convertedPreviewUrl !== sourcePreviewUrl) revokeSafeObjectURL(convertedPreviewUrl);
+    if (sourcePreviewUrlRef.current) revokeSafeObjectURL(sourcePreviewUrlRef.current);
+    if (convertedPreviewUrlRef.current && convertedPreviewUrlRef.current !== sourcePreviewUrlRef.current) {
+      revokeSafeObjectURL(convertedPreviewUrlRef.current);
+    }
+    sourcePreviewUrlRef.current = null;
+    convertedPreviewUrlRef.current = null;
     setSourcePreviewUrl(null);
     setConvertedPreviewUrl(null);
     setImgDimensions(null);
     setOutputDimensions(null);
     setWasDownscaled(false);
     imageElementRef.current = null;
-  }, [sourcePreviewUrl, convertedPreviewUrl]);
+    if (replaceInputRef.current) replaceInputRef.current.value = '';
+  }, [setActiveWorkingImage]);
 
-  // Cleanup object URLs on unmount
+  // Cleanup object URLs only on unmount
   useEffect(() => {
     return () => {
       if (debounceTimerRef.current) {
         clearTimeout(debounceTimerRef.current);
       }
-      if (sourcePreviewUrl) revokeSafeObjectURL(sourcePreviewUrl);
-      if (convertedPreviewUrl && convertedPreviewUrl !== sourcePreviewUrl) revokeSafeObjectURL(convertedPreviewUrl);
+      if (sourcePreviewUrlRef.current) revokeSafeObjectURL(sourcePreviewUrlRef.current);
+      if (convertedPreviewUrlRef.current && convertedPreviewUrlRef.current !== sourcePreviewUrlRef.current) {
+        revokeSafeObjectURL(convertedPreviewUrlRef.current);
+      }
     };
-  }, [sourcePreviewUrl, convertedPreviewUrl]);
+  }, []);
 
   // Global Keyboard Shortcuts
   useEffect(() => {
@@ -406,171 +537,301 @@ export const FormatConverterSuite: React.FC<FormatConverterSuiteProps> = ({
       ? Math.round(((sourceFile.size - convertedBlob.size) / sourceFile.size) * 100)
       : 0;
 
+  if (!sourceFile) {
+    return (
+      <>
+        <ImageDropzoneShell
+          title={`${activeMeta.name} Converter`}
+          srSubtitle={activeMeta.description}
+          ariaLabel={`Upload ${activeMeta.from} image to convert`}
+          accept={activeMeta.accept}
+          isDark={isDark}
+          isBusy={isProcessing}
+          onFilesSelected={(files) => void handleFileLoaded(files)}
+        >
+          <ImageToolGuideSection toolId={activeToolId} />
+        </ImageDropzoneShell>
+      </>
+    );
+  }
+
   return (
-    <div className="w-full max-w-6xl mx-auto space-y-3 sm:space-y-3.5 animate-in fade-in duration-200 select-none pb-16 lg:pb-0">
-      {/* Workspace: Empty Dropzone (clean centered like Image Compressor) or Active State */}
-      {!sourceFile ? (
-        <div className="space-y-3 sm:space-y-3.5">
-          <div className="text-center max-w-lg mx-auto">
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
-              {activeMeta.name} Converter
-            </h1>
-            <p className="sr-only">
-              {activeMeta.description}
-            </p>
-          </div>
+    <div className="w-full max-w-6xl mx-auto space-y-2 sm:space-y-2.5 animate-in fade-in duration-200 select-none pb-16 lg:pb-0">
+      <input
+        ref={replaceInputRef}
+        type="file"
+        accept={activeMeta.accept}
+        className="hidden"
+        onClick={(e) => {
+          (e.target as HTMLInputElement).value = '';
+        }}
+        onChange={(e) => {
+          if (e.target.files && e.target.files.length > 0) {
+            void handleFileLoaded(Array.from(e.target.files));
+          }
+        }}
+      />
 
-          <div className="max-w-[700px] mx-auto">
-            <Dropzone
-              onFilesSelected={handleFileLoaded}
-              accept={activeMeta.accept}
-              title={`Drop ${activeMeta.from} file or browse`}
-              description="Instant client-side encoding with zero server uploads"
-            />
-          </div>
-        </div>
-      ) : (
-        <div className="space-y-2 sm:space-y-2.5">
-          {/* Top Inline Hero Row when file is active */}
-          <div className="flex items-center justify-between gap-2 px-1 py-0.5">
-            <div className="flex items-center gap-2 min-w-0">
-              <h1 className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-zinc-100 truncate flex items-center gap-1.5">
-                <Layers className="w-3.5 h-3.5 text-zinc-500" />
-                {activeMeta.name} Converter
-              </h1>
-              {/* Format Switch Pills */}
-              <div className="hidden sm:flex items-center gap-1 overflow-x-auto no-scrollbar">
-                {CONVERTER_TOOLS.map((t) => {
-                  const isSelected = activeToolId === t.id;
-                  return (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => handleToolChange(t.id)}
-                      className={`px-2 py-0.5 rounded text-[10px] font-mono transition-colors cursor-pointer shrink-0 ${isSelected
-                        ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 font-semibold'
-                        : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 hover:text-zinc-900 dark:hover:text-white'
-                        }`}
-                    >
-                      {t.from}→{t.to}
-                    </button>
-                  );
-                })}
+      <WorkbenchHeader
+        title={`${activeMeta.name} Converter`}
+        onReset={handleReset}
+        onReplace={() => replaceInputRef.current?.click()}
+        replaceLabel="Change image"
+      />
+
+      <ImageWorkbenchFrame
+        isDark={isDark}
+        thumbnailSrc={sourcePreviewUrl}
+        filename={customFilename}
+        onFilenameChange={setCustomFilename}
+        metaText={
+          <>
+            <span>{imgDimensions ? `${imgDimensions.width} × ${imgDimensions.height} px` : activeMeta.from}</span>
+            <span>·</span>
+            <span className="font-semibold">{formatBytes(sourceFile.size)}</span>
+          </>
+        }
+        canvasContent={
+          <>
+            {isProcessing && (
+              <div className="absolute top-2.5 right-2.5 z-20 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-zinc-900/80 text-zinc-100 backdrop-blur-xs pointer-events-none">
+                <Loader2 className="w-3 h-3 animate-spin text-red-400" />
+                <span>Converting...</span>
               </div>
-              <span className="text-[10px] font-mono text-zinc-400 hidden md:inline-block truncate max-w-[120px]">
-                {sourceFile.name}
-              </span>
-            </div>
+            )}
 
-            <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-              <div className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-medium border bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400">
-                <CheckCircle2 className="w-3 h-3" />
-                <span>
-                  {isProcessing
-                    ? 'Converting...'
-                    : convertedBlob
-                      ? `✓ ${formatBytes(convertedBlob.size)} (${activeMeta.to.toUpperCase()})`
-                      : 'Ready'}
+            {wasDownscaled && outputDimensions && (
+              <div className="absolute top-2.5 left-2.5 z-20 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-indigo-950/85 text-indigo-200 border border-indigo-700/50 pointer-events-none">
+                <Zap className="w-3 h-3 text-indigo-400" />
+                <span>Scaled {outputDimensions.width}×{outputDimensions.height}px</span>
+              </div>
+            )}
+
+            {convertedPreviewUrl || sourcePreviewUrl ? (
+              <img
+                src={showOriginalPreview ? (sourcePreviewUrl || '') : (convertedPreviewUrl || sourcePreviewUrl || '')}
+                alt={showOriginalPreview ? 'Original preview' : 'Converted Output Preview'}
+                draggable={false}
+                className="max-h-[280px] sm:max-h-[360px] lg:max-h-[410px] max-w-full object-contain select-none"
+              />
+            ) : (
+              <div className="text-center p-4">
+                <FileCode className="w-10 h-10 mx-auto text-zinc-400 mb-2 opacity-50" />
+                <p className="text-xs text-zinc-500">Decoding image...</p>
+              </div>
+            )}
+          </>
+        }
+        footerLeft={
+          <button
+            type="button"
+            disabled={!convertedPreviewUrl}
+            onClick={() => setShowOriginalPreview((prev) => !prev)}
+            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium transition-colors cursor-pointer disabled:opacity-40 ${
+              showOriginalPreview
+                ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                : isDark
+                  ? 'bg-zinc-800 text-zinc-300 hover:text-white'
+                  : 'bg-zinc-100 text-zinc-700 hover:text-zinc-900'
+            }`}
+          >
+            <Eye className="w-3 h-3" />
+            <span>{showOriginalPreview ? 'Showing Original' : 'Compare Original'}</span>
+          </button>
+        }
+        onCopy={handleCopy}
+        isCopied={isCopied}
+        copyDisabled={!convertedBlob || isProcessing}
+        onShare={handleShare}
+        shareDisabled={!convertedBlob || isProcessing}
+        rightSummaryCard={
+          <>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-baseline gap-1.5 min-w-0 font-mono text-xs tabular-nums">
+                <span className="text-zinc-500 dark:text-zinc-400">
+                  {formatBytes(sourceFile.size)}
+                </span>
+                <span className="text-zinc-400">→</span>
+                <span className={`font-bold text-sm ${convertedBlob ? 'text-emerald-600 dark:text-emerald-400' : isDark ? 'text-white' : 'text-zinc-950'}`}>
+                  {convertedBlob ? formatBytes(convertedBlob.size) : '...'}
                 </span>
               </div>
 
-              <button
-                onClick={handleReset}
-                className="inline-flex items-center gap-1 py-1 px-2 rounded-lg text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
-              >
-                <RefreshCw className="w-3 h-3" />
-                <span>New</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Active Workspace: 2-Column Equal Height Layout */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4 items-stretch">
-            {/* Left Column: Canvas Preview & Tuning (lg:col-span-7 xl:col-span-8) */}
-            <div className="lg:col-span-7 xl:col-span-8 flex flex-col h-full space-y-2">
-              {/* Studio Canvas Preview */}
-              <div
-                className="relative overflow-hidden rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-100/70 dark:bg-zinc-950/70 h-[380px] sm:h-[430px] lg:h-[480px] xl:h-[510px] flex-1 min-h-[360px] sm:min-h-[400px] lg:min-h-[460px] xl:min-h-[490px] flex items-center justify-center select-none transition-colors"
-                style={{
-                  backgroundImage: isDark
-                    ? 'radial-gradient(circle, rgba(255,255,255,0.06) 1px, transparent 1px)'
-                    : 'radial-gradient(circle, rgba(0,0,0,0.07) 1px, transparent 1px)',
-                  backgroundSize: '16px 16px',
-                }}
-              >
-                {convertedPreviewUrl || sourcePreviewUrl ? (
-                  <img
-                    src={convertedPreviewUrl || sourcePreviewUrl || ''}
-                    alt="Converted Output Preview"
-                    className="max-h-[340px] sm:max-h-[390px] lg:max-h-[440px] xl:max-h-[470px] max-w-[90%] object-contain rounded-md shadow-xs border border-zinc-200 dark:border-zinc-700 bg-white"
-                  />
-                ) : (
-                  <div className="text-center p-4">
-                    <FileCode className="w-12 h-12 mx-auto text-zinc-400 mb-2 opacity-50" />
-                    <p className="text-xs text-zinc-500">Processing image data...</p>
-                  </div>
-                )}
-
-                {/* Top-Left Live Metadata Pill */}
-                <div className="absolute top-2 left-2 flex items-center gap-1 pointer-events-none z-10">
-                  <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-zinc-900/80 text-white border border-zinc-700/50 backdrop-blur-xs flex items-center gap-1">
-                    Original {formatBytes(sourceFile.size)} · {imgDimensions ? `${imgDimensions.width}×${imgDimensions.height}px` : ''}
+              {convertedBlob ? (
+                savings > 0 ? (
+                  <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold tabular-nums text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-800/50 shrink-0">
+                    -{savings}%
                   </span>
-                  {convertedBlob && (
-                    <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-emerald-950/80 text-emerald-300 border border-emerald-700/50 backdrop-blur-xs font-semibold">
-                      {activeMeta.to.toUpperCase()}: {formatBytes(convertedBlob.size)}
-                    </span>
-                  )}
-                </div>
+                ) : (
+                  <span className="px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold text-zinc-600 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 shrink-0">
+                    {activeMeta.to.toUpperCase()}
+                  </span>
+                )
+              ) : (
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-red-500 shrink-0" />
+              )}
+            </div>
 
-                {/* Downscaled Warning Pill if Auto-Downscaled */}
-                {wasDownscaled && outputDimensions && (
-                  <div className="absolute bottom-2 left-2 flex items-center gap-1 pointer-events-none z-10">
-                    <span className="text-[9px] font-mono px-2 py-0.5 rounded bg-indigo-950/80 text-indigo-300 border border-indigo-700/50 backdrop-blur-xs flex items-center gap-1">
-                      <Zap className="w-3 h-3 text-indigo-400" />
-                      Auto-scaled to {outputDimensions.width}×{outputDimensions.height}px
-                    </span>
-                  </div>
-                )}
+            <div className="w-full h-1.5 rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
+              <div
+                className="h-full rounded-full transition-all duration-300 bg-emerald-500"
+                style={{
+                  width: convertedBlob
+                    ? `${Math.max(8, Math.min(100, savings > 0 ? 100 - savings : 100))}%`
+                    : '35%',
+                }}
+              />
+            </div>
+          </>
+        }
+        rightControls={
+          <>
+            <div className="flex items-center justify-between">
+              <span className={`text-xs font-semibold ${isDark ? 'text-zinc-200' : 'text-zinc-800'}`}>
+                Convert Settings
+              </span>
+
+              <div className={`inline-flex p-0.5 rounded-lg text-xs border ${isDark ? 'bg-zinc-800 border-zinc-700/60' : 'bg-zinc-100 border-zinc-200/60'}`}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('quality');
+                    triggerConversionDebounced(quality, targetKb, 'quality');
+                  }}
+                  className={`px-2.5 py-0.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                    mode === 'quality'
+                      ? isDark ? 'bg-zinc-700 text-white shadow-2xs' : 'bg-white text-zinc-900 shadow-2xs'
+                      : isDark ? 'text-zinc-400 hover:text-white' : 'text-zinc-600 hover:text-zinc-900'
+                  }`}
+                >
+                  Quality
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('target-size');
+                    triggerConversionDebounced(quality, targetKb, 'target-size');
+                  }}
+                  className={`px-2.5 py-0.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                    mode === 'target-size'
+                      ? isDark ? 'bg-zinc-700 text-white shadow-2xs' : 'bg-white text-zinc-900 shadow-2xs'
+                      : isDark ? 'text-zinc-400 hover:text-white' : 'text-zinc-600 hover:text-zinc-900'
+                  }`}
+                >
+                  Target KB
+                </button>
               </div>
+            </div>
 
-              {/* Docked Controls Strip */}
-              <div className="p-2 sm:p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 flex items-center justify-between flex-wrap gap-2 shrink-0">
-                {/* Mode Toggle: Target KB vs Quality % */}
-                <div className="flex items-center gap-1">
-                  <div className="flex items-center bg-zinc-100 dark:bg-zinc-800 p-0.5 rounded-md">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMode('target-size');
-                        triggerConversionDebounced(quality, targetKb, 'target-size');
+            <div className="h-[72px] flex flex-col justify-center pt-1.5 border-t border-zinc-100 dark:border-zinc-800/80">
+              {mode === 'quality' ? (
+                activeMeta.targetFormat === 'image/png' ? (
+                  sourceFile && (sourceFile.type.toLowerCase().includes('svg') || /\.svg$/i.test(sourceFile.name)) ? (
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className={`font-medium ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
+                          SVG Raster Scale
+                        </span>
+                        <span className="text-[10px] font-mono text-emerald-500 font-semibold">
+                          Lossless PNG
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {([1, 2, 4] as const).map((sc) => (
+                          <button
+                            key={sc}
+                            type="button"
+                            onClick={() => {
+                              setSvgScale(sc);
+                              triggerConversionDebounced(quality, targetKb, 'quality', sc);
+                            }}
+                            className={`py-1 rounded-md text-xs font-mono font-semibold transition-colors cursor-pointer ${
+                              svgScale === sc
+                                ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                                : isDark
+                                  ? 'bg-zinc-800 text-zinc-300 hover:text-white'
+                                  : 'bg-zinc-100 text-zinc-700 hover:text-zinc-950'
+                            }`}
+                          >
+                            {sc}× Scale
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className={`font-semibold ${isDark ? 'text-zinc-200' : 'text-zinc-800'}`}>
+                          Lossless PNG (Full Resolution)
+                        </span>
+                        <span className="text-[10px] font-mono text-emerald-500 font-semibold">
+                          100% Crisp
+                        </span>
+                      </div>
+                      <p className="text-[10px] text-zinc-500 dark:text-zinc-400 leading-snug">
+                        PNG keeps every pixel lossless. Want 3–5× smaller file size? Try{' '}
+                        <button
+                          type="button"
+                          onClick={() => handleToolChange('png-to-webp')}
+                          className="underline font-semibold text-red-500 hover:text-red-400 cursor-pointer"
+                        >
+                          WebP
+                        </button>.
+                      </p>
+                    </div>
+                  )
+                ) : (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className={`font-medium ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
+                        Quality
+                      </span>
+                      <span className={`font-mono text-xs font-bold tabular-nums px-1.5 py-0.5 rounded ${isDark ? 'text-white bg-zinc-800' : 'text-zinc-900 bg-zinc-100'}`}>
+                        {quality}%
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={10}
+                      max={100}
+                      step={1}
+                      value={quality}
+                      aria-label="Output quality percentage"
+                      onChange={(e) => {
+                        const val = parseInt(e.target.value, 10);
+                        setQuality(val);
+                        triggerConversionDebounced(val, targetKb, 'quality');
                       }}
-                      className={`px-2 py-0.5 rounded text-[10px] font-mono transition-colors cursor-pointer ${mode === 'target-size'
-                        ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 font-semibold'
-                        : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-white'
-                        }`}
-                    >
-                      Target KB
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMode('quality');
-                        triggerConversionDebounced(quality, targetKb, 'quality');
-                      }}
-                      className={`px-2 py-0.5 rounded text-[10px] font-mono transition-colors cursor-pointer ${mode === 'quality'
-                        ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 font-semibold'
-                        : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-white'
-                        }`}
-                    >
-                      Quality %
-                    </button>
+                      className="w-full h-1.5 rounded-lg appearance-none cursor-pointer accent-red-600 bg-zinc-200 dark:bg-zinc-700"
+                    />
                   </div>
-                </div>
+                )
+              ) : (
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="number"
+                      min={5}
+                      max={25000}
+                      value={targetKbInput}
+                      aria-label="Target file size in kilobytes"
+                      onChange={(e) => {
+                        const valStr = e.target.value;
+                        setTargetKbInput(valStr);
+                        const num = parseInt(valStr, 10);
+                        if (!isNaN(num) && num >= 5) {
+                          setTargetKb(num);
+                          triggerConversionDebounced(quality, num, 'target-size');
+                        }
+                      }}
+                      className={`w-full px-2.5 py-1 rounded-lg text-xs font-mono font-semibold border focus:outline-none focus:ring-1 focus:ring-red-500 ${
+                        isDark ? 'bg-zinc-850 border-zinc-750 text-white' : 'bg-zinc-50 border-zinc-200 text-zinc-900'
+                      }`}
+                    />
+                    <span className="text-xs text-zinc-400 font-mono font-semibold shrink-0">KB</span>
+                  </div>
 
-                {mode === 'target-size' ? (
-                  /* Target KB Presets & Input */
-                  <div className="flex items-center gap-1.5 flex-wrap">
+                  <div className="grid grid-cols-5 gap-1">
                     {[20, 50, 100, 200, 500].map((preset) => (
                       <button
                         key={preset}
@@ -580,156 +841,88 @@ export const FormatConverterSuite: React.FC<FormatConverterSuiteProps> = ({
                           setTargetKbInput(String(preset));
                           triggerConversionDebounced(quality, preset, 'target-size');
                         }}
-                        className={`px-1.5 py-0.5 text-[10px] font-mono rounded transition-colors cursor-pointer ${targetKb === preset
-                          ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 font-semibold'
-                          : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900'
-                          }`}
+                        className={`text-[10px] py-1 rounded-md font-mono font-semibold text-center transition-colors cursor-pointer ${
+                          targetKb === preset
+                            ? 'bg-red-600 text-white'
+                            : isDark ? 'bg-zinc-800 text-zinc-300 hover:text-white' : 'bg-zinc-100 text-zinc-700 hover:text-zinc-950'
+                        }`}
                       >
-                        {preset}KB
+                        {preset}K
                       </button>
                     ))}
-                    <div className="flex items-center gap-1 text-[10px] font-mono">
-                      <input
-                        type="number"
-                        min={10}
-                        max={50000}
-                        value={targetKbInput}
-                        onChange={(e) => {
-                          const valStr = e.target.value;
-                          setTargetKbInput(valStr);
-                          const num = parseInt(valStr, 10);
-                          if (!isNaN(num) && num >= 5) {
-                            setTargetKb(num);
-                            triggerConversionDebounced(quality, num, 'target-size');
-                          }
-                        }}
-                        className="w-14 px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 text-[10px] font-mono text-center"
-                      />
-                      <span className="text-zinc-400">KB</span>
-                    </div>
-                  </div>
-                ) : (
-                  /* Quality % Slider & Presets */
-                  <div className="flex items-center gap-2 flex-1 max-w-[260px]">
-                    <input
-                      type="range"
-                      min={10}
-                      max={100}
-                      value={quality}
-                      onChange={(e) => {
-                        const val = parseInt(e.target.value, 10);
-                        setQuality(val);
-                        triggerConversionDebounced(val, targetKb, 'quality');
-                      }}
-                      className="flex-1 h-1 bg-zinc-200 dark:bg-zinc-700 rounded-lg appearance-none cursor-pointer accent-zinc-900 dark:accent-zinc-100"
-                    />
-                    <span className="font-mono text-[10px] text-zinc-700 dark:text-zinc-300 font-semibold w-8 text-right">
-                      {quality}%
-                    </span>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Right Column: Output Verification & Download (lg:col-span-5 xl:col-span-4) - Equal Height */}
-            <div className="lg:col-span-5 xl:col-span-4 flex flex-col gap-3 h-full">
-              <div
-                className={`p-3 sm:p-3.5 rounded-2xl border flex flex-col justify-between flex-1 space-y-3 transition-colors ${isDark ? 'bg-zinc-900/90 border-zinc-800 shadow-xs' : 'bg-white border-zinc-200 shadow-xs'
-                  }`}
-              >
-                <div className="space-y-2.5">
-                  {/* Header / Requirements Summary */}
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-1">
-                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-                      Conversion Verification
-                    </span>
-                    <span className="text-[10px] font-mono text-zinc-400">
-                      {activeMeta.from} → {activeMeta.to}
-                    </span>
-                  </div>
-
-                  {/* Compact Check Rows */}
-                  <div className="space-y-1 text-xs">
-                    <div className="px-2 py-1 rounded border border-zinc-100 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-850/60 flex items-center justify-between">
-                      <span className="text-[11px] text-zinc-600 dark:text-zinc-400">Original Size</span>
-                      <span className="font-mono text-[10px] font-semibold text-zinc-900 dark:text-zinc-100">
-                        {formatBytes(sourceFile.size)}
-                      </span>
-                    </div>
-                    <div className="px-2 py-1 rounded border border-zinc-100 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-850/60 flex items-center justify-between">
-                      <span className="text-[11px] text-zinc-600 dark:text-zinc-400">Target Mode</span>
-                      <span className="font-mono text-[10px] font-semibold text-zinc-900 dark:text-zinc-100">
-                        {mode === 'target-size' ? `< ${targetKb} KB limit` : `${quality}% Quality`}
-                      </span>
-                    </div>
-                    <div className="px-2 py-1 rounded border border-zinc-100 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-850/60 flex items-center justify-between">
-                      <span className="text-[11px] text-zinc-600 dark:text-zinc-400">Output Size</span>
-                      <span className="font-mono text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
-                        {isProcessing ? 'Optimizing...' : convertedBlob ? `${formatBytes(convertedBlob.size)} ✓` : '...'}
-                      </span>
-                    </div>
-                    {savings > 0 && (
-                      <div className="px-2 py-1 rounded border border-emerald-500/20 bg-emerald-500/10 flex items-center justify-between">
-                        <span className="text-[11px] text-emerald-600 dark:text-emerald-400">Savings</span>
-                        <span className="font-mono text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
-                          -{savings}% Smaller
-                        </span>
-                      </div>
-                    )}
                   </div>
                 </div>
+              )}
+            </div>
 
-                {/* Download CTA Button + Tool Pipeline */}
-                <div className="pt-2 space-y-2.5 shrink-0">
+            {/* Switch Converter Preset */}
+            <div className="space-y-1.5 pt-1.5 border-t border-zinc-100 dark:border-zinc-800/80">
+              <span className={`text-xs font-medium block ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
+                Conversion Pair
+              </span>
+              <div className="grid grid-cols-2 gap-1.5">
+                {CONVERTER_TOOLS.map((t) => (
                   <button
+                    key={t.id}
                     type="button"
-                    onClick={handleDownload}
-                    disabled={!convertedBlob || isProcessing}
-                    className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold bg-red-600 hover:bg-red-700 active:scale-[0.99] text-white flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    onClick={() => handleToolChange(t.id)}
+                    className={`py-1 px-2 rounded-lg text-[11px] font-mono font-semibold text-center transition-colors cursor-pointer truncate ${
+                      activeToolId === t.id
+                        ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                        : isDark
+                          ? 'border border-zinc-800 bg-zinc-850 text-zinc-400 hover:text-white hover:bg-zinc-800'
+                          : 'border border-zinc-200 bg-zinc-50 text-zinc-600 hover:text-zinc-950 hover:bg-zinc-100'
+                    }`}
                   >
-                    <Download className="w-4 h-4 stroke-[2.5]" />
-                    <span>
-                      {convertedBlob
-                        ? `Download ${activeMeta.to.toUpperCase()} (${formatBytes(convertedBlob.size)})`
-                        : 'Converting...'}
-                    </span>
+                    {t.from} → {t.to}
                   </button>
-
-                  <SendToToolBar
-                    currentToolId="compressor"
-                    targets={['compressor', 'resizer', 'cropper', 'bg-remover', 'image-to-pdf', 'gov-compressor']}
-                    disabled={!convertedBlob || isProcessing}
-                    getFiles={() => {
-                      if (!convertedBlob || !sourceFile) return null;
-                      const baseName = sourceFile.name.replace(/\.[^/.]+$/, '');
-                      return [
-                        new File([convertedBlob], `${baseName}.${activeMeta.extension}`, {
-                          type: convertedBlob.type || activeMeta.targetFormat,
-                        }),
-                      ];
-                    }}
-                  />
-                </div>
+                ))}
               </div>
             </div>
-          </div>
-        </div>
-      )}
+          </>
+        }
+        rightActions={
+          <>
+            <button
+              type="button"
+              onClick={handleDownload}
+              disabled={!convertedBlob || isProcessing}
+              className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold bg-red-600 hover:bg-red-700 active:scale-[0.99] text-white flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <Download className="w-4 h-4 stroke-[2.5]" />
+              <span>
+                {convertedBlob
+                  ? `Download ${activeMeta.to.toUpperCase()} (${formatBytes(convertedBlob.size)})`
+                  : 'Converting...'}
+              </span>
+            </button>
 
-      {/* Floating Mobile Sticky Action Bar */}
-      {sourceFile && (
-        <MobileStickyBar
-          onDownload={handleDownload}
-          disabled={!convertedBlob || isProcessing}
-          isProcessing={isProcessing}
-          statsLabel={convertedBlob ? `${activeMeta.to.toUpperCase()} · ${formatBytes(convertedBlob.size)}` : 'Converting...'}
-          statsSubLabel={`${activeMeta.from} → ${activeMeta.to}`}
-          downloadLabel={convertedBlob ? `Download (${formatBytes(convertedBlob.size)})` : 'Converting...'}
-        />
-      )}
+            <SendToToolBar
+              currentToolId="compressor"
+              targets={['compressor', 'resizer', 'cropper', 'bg-remover', 'image-to-pdf', 'gov-compressor']}
+              disabled={!convertedBlob || isProcessing}
+              getFiles={() => {
+                if (!convertedBlob || !sourceFile) return null;
+                return [
+                  new File([convertedBlob], getSuggestedFilename(), {
+                    type: convertedBlob.type || activeMeta.targetFormat,
+                  }),
+                ];
+              }}
+            />
+          </>
+        }
+      />
 
-      {/* Educational Guide, Specs, Pro Tips & Schema-Matched FAQs */}
+      <MobileStickyBar
+        onDownload={handleDownload}
+        disabled={!convertedBlob || isProcessing}
+        isProcessing={isProcessing}
+        statsLabel={convertedBlob ? `${activeMeta.to.toUpperCase()} · ${formatBytes(convertedBlob.size)}` : 'Converting...'}
+        statsSubLabel={`${activeMeta.from} → ${activeMeta.to}`}
+        downloadLabel={convertedBlob ? `Download (${formatBytes(convertedBlob.size)})` : 'Converting...'}
+      />
+
       <ImageToolGuideSection toolId={activeToolId} />
     </div>
   );

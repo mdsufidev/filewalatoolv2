@@ -3,14 +3,10 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
   X,
-  User,
-  Sun,
-  Moon,
   ChevronDown,
   LayoutDashboard,
   Settings,
   LogOut,
-  ShieldCheck,
 } from 'lucide-react';
 import { checkIsAdmin } from '../../core/authStorage';
 import { UserAvatar } from '../ui/UserAvatar';
@@ -51,11 +47,10 @@ export const Navbar: React.FC<NavbarProps> = ({
   onSignOut,
   onOpenAccountSettings,
   onOpenAdmin,
+  onOpenCommandPalette,
 }) => {
   const isAdmin = Boolean(currentUser && checkIsAdmin(currentUser.email, currentUser.role));
-  const { theme, toggleTheme } = useTheme();
   const { language } = useLanguage();
-  const isDark = theme === 'dark';
   const [isMasterNavOpen, setIsMasterNavOpen] = useState(false);
   const [isMenuPinned, setIsMenuPinned] = useState(false);
   const [masterNavCategory, setMasterNavCategory] = useState<MainNavSection>('document-tools');
@@ -94,29 +89,41 @@ export const Navbar: React.FC<NavbarProps> = ({
     document.addEventListener('touchstart', handleClickOutside);
     document.addEventListener('keydown', handleKeyDown);
     return () => {
+      if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
       document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('touchstart', handleClickOutside);
       document.removeEventListener('keydown', handleKeyDown);
     };
   }, []);
 
-  const handleMouseEnterCategory = (category: MainNavSection) => {
+  const openAllToolsOnHover = () => {
+    if (
+      typeof window !== 'undefined' &&
+      !window.matchMedia('(hover: hover) and (pointer: fine)').matches
+    ) {
+      return;
+    }
     if (hoverTimeoutRef.current) {
       clearTimeout(hoverTimeoutRef.current);
       hoverTimeoutRef.current = null;
     }
-    setMasterNavCategory(category);
+    setIsUserMenuOpen(false);
+    setMasterNavCategory(activeSection || 'document-tools');
     setIsMasterNavOpen(true);
   };
 
-  const handleMouseLeaveCategory = () => {
-    if (isMenuPinned) return; // Do not auto-close if user pinned via click
-    if (hoverTimeoutRef.current) {
-      clearTimeout(hoverTimeoutRef.current);
+  const closeAllToolsOnLeave = () => {
+    if (
+      typeof window !== 'undefined' &&
+      !window.matchMedia('(hover: hover) and (pointer: fine)').matches
+    ) {
+      return;
     }
+    if (isMenuPinned) return;
+    if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
     hoverTimeoutRef.current = setTimeout(() => {
       setIsMasterNavOpen(false);
-    }, 280);
+    }, 260);
   };
 
   const handleMenuMouseEnter = () => {
@@ -138,8 +145,12 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   const handleToggleMenu = () => {
     setIsUserMenuOpen(false);
-    setIsMasterNavOpen((prev) => !prev);
-    setIsMenuPinned((prev) => !prev);
+    setMasterNavCategory(activeSection || 'document-tools');
+    setIsMasterNavOpen((prev) => {
+      const next = !prev;
+      setIsMenuPinned(next);
+      return next;
+    });
   };
 
   const handleToggleUserMenu = () => {
@@ -179,63 +190,58 @@ export const Navbar: React.FC<NavbarProps> = ({
               width={34}
               height={34}
               draggable={false}
-              className="w-8.5 h-8.5 sm:w-9 sm:h-9 object-contain select-none shrink-0 transition-transform duration-150 group-hover:scale-105"
+              className="w-7.5 h-7.5 sm:w-9 sm:h-9 object-contain select-none shrink-0 transition-transform duration-150 group-hover:scale-105"
             />
           </picture>
 
           {/* Typography: FileWala TOOL */}
           <div className="flex items-baseline gap-1 select-none leading-none">
-            <span className="font-brand-filewala text-[#7ED957] font-extrabold text-xl sm:text-2xl tracking-tight">
+            <span className="font-brand-filewala text-zinc-950 dark:text-white font-extrabold text-lg sm:text-2xl tracking-tight">
               FileWala
             </span>
-            <span className="font-brand-tool text-[#FF3131] font-black text-xl sm:text-2xl tracking-normal">
+            <span className="font-brand-tool text-red-600 font-black text-lg sm:text-2xl tracking-normal">
               TOOL
             </span>
           </div>
         </a>
 
         {/* ========================================================= */}
-        {/* 2. RIGHT: NAVIGATION & PROFILE CONTROLS                    */}
+        {/* 2. CENTER: CLEAN DIRECT HUB LINKS                         */}
         {/* ========================================================= */}
-        <div className="flex items-center gap-2.5 sm:gap-4 md:gap-5 lg:gap-6 shrink-0">
-          {/* Desktop Direct Links: Govt & Exam Forms & Image Tools */}
-          <div className="hidden md:flex items-center gap-5 lg:gap-7 h-full">
-            {/* Govt & Exam Forms */}
-            <div className="relative flex items-center h-full">
+        <div className="hidden lg:flex items-center gap-6 xl:gap-8 h-full">
+          {(
+            [
+              { id: 'document-tools', label: 'Govt & Exam Forms', href: '/document-tools' },
+              { id: 'image-tools', label: 'Image Tools', href: '/image-tools' },
+              { id: 'pdf-tools', label: 'PDF Tools', href: '/pdf-tools' },
+              { id: 'convert', label: 'Converters', href: '/convert-tools' },
+            ] as const
+          ).map((item) => {
+            const isActive = activeSection === item.id;
+            return (
               <a
-                href="/document-tools"
+                key={item.id}
+                href={item.href}
                 onClick={(e) => {
                   e.preventDefault();
-                  handleCategoryClick('document-tools');
+                  handleCategoryClick(item.id);
                 }}
-                className={`text-sm font-medium transition-colors cursor-pointer py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 dark:focus-visible:ring-zinc-100 rounded ${
-                  activeSection === 'document-tools' || (isMasterNavOpen && masterNavCategory === 'document-tools')
-                    ? 'text-[#E11D2A] font-semibold'
+                className={`text-sm font-medium transition-colors cursor-pointer py-1.5 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 dark:focus-visible:ring-zinc-100 rounded ${
+                  isActive
+                    ? 'text-red-600 font-semibold'
                     : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white'
                 }`}
               >
-                Govt &amp; Exam Forms
+                {item.label}
               </a>
-            </div>
+            );
+          })}
+        </div>
 
-            {/* Image Tools */}
-            <div className="relative flex items-center h-full">
-              <a
-                href="/image-tools"
-                onClick={(e) => {
-                  e.preventDefault();
-                  handleCategoryClick('image-tools');
-                }}
-                className={`text-sm font-medium transition-colors cursor-pointer py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 dark:focus-visible:ring-zinc-100 rounded ${
-                  activeSection === 'image-tools' || (isMasterNavOpen && masterNavCategory === 'image-tools')
-                    ? 'text-[#E11D2A] font-semibold'
-                    : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white'
-                }`}
-              >
-                Image Tools
-              </a>
-            </div>
-          </div>
+        {/* ========================================================= */}
+        {/* 3. RIGHT: PROFILE & ALL TOOLS MENU                        */}
+        {/* ========================================================= */}
+        <div className="flex items-center gap-2.5 sm:gap-3.5 shrink-0">
 
           {/* User Profile / Sign In Option */}
           {currentUser ? (
@@ -257,38 +263,37 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <ChevronDown className="w-3.5 h-3.5 text-zinc-400 dark:text-zinc-500 shrink-0" />
               </button>
 
-              {/* USER PROFILE DROPDOWN (Admin Panel + Settings + Logout) */}
+              {/* USER PROFILE DROPDOWN (Clean single-line rows) */}
               {isUserMenuOpen && (
-                <div className="absolute right-0 top-full mt-2 w-72 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800 shadow-2xl p-2.5 z-50 animate-in fade-in-0 zoom-in-95 duration-150">
+                <div className="absolute right-0 top-full mt-2 w-60 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800 shadow-2xl p-1.5 z-50 animate-in fade-in-0 zoom-in-95 duration-150">
                   {/* User Profile Header */}
-                  <div className="px-3 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-850/60 flex items-center gap-3">
+                  <div className="px-2.5 py-2 rounded-xl flex items-center gap-2.5">
                     <UserAvatar
                       src={currentUser.avatarUrl}
                       name={currentUser.name}
-                      size="md"
+                      size="sm"
                     />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
-                        <p className="text-sm font-bold text-zinc-900 dark:text-zinc-100 truncate">
+                        <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 truncate">
                           {currentUser.name || 'User'}
                         </p>
                         {isAdmin && (
-                          <span className="text-[9px] font-mono px-1.5 py-0.2 rounded font-semibold bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 shrink-0">
+                          <span className="text-[9px] font-mono px-1.5 py-0.2 rounded font-semibold bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700 shrink-0">
                             Admin
                           </span>
                         )}
                       </div>
-                      <p className="text-xs text-zinc-500 dark:text-zinc-400 truncate">
+                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
                         {currentUser.email}
                       </p>
                     </div>
                   </div>
 
-                  <div className="my-1.5 border-t border-zinc-100 dark:border-zinc-800" />
+                  <div className="my-1 border-t border-zinc-100 dark:border-zinc-800" />
 
                   {/* Actions List */}
                   <div className="space-y-0.5">
-                    {/* Admin Panel Link (Strictly restricted to Admin role) */}
                     {isAdmin && onOpenAdmin && (
                       <button
                         type="button"
@@ -296,24 +301,13 @@ export const Navbar: React.FC<NavbarProps> = ({
                           setIsUserMenuOpen(false);
                           onOpenAdmin();
                         }}
-                        className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-950 dark:hover:text-white transition-colors cursor-pointer group"
+                        className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs sm:text-sm font-medium text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
                       >
-                        <div className="flex items-center gap-2.5">
-                          <div className="w-7 h-7 rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-                            <LayoutDashboard className="w-4 h-4" />
-                          </div>
-                          <div className="text-left">
-                            <div className="font-semibold text-zinc-900 dark:text-zinc-100">Admin Panel</div>
-                            <div className="text-[10px] text-zinc-400 dark:text-zinc-500 font-normal">Manage users & database</div>
-                          </div>
-                        </div>
-                        <span className="text-[10px] font-mono font-medium px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-500 group-hover:bg-amber-100 dark:group-hover:bg-amber-900/60 group-hover:text-amber-700 dark:group-hover:text-amber-300 transition-colors">
-                          Console
-                        </span>
+                        <LayoutDashboard className="w-4 h-4 text-zinc-500 shrink-0" />
+                        <span>Admin Panel</span>
                       </button>
                     )}
 
-                    {/* Account Settings */}
                     {onOpenAccountSettings && (
                       <button
                         type="button"
@@ -321,59 +315,30 @@ export const Navbar: React.FC<NavbarProps> = ({
                           setIsUserMenuOpen(false);
                           onOpenAccountSettings();
                         }}
-                        className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-950 dark:hover:text-white transition-colors cursor-pointer"
+                        className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs sm:text-sm font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
                       >
-                        <div className="flex items-center gap-2.5">
-                          <div className="w-7 h-7 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 flex items-center justify-center shrink-0">
-                            <Settings className="w-4 h-4" />
-                          </div>
-                          <div className="text-left">
-                            <div className="font-semibold text-zinc-900 dark:text-zinc-100">Account Settings</div>
-                            <div className="text-[10px] text-zinc-400 dark:text-zinc-500 font-normal">Password, avatar & details</div>
-                          </div>
-                        </div>
+                        <Settings className="w-4 h-4 text-zinc-500 shrink-0" />
+                        <span>Account Settings</span>
                       </button>
                     )}
                   </div>
 
-                  <div className="my-1.5 border-t border-zinc-100 dark:border-zinc-800" />
-
-                  {/* Theme Mode & Sign Out */}
-                  <div className="space-y-0.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        toggleTheme();
-                      }}
-                      className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
-                    >
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-7 h-7 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 flex items-center justify-center shrink-0">
-                          {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-zinc-600" />}
-                        </div>
-                        <span>{isDark ? 'Light Mode' : 'Dark Mode'}</span>
-                      </div>
-                      <span className="text-[10px] font-mono text-zinc-400">
-                        {isDark ? 'Dark' : 'Light'}
-                      </span>
-                    </button>
-
-                    {onSignOut && (
+                  {onSignOut && (
+                    <>
+                      <div className="my-1 border-t border-zinc-100 dark:border-zinc-800" />
                       <button
                         type="button"
                         onClick={() => {
                           setIsUserMenuOpen(false);
                           onSignOut();
                         }}
-                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                        className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs sm:text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer"
                       >
-                        <div className="w-7 h-7 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
-                          <LogOut className="w-4 h-4" />
-                        </div>
+                        <LogOut className="w-4 h-4 shrink-0" />
                         <span>Sign Out</span>
                       </button>
-                    )}
-                  </div>
+                    </>
+                  )}
                 </div>
               )}
             </div>
@@ -389,63 +354,82 @@ export const Navbar: React.FC<NavbarProps> = ({
             )
           )}
 
-          {/* All Tools Menu: 2-Line Clicker Button (Docked right at the far right corner) */}
-          <button
-            type="button"
-            onClick={handleToggleMenu}
-            className={`p-1.5 sm:p-2 -mr-1.5 rounded-md transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 dark:focus-visible:ring-zinc-100 ${
-              isMasterNavOpen
-                ? 'bg-zinc-100 dark:bg-zinc-800 text-zinc-950 dark:text-white'
-                : 'text-zinc-700 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800'
-            }`}
-            title="All Tools Menu"
-            aria-label="Toggle menu"
-            aria-expanded={isMasterNavOpen}
+          {/* All Tools Menu: Hover or Click to open All Tools flyout */}
+          <div
+            className="relative"
+            onMouseEnter={openAllToolsOnHover}
+            onMouseLeave={closeAllToolsOnLeave}
           >
-            {isMasterNavOpen ? (
-              <X className="w-6 h-6 sm:w-7 sm:h-7" />
-            ) : (
-              <svg
-                className="w-6 h-6 sm:w-7 sm:h-7"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <line x1="4" y1="7" x2="20" y2="7" />
-                <line x1="10" y1="17" x2="20" y2="17" />
-              </svg>
-            )}
-          </button>
+            <button
+              type="button"
+              onClick={handleToggleMenu}
+              className={`p-1.5 sm:p-2 -mr-1.5 rounded-md transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 dark:focus-visible:ring-zinc-100 ${
+                isMasterNavOpen
+                  ? 'bg-zinc-100 dark:bg-zinc-800 text-zinc-950 dark:text-white'
+                  : 'text-zinc-700 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800'
+              }`}
+              title="All Tools Menu"
+              aria-label="Toggle menu"
+              aria-expanded={isMasterNavOpen}
+            >
+              {isMasterNavOpen ? (
+                <X className="w-6 h-6 sm:w-7 sm:h-7" />
+              ) : (
+                <svg
+                  className="w-6 h-6 sm:w-7 sm:h-7"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <line x1="4" y1="7" x2="20" y2="7" />
+                  <line x1="10" y1="17" x2="20" y2="17" />
+                </svg>
+              )}
+            </button>
+          </div>
         </div>
 
         {/* ========================================================= */}
         {/* ALL TOOLS DROPDOWN (Desktop: 2-Card Cascading Flyout, Mobile: Floating Card) */}
         {/* ========================================================= */}
         {isMasterNavOpen && (
-          <div className="absolute top-full right-3 sm:right-6 lg:right-8 pt-2 z-50 animate-in fade-in-0 zoom-in-95 duration-150">
-            <MasterDetailNavMenu
-              initialCategory={masterNavCategory}
-              activeToolId={activeToolId}
-              activeSection={activeSection}
-              onSelectTool={(section, subToolId) => {
-                setIsMasterNavOpen(false);
-                setIsMenuPinned(false);
-                onSelectSection(section, subToolId);
-              }}
-              onSelectCategoryHub={(section) => {
-                setIsMasterNavOpen(false);
-                setIsMenuPinned(false);
-                onSelectSection(section);
-              }}
-              onClose={() => {
+          <>
+            <div
+              className="md:hidden fixed inset-0 top-13 bg-black/25 backdrop-blur-[1px] z-40"
+              onClick={() => {
                 setIsMasterNavOpen(false);
                 setIsMenuPinned(false);
               }}
             />
-          </div>
+            <div
+              onMouseEnter={handleMenuMouseEnter}
+              onMouseLeave={closeAllToolsOnLeave}
+              className="absolute top-full left-3 right-3 md:left-auto md:right-6 lg:right-8 pt-2 z-50 animate-in fade-in-0 zoom-in-95 duration-150"
+            >
+              <MasterDetailNavMenu
+                initialCategory={masterNavCategory}
+                activeToolId={activeToolId}
+                activeSection={activeSection}
+                onSelectTool={(section, subToolId) => {
+                  setIsMasterNavOpen(false);
+                  setIsMenuPinned(false);
+                  onSelectSection(section, subToolId);
+                }}
+                onSelectCategoryHub={(section) => {
+                  setIsMasterNavOpen(false);
+                  setIsMenuPinned(false);
+                  onSelectSection(section);
+                }}
+                onClose={() => {
+                  setIsMasterNavOpen(false);
+                  setIsMenuPinned(false);
+                }}
+              />
+            </div>
+          </>
         )}
       </div>
     </nav>

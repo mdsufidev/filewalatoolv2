@@ -141,6 +141,8 @@ interface CyberCafeAiStudioProps {
   onProcessedImage: (processedImg: HTMLImageElement | null) => void;
   onNotify: (title: string, desc?: string, type?: 'success' | 'error' | 'info') => void;
   onProcessingChange?: (isProcessing: boolean, stage?: string, percent?: number) => void;
+  maxWorkingDimension?: number;
+  fastStudioMode?: boolean;
   className?: string;
 }
 
@@ -149,6 +151,8 @@ export const CyberCafeAiStudio: React.FC<CyberCafeAiStudioProps> = ({
   onProcessedImage,
   onNotify,
   onProcessingChange,
+  maxWorkingDimension,
+  fastStudioMode = false,
   className = '',
 }) => {
   const [isFaceEnhanceActive, setIsFaceEnhanceActive] = useState<boolean>(false);
@@ -167,36 +171,50 @@ export const CyberCafeAiStudio: React.FC<CyberCafeAiStudioProps> = ({
   const faceEnhancedCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const rmbgWorkerRef = useRef<BriaRmbgWorkerClient | null>(null);
   const activeBlobUrlRef = useRef<string | null>(null);
+  const compositeSeqRef = useRef<number>(0);
 
-  // Check WebGPU & Preload Neural AI Engines on mount
-  useEffect(() => {
-    NeuralFaceEnhancer.preload();
-
-    async function checkWebGPU() {
-      if (typeof window !== 'undefined' && 'navigator' in window && 'gpu' in navigator && (navigator as any).gpu) {
-        try {
-          const adapter = await (navigator as any).gpu.requestAdapter();
-          setHasWebGPU(!!adapter);
-        } catch {
-          setHasWebGPU(false);
-        }
-      } else {
-        setHasWebGPU(false);
+  // Detect WebGPU lazily on demand (avoid downloading heavy 44MB AI weights on page mount)
+  const ensureWebGPUChecked = useCallback(async (): Promise<boolean> => {
+    if (hasWebGPU !== null) return hasWebGPU;
+    let supported = false;
+    if (typeof window !== 'undefined' && 'navigator' in window && 'gpu' in navigator && (navigator as any).gpu) {
+      try {
+        const adapter = await (navigator as any).gpu.requestAdapter();
+        supported = !!adapter;
+      } catch {
+        supported = false;
       }
     }
-    checkWebGPU();
-
-    if (!rmbgWorkerRef.current) {
-      rmbgWorkerRef.current = new BriaRmbgWorkerClient();
-    }
-  }, []);
-
-  // Pre-warm RMBG worker when WebGPU state resolves
-  useEffect(() => {
-    if (hasWebGPU !== null && rmbgWorkerRef.current) {
-      rmbgWorkerRef.current.warmup(!!hasWebGPU);
-    }
+    setHasWebGPU(supported);
+    return supported;
   }, [hasWebGPU]);
+
+  // Pre-warm RMBG session ONLY if the 44MB model is already cached locally (zero network download)
+  useEffect(() => {
+    let cancelled = false;
+    async function warmupIfCached() {
+      if (typeof window === 'undefined' || !('caches' in window)) return;
+      try {
+        const cache = await caches.open('filewala-rmbg-cache-v1');
+        const hit =
+          (await cache.match('https://huggingface.co/briaai/RMBG-1.4/resolve/main/onnx/model_quantized.onnx')) ||
+          (await cache.match('https://hf-mirror.com/briaai/RMBG-1.4/resolve/main/onnx/model_quantized.onnx'));
+        if (!hit || cancelled) return;
+        const gpu = await ensureWebGPUChecked();
+        if (cancelled) return;
+        if (!rmbgWorkerRef.current) {
+          rmbgWorkerRef.current = new BriaRmbgWorkerClient();
+        }
+        rmbgWorkerRef.current.warmup(gpu);
+      } catch {
+        // ignore cache probe errors
+      }
+    }
+    void warmupIfCached();
+    return () => {
+      cancelled = true;
+    };
+  }, [ensureWebGPUChecked]);
 
   // Cleanup on unmount
   useEffect(() => {
@@ -211,8 +229,17 @@ export const CyberCafeAiStudio: React.FC<CyberCafeAiStudioProps> = ({
 
   // When a new image is loaded into the parent tool, reset local state
   useEffect(() => {
-    maskCanvasRef.current = null;
-    faceEnhancedCanvasRef.current = null;
+    ++compositeSeqRef.current;
+    if (maskCanvasRef.current) {
+      maskCanvasRef.current.width = 0;
+      maskCanvasRef.current.height = 0;
+      maskCanvasRef.current = null;
+    }
+    if (faceEnhancedCanvasRef.current) {
+      faceEnhancedCanvasRef.current.width = 0;
+      faceEnhancedCanvasRef.current.height = 0;
+      faceEnhancedCanvasRef.current = null;
+    }
     setIsFaceEnhanceActive(false);
     setIsBgRemoved(false);
     setSelectedBgColor('transparent');
@@ -227,10 +254,12 @@ export const CyberCafeAiStudio: React.FC<CyberCafeAiStudioProps> = ({
       targetColor: string
     ) => {
       if (!rawImage) return;
+      const seq = ++compositeSeqRef.current;
 
       // If both AI tools are turned off, revert directly to original raw image
       if (!targetFaceEnhance && !targetBgRemoved) {
         onProcessedImage(null);
+        setIsProcessing(false);
         onProcessingChange?.(false);
         return;
       }
@@ -238,12 +267,20 @@ export const CyberCafeAiStudio: React.FC<CyberCafeAiStudioProps> = ({
       setIsProcessing(true);
       setProcessingStage('Compositing studio photo...');
       onProcessingChange?.(true, 'Compositing studio photo...', 10);
+      let tempFallbackCanvas: HTMLCanvasElement | null = null;
 
       try {
-        const w = rawImage.naturalWidth || rawImage.width;
-        const h = rawImage.naturalHeight || rawImage.height;
+        const natW = rawImage.naturalWidth || rawImage.width;
+        const natH = rawImage.naturalHeight || rawImage.height;
+        const scale =
+          maxWorkingDimension && Math.max(natW, natH) > maxWorkingDimension
+            ? maxWorkingDimension / Math.max(natW, natH)
+            : 1;
+        const w = Math.max(1, Math.round(natW * scale));
+        const h = Math.max(1, Math.round(natH * scale));
+        const gpuReady = await ensureWebGPUChecked();
 
-        // Step 1: Base Subject Canvas (Neural Face Enhanced or Original Raw)
+        // Step 1: Base Subject Canvas (GFPGAN Neural Prior AI)
         let workingSubjectCanvas: HTMLCanvasElement;
 
         if (targetFaceEnhance) {
@@ -255,7 +292,7 @@ export const CyberCafeAiStudio: React.FC<CyberCafeAiStudioProps> = ({
               // 1. Run true Generative Facial Prior Neural AI (GFPGAN ONNX Model)
               const aiRestoredCanvas = await NeuralFaceEnhancer.restoreFacePatch(rawImage, {
                 modelKey: 'gfpgan-v14',
-                hasWebGPU: !!hasWebGPU,
+                hasWebGPU: gpuReady,
                 blendStrength: 1.0,
                 onProgress: (pct, stage) => {
                   const stageText = `${stage} (${Math.round(pct)}%)`;
@@ -276,7 +313,7 @@ export const CyberCafeAiStudio: React.FC<CyberCafeAiStudioProps> = ({
               aiRestoredCanvas.width = 0;
               aiRestoredCanvas.height = 0;
 
-              // 3. ProVisual Finish on AI Subject: natural clarity (no artificial colorization tint)
+              // 3. Studio Finish on AI Subject: natural clarity (no artificial colorization tint)
               faceEnhancedCanvasRef.current = FaceEnhancerEngine.processImage(exactCanvas, {
                 ...DEFAULT_ENHANCE_SETTINGS,
                 deblur: 0, // already restored by GFPGAN deep neural network
@@ -299,7 +336,9 @@ export const CyberCafeAiStudio: React.FC<CyberCafeAiStudioProps> = ({
               temp.height = h;
               const tctx = temp.getContext('2d');
               if (!tctx) throw new Error('Failed to create canvas context');
-              tctx.drawImage(rawImage, 0, 0);
+              tctx.imageSmoothingEnabled = true;
+              tctx.imageSmoothingQuality = 'high';
+              tctx.drawImage(rawImage, 0, 0, w, h);
 
               faceEnhancedCanvasRef.current = FaceEnhancerEngine.processImage(temp, {
                 ...DEFAULT_ENHANCE_SETTINGS,
@@ -324,8 +363,13 @@ export const CyberCafeAiStudio: React.FC<CyberCafeAiStudioProps> = ({
           temp.width = w;
           temp.height = h;
           const tctx = temp.getContext('2d');
-          if (tctx) tctx.drawImage(rawImage, 0, 0);
+          if (tctx) {
+            tctx.imageSmoothingEnabled = true;
+            tctx.imageSmoothingQuality = 'high';
+            tctx.drawImage(rawImage, 0, 0, w, h);
+          }
           workingSubjectCanvas = temp;
+          tempFallbackCanvas = temp;
         }
 
         // Step 2: Background Removal & Color Fill
@@ -336,7 +380,7 @@ export const CyberCafeAiStudio: React.FC<CyberCafeAiStudioProps> = ({
         if (!fctx) throw new Error('Canvas 2D context error');
 
         if (targetBgRemoved) {
-          // Check if we need to compute the alpha cutout mask
+          // Check if we need to compute the alpha cutout mask using BRIA RMBG-1.4 neural model
           if (!maskCanvasRef.current) {
             setProcessingStage('AI Removing background with BRIA RMBG-1.4...');
             onProcessingChange?.(true, 'AI Removing background...', 50);
@@ -360,7 +404,7 @@ export const CyberCafeAiStudio: React.FC<CyberCafeAiStudioProps> = ({
 
               const res = await rmbgWorkerRef.current.removeBackground({
                 imageBuffer: imgData.data.buffer,
-                hasWebGPU: !!hasWebGPU,
+                hasWebGPU: gpuReady,
                 onProgress: (pct, stage) => {
                   setProcessingStage(stage);
                   onProcessingChange?.(true, stage, pct);
@@ -432,6 +476,13 @@ export const CyberCafeAiStudio: React.FC<CyberCafeAiStudioProps> = ({
         // Convert to high-performance Blob URL & load as HTMLImageElement
         finalCanvas.toBlob(
           (blob) => {
+            finalCanvas.width = 0;
+            finalCanvas.height = 0;
+            if (tempFallbackCanvas) {
+              tempFallbackCanvas.width = 0;
+              tempFallbackCanvas.height = 0;
+            }
+            if (seq !== compositeSeqRef.current) return;
             if (!blob) {
               setIsProcessing(false);
               onProcessingChange?.(false);
@@ -445,22 +496,34 @@ export const CyberCafeAiStudio: React.FC<CyberCafeAiStudioProps> = ({
 
             const processedImg = new Image();
             processedImg.onload = () => {
+              if (seq !== compositeSeqRef.current) return;
               onProcessedImage(processedImg);
               setIsProcessing(false);
               onProcessingChange?.(false);
+            };
+            processedImg.onerror = () => {
+              if (seq !== compositeSeqRef.current) return;
+              setIsProcessing(false);
+              onProcessingChange?.(false);
+              onNotify('Preview Decode Failed', 'Could not decode composited image.', 'error');
             };
             processedImg.src = blobUrl;
           },
           'image/png'
         );
       } catch (err: any) {
+        if (tempFallbackCanvas) {
+          (tempFallbackCanvas as HTMLCanvasElement).width = 0;
+          (tempFallbackCanvas as HTMLCanvasElement).height = 0;
+        }
+        if (seq !== compositeSeqRef.current) return;
         console.error('CyberCafe Studio processing failed:', err);
         setIsProcessing(false);
         onProcessingChange?.(false);
         onNotify('AI Notice', err?.message || 'Processing fallback used', 'info');
       }
     },
-    [rawImage, hasWebGPU, onProcessedImage, onNotify, onProcessingChange]
+    [rawImage, maxWorkingDimension, fastStudioMode, ensureWebGPUChecked, onProcessedImage, onNotify, onProcessingChange]
   );
 
   // Toggle Face Enhancer
@@ -470,8 +533,10 @@ export const CyberCafeAiStudio: React.FC<CyberCafeAiStudioProps> = ({
     const activeColor = isCustomColorActive ? customColor : selectedBgColor;
     compositeAndEmit(nextState, isBgRemoved, activeColor);
     onNotify(
-      nextState ? '⚡ AI Neural Face Restorer ON' : 'AI Face Enhancer OFF',
-      nextState ? 'GFPGAN neural model: reconstructing eyes, lips, skin & facial clarity' : 'Reverted to natural raw photo',
+      nextState ? 'AI Face Restore ON' : 'AI Face Restore OFF',
+      nextState
+        ? 'GFPGAN neural model reconstructing eyes, lips, skin & facial clarity'
+        : 'Reverted to natural raw photo',
       'success'
     );
   };
@@ -531,27 +596,24 @@ export const CyberCafeAiStudio: React.FC<CyberCafeAiStudioProps> = ({
 
   return (
     <div
-      className={`rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-zinc-900/95 p-2 sm:p-2.5 shadow-xs space-y-2 select-none ${className}`}
+      className={`rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 p-2.5 space-y-2.5 select-none ${className}`}
     >
       {/* Studio Header Row */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 min-w-0">
-          <div className="w-5 h-5 rounded-md bg-gradient-to-tr from-amber-500 to-rose-500 flex items-center justify-center text-white shrink-0 shadow-xs">
-            <Zap className="w-3 h-3 fill-white" />
+          <div className="w-5 h-5 rounded-md bg-zinc-900 dark:bg-zinc-100 flex items-center justify-center text-white dark:text-zinc-900 shrink-0">
+            <Zap className="w-3 h-3" />
           </div>
-          <span className="text-[11px] font-bold text-zinc-900 dark:text-zinc-100 truncate">
-            Cyber Cafe AI Studio
-          </span>
-          <span className="hidden sm:inline-block text-[9px] font-mono px-1.5 py-0.2 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 font-semibold border border-amber-500/20">
-            PRO RETOUCH
+          <span className="text-[11px] font-semibold text-zinc-900 dark:text-zinc-100 truncate">
+            Background &amp; AI Retouch
           </span>
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
           {isProcessing && (
             <div className="flex items-center gap-1 text-[10px] text-zinc-500">
-              <Loader2 className="w-3 h-3 animate-spin text-rose-500" />
-              <span className="truncate max-w-[130px] sm:max-w-[180px] font-mono text-[9px]">
+              <Loader2 className="w-3 h-3 animate-spin text-red-600" />
+              <span className="truncate max-w-[130px] sm:max-w-[160px] font-mono text-[9px]">
                 {processingStage}
               </span>
             </div>
@@ -562,7 +624,7 @@ export const CyberCafeAiStudio: React.FC<CyberCafeAiStudioProps> = ({
               type="button"
               onClick={handleResetAll}
               disabled={isProcessing}
-              className="px-2 py-0.5 rounded text-[10px] text-zinc-500 hover:text-rose-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer flex items-center gap-1"
+              className="px-2 py-0.5 rounded text-[10px] text-zinc-500 hover:text-red-600 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 transition cursor-pointer flex items-center gap-1"
               title="Reset AI Retouch to Raw"
             >
               <RotateCcw className="w-2.5 h-2.5" />
@@ -573,24 +635,21 @@ export const CyberCafeAiStudio: React.FC<CyberCafeAiStudioProps> = ({
       </div>
 
       {/* 1-Click AI Studio Buttons Row */}
-      <div className="grid grid-cols-2 gap-1.5 sm:gap-2">
+      <div className="grid grid-cols-2 gap-1.5">
         {/* 1. AI Face Enhancer Toggle */}
         <button
           type="button"
           onClick={handleToggleFaceEnhance}
           disabled={isProcessing}
-          className={`py-1.5 px-2.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+          className={`py-1.5 px-2.5 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1.5 border transition cursor-pointer ${
             isFaceEnhanceActive
-              ? 'bg-gradient-to-r from-amber-500 to-rose-500 text-white shadow-xs'
-              : 'bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-750 text-zinc-700 dark:text-zinc-300'
+              ? 'bg-zinc-900 text-white border-zinc-900 dark:bg-zinc-100 dark:text-zinc-900 dark:border-zinc-100'
+              : 'bg-white hover:bg-zinc-100 dark:bg-zinc-900 dark:hover:bg-zinc-800 border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300'
           }`}
-          title="Restore eyes, lips, teeth & natural skin details with GFPGAN Generative AI prior"
+          title="Restore eyes, lips, teeth & facial clarity"
         >
-          <Sparkles className={`w-3.5 h-3.5 ${isFaceEnhanceActive ? 'fill-white' : 'text-amber-500'}`} />
-          <span>AI Face Restore</span>
-          <span className="text-[9px] font-mono font-bold px-1 py-0.2 rounded bg-amber-500/20 text-amber-600 dark:text-amber-300">
-            {isFaceEnhanceActive ? 'ON' : 'AI'}
-          </span>
+          <Sparkles className="w-3.5 h-3.5" />
+          <span>Face Enhance</span>
         </button>
 
         {/* 2. AI BG Remover Toggle */}
@@ -598,25 +657,24 @@ export const CyberCafeAiStudio: React.FC<CyberCafeAiStudioProps> = ({
           type="button"
           onClick={handleToggleBgRemover}
           disabled={isProcessing}
-          className={`py-1.5 px-2.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+          className={`py-1.5 px-2.5 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1.5 border transition cursor-pointer ${
             isBgRemoved
-              ? 'bg-purple-600 text-white shadow-xs'
-              : 'bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-750 text-zinc-700 dark:text-zinc-300'
+              ? 'bg-red-600 text-white border-red-600'
+              : 'bg-white hover:bg-zinc-100 dark:bg-zinc-900 dark:hover:bg-zinc-800 border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300'
           }`}
-          title="Cut out photo background and replace with transparent, official white, or cyber cafe blue"
+          title="Remove background and apply solid passport backdrop"
         >
           <Wand2 className="w-3.5 h-3.5" />
-          <span>Remove BG</span>
-          <span className="text-[10px] opacity-80">{isBgRemoved ? 'ON' : 'OFF'}</span>
+          <span>{isBgRemoved ? 'BG Removed' : 'Remove BG'}</span>
         </button>
       </div>
 
-      {/* Cyber Cafe Background Color Selector */}
-      <div className="pt-0.5 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between flex-wrap gap-1.5">
+      {/* Background Color Selector */}
+      <div className="pt-2 border-t border-zinc-200/70 dark:border-zinc-800 space-y-1.5">
         <div className="flex items-center gap-1.5">
           <Palette className="w-3 h-3 text-zinc-400" />
-          <span className="text-[10px] font-mono font-medium text-zinc-500 dark:text-zinc-400">
-            BG Color:
+          <span className="text-[10px] font-medium text-zinc-500 dark:text-zinc-400">
+            Backdrop Color
           </span>
         </div>
 

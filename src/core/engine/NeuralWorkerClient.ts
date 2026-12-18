@@ -44,12 +44,25 @@ export class NeuralWorkerClient {
   public restorePatch(options: {
     patchBuffer: ArrayBuffer;
     patchDim: number;
+    patchWidth?: number;
+    patchHeight?: number;
     modelKey: string;
     modelUrl: string;
     hasWebGPU: boolean;
+    inputRange?: 'minus1_1' | 'zero_1';
     onProgress?: (percent: number, stage: string) => void;
   }): Promise<RestoredPatchResult> {
-    const { patchBuffer, patchDim, modelKey, modelUrl, hasWebGPU, onProgress } = options;
+    const {
+      patchBuffer,
+      patchDim,
+      patchWidth,
+      patchHeight,
+      modelKey,
+      modelUrl,
+      hasWebGPU,
+      inputRange = 'minus1_1',
+      onProgress,
+    } = options;
 
     if (!this.worker) {
       const success = this.initWorker();
@@ -111,13 +124,38 @@ export class NeuralWorkerClient {
             id: taskId,
             patchBuffer: patchBuffer,
             patchDim: patchDim,
+            patchWidth: patchWidth || patchDim,
+            patchHeight: patchHeight || patchDim,
             modelKey: modelKey,
             modelUrl: modelUrl,
             hasWebGPU: hasWebGPU,
+            inputRange: inputRange,
           },
           [patchBuffer]
         );
       }
+    });
+  }
+
+  public releaseSession(modelKey: string): Promise<void> {
+    if (!this.worker) return Promise.resolve();
+    const taskId = ++this.currentTaskId;
+    return new Promise<void>((resolve) => {
+      const worker = this.worker;
+      if (!worker) return resolve();
+      const timeout = setTimeout(() => {
+        worker.removeEventListener('message', onMsg);
+        resolve();
+      }, 1500);
+      const onMsg = (e: MessageEvent) => {
+        if (e.data && e.data.type === 'released' && e.data.id === taskId) {
+          clearTimeout(timeout);
+          worker.removeEventListener('message', onMsg);
+          resolve();
+        }
+      };
+      worker.addEventListener('message', onMsg);
+      worker.postMessage({ type: 'release_session', id: taskId, modelKey });
     });
   }
 

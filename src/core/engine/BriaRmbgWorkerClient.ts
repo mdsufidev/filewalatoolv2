@@ -17,7 +17,7 @@ export class BriaRmbgWorkerClient {
   private worker: Worker | null = null;
   private workerBlobUrl: string | null = null;
   private currentTaskId = 0;
-  private activeReject: ((err: any) => void) | null = null;
+  private activeRejects = new Map<number, (err: any) => void>();
 
   constructor() {
     this.initWorker();
@@ -68,7 +68,7 @@ export class BriaRmbgWorkerClient {
       }
 
       const taskId = ++this.currentTaskId;
-      this.activeReject = reject;
+      this.activeRejects.set(taskId, reject);
 
       const handleMessage = (e: MessageEvent) => {
         const data = e.data;
@@ -79,7 +79,7 @@ export class BriaRmbgWorkerClient {
         } else if (data.type === 'result') {
           this.worker?.removeEventListener('message', handleMessage);
           this.worker?.removeEventListener('error', handleError);
-          this.activeReject = null;
+          this.activeRejects.delete(taskId);
           resolve({
             alphaBuffer: data.alphaBuffer,
             maskDim: data.maskDim,
@@ -88,7 +88,7 @@ export class BriaRmbgWorkerClient {
         } else if (data.type === 'error') {
           this.worker?.removeEventListener('message', handleMessage);
           this.worker?.removeEventListener('error', handleError);
-          this.activeReject = null;
+          this.activeRejects.delete(taskId);
           reject(new Error(data.error || 'BRIA RMBG-1.4 processing failed'));
         }
       };
@@ -96,7 +96,7 @@ export class BriaRmbgWorkerClient {
       const handleError = (e: ErrorEvent) => {
         this.worker?.removeEventListener('message', handleMessage);
         this.worker?.removeEventListener('error', handleError);
-        this.activeReject = null;
+        this.activeRejects.delete(taskId);
         reject(new Error(e.message || 'Worker thread encountered an unexpected error'));
       };
 
@@ -116,10 +116,8 @@ export class BriaRmbgWorkerClient {
   }
 
   public terminate() {
-    if (this.activeReject) {
-      this.activeReject(new Error('Worker terminated'));
-      this.activeReject = null;
-    }
+    this.activeRejects.forEach((rej) => rej(new Error('Worker terminated')));
+    this.activeRejects.clear();
     if (this.worker) {
       this.worker.terminate();
       this.worker = null;

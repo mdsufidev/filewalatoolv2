@@ -122,7 +122,7 @@ export const TermsAndConditions: React.FC<TermsAndConditionsProps> = ({
               <strong>You retain 100% ownership and copyright over all files, photographs, signatures, identity documents, and PDFs</strong> that you process using FileWalaTool. FileWalaTool claims zero rights, licenses, or ownership over your files.
             </p>
             <p>
-              Conversely, the software code, application architecture, user interface design, logos, trademarks, and algorithmic workflows of FileWalaTool are the exclusive intellectual property of <strong>Mohammad Sufiyan (@mdsufidev)</strong>. You may not reverse-engineer, decompile, mirror, scrape, or repackage the Service for commercial resale without prior written authorization.
+              Conversely, the software code, application architecture, user interface design, logos, trademarks, and algorithmic workflows of FileWalaTool are the exclusive intellectual property of <strong>Muhamd Sufiyan (@mdsufidev)</strong>. You may not reverse-engineer, decompile, mirror, scrape, or repackage the Service for commercial resale without prior written authorization.
             </p>
           </div>
         </section>
@@ -173,7 +173,7 @@ export const TermsAndConditions: React.FC<TermsAndConditionsProps> = ({
               The Service is provided on an &ldquo;AS IS&rdquo; and &ldquo;AS AVAILABLE&rdquo; basis without warranties of any kind, whether express, implied, or statutory.
             </p>
             <p>
-              <strong>Always maintain backup copies of your original files.</strong> Under no circumstances shall FileWalaTool, its developer (Mohammad Sufiyan), or contributors be liable for any direct, indirect, incidental, special, or consequential damages—including missed application deadlines, form rejections by government portals, data loss, browser memory crashes, or degraded image fidelity.
+              <strong>Always maintain backup copies of your original files.</strong> Under no circumstances shall FileWalaTool, its developer (Muhamd Sufiyan), or contributors be liable for any direct, indirect, incidental, special, or consequential damages—including missed application deadlines, form rejections by government portals, data loss, browser memory crashes, or degraded image fidelity.
             </p>
           </div>
         </section>
@@ -202,7 +202,7 @@ export const TermsAndConditions: React.FC<TermsAndConditionsProps> = ({
               We reserve the right to revise or update these Terms and Conditions at our sole discretion. Any revisions become effective immediately upon posting to this URL. Continued use of FileWalaTool constitutes acceptance of the revised terms.
             </p>
             <div className="pt-2 font-mono text-xs space-y-1 text-zinc-800 dark:text-zinc-200">
-              <div><strong>Developer:</strong> Mohammad Sufiyan (@mdsufidev)</div>
+              <div><strong>Developer:</strong> Muhamd Sufiyan (@mdsufidev)</div>
               <div>
                 <strong>Legal Inquiries:</strong>{' '}
                 <a href="mailto:support@filewalatool.com" className="underline hover:text-zinc-950 dark:hover:text-white">

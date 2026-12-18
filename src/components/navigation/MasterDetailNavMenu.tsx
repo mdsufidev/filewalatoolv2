@@ -48,6 +48,10 @@ export const MASTER_NAV_DATA: MasterNavCategory[] = [
       { id: 'adjust', name: 'Filters & Adjust', subToolId: 'adjust', section: 'image-tools' },
       { id: 'rounded', name: 'Rounded Corners', subToolId: 'rounded', section: 'image-tools' },
       { id: 'watermark', name: 'Image Watermarker', subToolId: 'watermark', section: 'image-tools' },
+      { id: 'meme', name: 'Meme Generator', subToolId: 'meme', section: 'image-tools' },
+      { id: 'palette', name: 'Color Palette', subToolId: 'palette', section: 'image-tools' },
+      { id: 'base64', name: 'Image to Base64', subToolId: 'base64', section: 'image-tools' },
+      { id: 'image-to-text', name: 'Image to Text (OCR)', subToolId: 'image-to-text', section: 'image-tools' },
     ],
   },
   {
@@ -58,7 +62,7 @@ export const MASTER_NAV_DATA: MasterNavCategory[] = [
       { id: 'merge-pdf', name: 'Merge PDF', subToolId: 'merge-pdf', section: 'pdf-tools' },
       { id: 'compress-pdf', name: 'Compress PDF', subToolId: 'compress-pdf', section: 'pdf-tools' },
       { id: 'split-pdf', name: 'Split PDF', subToolId: 'split-pdf', section: 'pdf-tools' },
-      { id: 'pdf-to-jpg', name: 'PDF to Images', subToolId: 'pdf-to-jpg', section: 'pdf-tools' },
+      { id: 'pdf-to-jpg', name: 'PDF to Image', subToolId: 'pdf-to-jpg', section: 'pdf-tools' },
       { id: 'image-to-pdf', name: 'Image to PDF', subToolId: 'image-to-pdf', section: 'pdf-tools' },
       { id: 'rotate-pdf', name: 'Rotate PDF', subToolId: 'rotate-pdf', section: 'pdf-tools' },
       { id: 'pdf-to-word', name: 'PDF to Word', subToolId: 'pdf-to-word', section: 'pdf-tools' },
@@ -141,7 +145,7 @@ export const MasterDetailNavMenu: React.FC<MasterDetailNavMenuProps> = ({
                   key={cat.id}
                   type="button"
                   onMouseEnter={() => setActiveCategoryId(cat.id)}
-                  onClick={() => setActiveCategoryId(cat.id)}
+                  onClick={() => handleHubClick(cat.id)}
                   className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm transition-colors cursor-pointer text-left ${
                     isActive
                       ? 'bg-red-50 text-red-600 dark:bg-red-950/40 dark:text-red-400 font-semibold'
@@ -212,12 +216,11 @@ export const MasterDetailNavMenu: React.FC<MasterDetailNavMenuProps> = ({
       </div>
 
       {/* ========================================================= */}
-      {/* MOBILE VIEW: Instant Category Tabs + Tool List (< 768px)  */}
-      {/* No drilldowns, no page shifting, identical to Desktop     */}
+      {/* MOBILE VIEW: Full-Width Clean Sheet + 2x2 Category Grid   */}
       {/* ========================================================= */}
-      <div className="md:hidden w-full max-w-[340px] sm:max-w-[360px] bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800 rounded-2xl shadow-2xl p-2.5">
-        {/* Category Selector Tabs */}
-        <div className="flex items-center gap-1 overflow-x-auto pb-2 border-b border-zinc-100 dark:border-zinc-800 scrollbar-none">
+      <div className="md:hidden w-full bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800 rounded-2xl shadow-2xl p-3 space-y-2.5">
+        {/* 2x2 Category Grid (Zero horizontal scroll clipping) */}
+        <div className="grid grid-cols-2 gap-1.5 pb-2.5 border-b border-zinc-100 dark:border-zinc-800">
           {MASTER_NAV_DATA.map((cat) => {
             const isActive = cat.id === activeCategoryId;
             return (
@@ -225,10 +228,10 @@ export const MasterDetailNavMenu: React.FC<MasterDetailNavMenuProps> = ({
                 key={cat.id}
                 type="button"
                 onClick={() => setActiveCategoryId(cat.id)}
-                className={`shrink-0 px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer whitespace-nowrap ${
+                className={`px-2.5 py-2 rounded-xl text-xs text-center transition-colors cursor-pointer truncate border ${
                   isActive
-                    ? 'bg-red-50 text-red-600 dark:bg-red-950/40 dark:text-red-400 font-semibold'
-                    : 'text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 font-medium'
+                    ? 'bg-zinc-900 text-white border-zinc-900 dark:bg-zinc-100 dark:text-zinc-900 dark:border-zinc-100 font-semibold'
+                    : 'bg-zinc-50 dark:bg-zinc-950 border-zinc-200/80 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 font-medium'
                 }`}
               >
                 {cat.name}
@@ -238,7 +241,7 @@ export const MasterDetailNavMenu: React.FC<MasterDetailNavMenuProps> = ({
         </div>
 
         {/* Active Category Tool List */}
-        <div className="py-1.5 space-y-0.5 max-h-[300px] overflow-y-auto">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 max-h-[50vh] overflow-y-auto pr-0.5">
           {activeCategory.tools.map((tool) => {
             const toolUrl = getToolRouteUrl(tool.section, tool.subToolId);
             const isCurrentTool = activeToolId === tool.subToolId;
@@ -250,7 +253,7 @@ export const MasterDetailNavMenu: React.FC<MasterDetailNavMenuProps> = ({
                   e.preventDefault();
                   handleToolClick(tool.section, tool.subToolId);
                 }}
-                className={`w-full text-left px-3 py-2 rounded-lg text-sm transition-colors cursor-pointer truncate block ${
+                className={`w-full text-left px-3 py-2.5 rounded-xl text-sm transition-colors cursor-pointer truncate block ${
                   isCurrentTool
                     ? 'bg-red-50 text-red-600 dark:bg-red-950/40 dark:text-red-400 font-semibold'
                     : 'text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 font-medium'
@@ -263,18 +266,25 @@ export const MasterDetailNavMenu: React.FC<MasterDetailNavMenuProps> = ({
         </div>
 
         {/* Category Footer: View all → */}
-        <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800 px-3 pb-1">
+        <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between px-1">
           <a
             href={activeCategory.hubUrl}
             onClick={(e) => {
               e.preventDefault();
               handleHubClick(activeCategory.id);
             }}
-            className="text-sm font-semibold text-red-600 dark:text-red-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
+            className="text-xs font-semibold text-red-600 dark:text-red-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
           >
             <span>View all {activeCategory.name}</span>
             <span>→</span>
           </a>
+          <button
+            type="button"
+            onClick={() => onClose?.()}
+            className="text-xs text-zinc-500 hover:text-zinc-900 dark:hover:text-white px-2 py-1 cursor-pointer"
+          >
+            Close
+          </button>
         </div>
       </div>
     </div>

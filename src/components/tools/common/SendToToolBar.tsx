@@ -10,6 +10,7 @@ export type PipelineTargetId =
   | 'resizer'
   | 'cropper'
   | 'bg-remover'
+  | 'face-enhancer'
   | 'image-to-pdf'
   | 'pan-photo-resize'
   | 'gov-compressor'
@@ -31,6 +32,7 @@ const TARGET_META: Record<PipelineTargetId, PipelineTargetMeta> = {
   resizer: { id: 'resizer', label: 'Resize', href: '/image-resizer' },
   cropper: { id: 'cropper', label: 'Crop', href: '/crop-image' },
   'bg-remover': { id: 'bg-remover', label: 'Remove BG', href: '/bg-remover' },
+  'face-enhancer': { id: 'face-enhancer', label: 'Face AI', href: '/face-enhancer' },
   'image-to-pdf': { id: 'image-to-pdf', label: 'Make PDF', href: '/image-to-pdf' },
   'pan-photo-resize': { id: 'pan-photo-resize', label: 'PAN Photo', href: '/pan-photo-resize' },
   'gov-compressor': { id: 'gov-compressor', label: 'Gov <KB', href: '/kb-resizer' },
@@ -38,7 +40,7 @@ const TARGET_META: Record<PipelineTargetId, PipelineTargetMeta> = {
   'merge-pdf': { id: 'merge-pdf', label: 'Merge PDF', href: '/merge-pdf' },
   'split-pdf': { id: 'split-pdf', label: 'Split PDF', href: '/split-pdf' },
   'rotate-pdf': { id: 'rotate-pdf', label: 'Rotate PDF', href: '/rotate-pdf' },
-  'pdf-to-jpg': { id: 'pdf-to-jpg', label: 'PDF to Images', href: '/pdf-to-image' },
+  'pdf-to-jpg': { id: 'pdf-to-jpg', label: 'PDF to Image', href: '/pdf-to-image' },
   'pdf-to-word': { id: 'pdf-to-word', label: 'PDF to Word', href: '/pdf-to-word' },
 };
 
@@ -60,7 +62,7 @@ export const PDF_PIPELINE_TARGETS: PipelineTargetId[] = [
 ];
 
 interface SendToToolBarProps {
-  currentToolId: PipelineTargetId;
+  currentToolId: PipelineTargetId | string;
   targets?: PipelineTargetId[];
   mode?: 'image' | 'pdf';
   disabled?: boolean;

@@ -1,8 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "framework": "vite",
+  "framework": "nextjs",
   "buildCommand": "npm run build",
-  "outputDirectory": "dist",
   "cleanUrls": true,
   "headers": [
     {
@@ -61,10 +60,6 @@
     {
       "source": "/site.xml",
       "destination": "/sitemap.xml"
-    },
-    {
-      "source": "/((?!assets/|.*\\.[\\w]+$).*)",
-      "destination": "/index.html"
     }
   ]
 }

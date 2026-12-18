@@ -13,6 +13,7 @@ import { SignInModal, UserProfile } from '../auth/SignInModal';
 import { ResetPasswordModal } from '../auth/ResetPasswordModal';
 import { AccountSettingsModal } from '../auth/AccountSettingsModal';
 import { PrivacyModal } from './PrivacyModal';
+import { PolicyConsentBanner } from './PolicyConsentBanner';
 import { useGlobalShortcuts } from '../../hooks/useGlobalShortcuts';
 import { useGlobalFileDrop } from '../../hooks/useGlobalFileDrop';
 import { getStoredAuthUser, saveStoredAuthUser, clearStoredAuthUser, AuthUserProfile } from '../../core/authStorage';
@@ -36,7 +37,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [isShortcutsHelpOpen, setIsShortcutsHelpOpen] = useState(false);
   const { showToast } = useToast();
-  const { setPendingFiles } = useFileTransfer();
+  const { setPendingFiles, setActiveWorkingImage } = useFileTransfer();
   const [toolSelectorData, setToolSelectorData] = useState<{
     files: File[];
     summary: DetectedFileSummary;
@@ -69,6 +70,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
     return null;
   }, [pathname]);
+
+  // Clear carried converter working image whenever user leaves tool routes or switches out of converters
+  useEffect(() => {
+    if (!isOnToolPage || activeSection !== 'convert') {
+      setActiveWorkingImage(null);
+    }
+  }, [isOnToolPage, activeSection, setActiveWorkingImage]);
 
   // Handlers for navigation
   const handleSelectSection = useCallback((section: MainNavSection, subToolId?: string) => {
@@ -250,6 +258,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         isOpen={isPrivacyModalOpen}
         onClose={() => setIsPrivacyModalOpen(false)}
       />
+
+      <PolicyConsentBanner />
     </div>
   );
 }

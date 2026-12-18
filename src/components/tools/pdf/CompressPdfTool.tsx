@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import JSZip from 'jszip';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
-import { pdfjsLib, ensurePdfWorkerInitialized } from '../../../core/pdfWorker';
 import {
   FileText,
   Minimize2,
@@ -15,83 +15,104 @@ import {
   Eye,
   ShieldCheck,
   Zap,
-  Lock,
-  ArrowRight,
   Loader2,
-  FileCheck,
   X,
-  SlidersHorizontal,
   ExternalLink,
-  Percent,
   RefreshCw,
-  HelpCircle,
   Split,
+  Plus,
+  Trash2,
+  Target,
+  Type,
+  Archive,
+  Layers,
 } from 'lucide-react';
 import { formatBytes, triggerFileDownload } from '../../../utils/memory';
+import { openPdfInNewTab } from '../../../utils/openPdfInNewTab';
+import {
+  inspectPdfSafely,
+  unlockPdfWithPassword,
+  PdfPasswordError,
+} from '../../../utils/pdfUnlock';
+import {
+  compressSinglePdf,
+  type CompressionPreset,
+  type CompressionStrategy,
+  type CompressPdfEngineResult,
+} from '../../../utils/compressPdfEngine';
 import { useTheme } from '../../../core/themeContext';
 import { Dropzone } from '../../ui/Dropzone';
 import { PdfPreviewModal } from './PdfPreviewModal';
+import { LockedPdfModal } from './LockedPdfModal';
 import { PdfToolGuideSection } from './PdfToolGuideSection';
 import { MobileStickyBar } from '../common/MobileStickyBar';
 import { SendToToolBar } from '../common/SendToToolBar';
 
-// Ensure unified PDF.js worker is ready
-ensurePdfWorkerInitialized();
+export type { CompressionPreset, CompressionStrategy };
 
-export type CompressionPreset = 'extreme' | 'recommended' | 'low';
-
-export interface PresetConfig {
+interface PresetMeta {
   id: CompressionPreset;
   title: string;
   badge: string;
   description: string;
-  scale: number;
-  quality: number;
   estimatedReduction: string;
 }
 
-const PRESETS: Record<CompressionPreset, PresetConfig> = {
+const PRESETS: Record<CompressionPreset, PresetMeta> = {
   extreme: {
     id: 'extreme',
     title: 'Extreme Compression',
     badge: 'Smallest Size (Up to 85%)',
-    description: 'Best for email attachment limits, WhatsApp sharing, and strict online portal limits.',
-    scale: 1.05,
-    quality: 0.50,
+    description: 'Best for strict portal limits, email attachments, and WhatsApp sharing.',
     estimatedReduction: '~60% - 85% Smaller',
   },
   recommended: {
     id: 'recommended',
     title: 'Recommended / Balanced',
     badge: 'Most Popular',
-    description: 'Optimal balance of high visual clarity and substantial file size savings. Crisp text & graphics.',
-    scale: 1.35,
-    quality: 0.72,
+    description: 'Optimal clarity & substantial size savings. Preserves crisp text whenever possible.',
     estimatedReduction: '~40% - 65% Smaller',
   },
   low: {
     id: 'low',
     title: 'Low Compression',
     badge: 'Highest Quality',
-    description: 'Minimal compression to preserve maximum fine details, sharpness, and print-ready quality.',
-    scale: 1.85,
-    quality: 0.88,
+    description: 'Minimal loss to keep maximum fine detail, diagrams, and print sharpness.',
     estimatedReduction: '~15% - 40% Smaller',
+  },
+  custom: {
+    id: 'custom',
+    title: 'Target Size (KB)',
+    badge: 'Exact Fit',
+    description: 'Automatically fits each PDF under your chosen KB limit (e.g. 100 KB, 200 KB).',
+    estimatedReduction: 'Custom Target',
   },
 };
 
-export interface CompressedPdfResult {
-  blob: Blob;
+const QUICK_TARGET_KBS = [100, 200, 500, 1024];
+
+export interface CompressedItemOutput extends CompressPdfEngineResult {
   url: string;
-  originalSize: number;
-  compressedSize: number;
-  savedBytes: number;
-  savingsPercentage: number;
   filename: string;
-  pageCount: number;
-  processingTimeMs: number;
   preset: CompressionPreset;
-  previewUrl?: string;
+  strategy: CompressionStrategy;
+}
+
+export interface PdfCompressQueueItem {
+  id: string;
+  file: File;
+  name: string;
+  size: number;
+  pageCount: number | null;
+  thumbnailUrl?: string;
+  result?: CompressedItemOutput;
+}
+
+interface LockedPdfEntry {
+  id: string;
+  file: File;
+  name: string;
+  size: number;
 }
 
 interface CompressPdfToolProps {
@@ -103,36 +124,37 @@ export const CompressPdfTool: React.FC<CompressPdfToolProps> = ({ onNotify, init
   const { theme } = useTheme();
   const isDark = theme === 'dark';
 
-  // File state
-  const [file, setFile] = useState<File | null>(null);
-  const [pageCount, setPageCount] = useState<number | null>(null);
-  const [fileThumbnailUrl, setFileThumbnailUrl] = useState<string | null>(null);
-  const [isDragOver, setIsDragOver] = useState(false);
+  // Queue state (supports 1 PDF rich studio OR multi-PDF batch compression + ZIP)
+  const [items, setItems] = useState<PdfCompressQueueItem[]>([]);
+  const [lockedQueue, setLockedQueue] = useState<LockedPdfEntry[]>([]);
+  const [unlockError, setUnlockError] = useState<string | null>(null);
+  const [isUnlocking, setIsUnlocking] = useState(false);
   const [isValidating, setIsValidating] = useState(false);
 
   // Settings
   const [selectedPreset, setSelectedPreset] = useState<CompressionPreset>('recommended');
+  const [strategy, setStrategy] = useState<CompressionStrategy>('smart');
+  const [targetKb, setTargetKb] = useState<number>(200);
+  const [stripMetadata, setStripMetadata] = useState<boolean>(true);
 
   // Processing state
   const [isCompressing, setIsCompressing] = useState(false);
+  const [isZipping, setIsZipping] = useState(false);
   const [progressState, setProgressState] = useState<{
     percent: number;
     stage: string;
   } | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Results state
-  const [result, setResult] = useState<CompressedPdfResult | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  // Preview Modal state
+  const [previewTargetId, setPreviewTargetId] = useState<string | null>(null);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [previewModalMode, setPreviewModalMode] = useState<'single' | 'compare'>('single');
 
-  // Refs
   const fileInputRef = useRef<HTMLInputElement>(null);
   const activeUrlsRef = useRef<Set<string>>(new Set());
   const loadedInitialFileRef = useRef<File | null>(null);
 
-  // Memory management helper: track URLs to revoke
   const registerTrackedUrl = useCallback((url: string) => {
     activeUrlsRef.current.add(url);
     return url;
@@ -149,7 +171,6 @@ export const CompressPdfTool: React.FC<CompressPdfToolProps> = ({ onNotify, init
     }
   }, []);
 
-  // Cleanup all allocated Object URLs on unmount
   useEffect(() => {
     const urls = activeUrlsRef.current;
     return () => {
@@ -164,148 +185,184 @@ export const CompressPdfTool: React.FC<CompressPdfToolProps> = ({ onNotify, init
     };
   }, []);
 
-  // Reset tool workspace
-  const handleReset = useCallback(() => {
-    if (fileThumbnailUrl) revokeTrackedUrl(fileThumbnailUrl);
-    if (result?.url) revokeTrackedUrl(result.url);
-    if (result?.previewUrl) revokeTrackedUrl(result.previewUrl);
-    if (previewUrl) revokeTrackedUrl(previewUrl);
+  const clearQueueResults = useCallback(
+    (list: PdfCompressQueueItem[]) => {
+      for (const item of list) {
+        if (item.result?.url) revokeTrackedUrl(item.result.url);
+        if (item.thumbnailUrl) revokeTrackedUrl(item.thumbnailUrl);
+      }
+    },
+    [revokeTrackedUrl]
+  );
 
-    setFile(null);
-    setPageCount(null);
-    setFileThumbnailUrl(null);
-    setResult(null);
+  const handleReset = useCallback(() => {
+    clearQueueResults(items);
+    setItems([]);
+    setLockedQueue([]);
+    setUnlockError(null);
     setErrorMessage(null);
     setProgressState(null);
-    setPreviewUrl(null);
-
+    setPreviewTargetId(null);
+    setIsPreviewOpen(false);
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
-  }, [fileThumbnailUrl, result, previewUrl, revokeTrackedUrl]);
+  }, [items, clearQueueResults]);
 
-  // Load and validate a single PDF file
-  const handleProcessFile = useCallback(
-    async (uploadedFile: File) => {
+  // Add 1 or more PDFs cleanly using `inspectPdfSafely` (never swallows encrypted errors into corrupt runs!)
+  const handleAddFiles = useCallback(
+    async (fileList: FileList | File[], replaceExisting = false) => {
       setErrorMessage(null);
-
-      const isPdfMime = uploadedFile.type === 'application/pdf';
-      const isPdfExt = uploadedFile.name.toLowerCase().endsWith('.pdf');
-
-      if (!isPdfMime && !isPdfExt) {
-        setErrorMessage('Invalid file format. Please upload a valid .pdf document.');
-        onNotify?.('Invalid File', 'Only PDF files (.pdf) are supported.', 'error');
-        return;
-      }
-
-      if (uploadedFile.size <= 0) {
-        setErrorMessage('The selected file is empty (0 bytes).');
-        onNotify?.('Empty File', 'Please select a non-empty PDF document.', 'error');
-        return;
-      }
+      const rawFiles = Array.from(fileList);
+      if (rawFiles.length === 0) return;
 
       const MAX_SIZE_BYTES = 250 * 1024 * 1024;
-      if (uploadedFile.size > MAX_SIZE_BYTES) {
-        setErrorMessage('File exceeds browser memory safety limit of 250 MB.');
-        onNotify?.('File Too Large', 'Maximum supported client-side size is 250 MB.', 'error');
-        return;
+      const validFiles: File[] = [];
+      for (const f of rawFiles) {
+        const isPdf = f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf');
+        if (!isPdf) {
+          setErrorMessage(`Skipped "${f.name}": Only PDF (.pdf) files are supported.`);
+          continue;
+        }
+        if (f.size <= 0) {
+          setErrorMessage(`Skipped "${f.name}": File is empty (0 bytes).`);
+          continue;
+        }
+        if (f.size > MAX_SIZE_BYTES) {
+          setErrorMessage(`Skipped "${f.name}": Exceeds 250 MB browser limit.`);
+          continue;
+        }
+        validFiles.push(f);
       }
 
-      if (fileThumbnailUrl) revokeTrackedUrl(fileThumbnailUrl);
-      if (result?.url) revokeTrackedUrl(result.url);
-      if (result?.previewUrl) revokeTrackedUrl(result.previewUrl);
-      if (previewUrl) revokeTrackedUrl(previewUrl);
-      setResult(null);
+      if (validFiles.length === 0) return;
 
-      setFile(uploadedFile);
       setIsValidating(true);
+      await new Promise((r) => setTimeout(r, 0));
 
-      // Yield to the event loop so the validating status renders before heavy PDF parsing
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      const readyItems: PdfCompressQueueItem[] = [];
+      const newlyLocked: LockedPdfEntry[] = [];
 
-      let inspectDoc: any = null;
-      try {
-        const arrayBuffer = await uploadedFile.arrayBuffer();
-        const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
-        const pdfDoc = await loadingTask.promise;
-        inspectDoc = pdfDoc;
-        const pages = pdfDoc.numPages;
-        setPageCount(pages);
+      for (const f of validFiles) {
+        const inspected = await inspectPdfSafely(f);
+        const uid = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
-        // Generate rapid thumbnail of page 1
-        if (pages > 0) {
-          const firstPage = await pdfDoc.getPage(1);
-          const viewport = firstPage.getViewport({ scale: 0.5 });
-          const canvas = document.createElement('canvas');
-          canvas.width = viewport.width;
-          canvas.height = viewport.height;
-          const ctx = canvas.getContext('2d');
-          if (ctx) {
-            ctx.fillStyle = '#FFFFFF';
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-            await firstPage.render({ canvasContext: ctx, viewport, canvas } as any).promise;
-            canvas.toBlob((blob) => {
-              if (blob) {
-                const thumbUrl = registerTrackedUrl(URL.createObjectURL(blob));
-                setFileThumbnailUrl(thumbUrl);
-              }
-              canvas.width = 0;
-              canvas.height = 0;
-            }, 'image/jpeg', 0.8);
-          }
+        if (inspected.status === 'ready') {
+          if (inspected.thumbnailUrl) registerTrackedUrl(inspected.thumbnailUrl);
+          readyItems.push({
+            id: uid,
+            file: inspected.file,
+            name: inspected.file.name,
+            size: inspected.file.size,
+            pageCount: inspected.pageCount,
+            thumbnailUrl: inspected.thumbnailUrl,
+          });
+        } else if (inspected.status === 'locked') {
+          newlyLocked.push({
+            id: uid,
+            file: inspected.file,
+            name: inspected.file.name,
+            size: inspected.file.size,
+          });
+        } else {
+          setErrorMessage(inspected.errorMessage || `Could not inspect "${f.name}".`);
         }
-
-        onNotify?.('PDF Loaded', `${uploadedFile.name} (${pages} pages) ready to compress.`, 'success');
-      } catch (err: any) {
-        console.error('PDF parsing error:', err);
-        setErrorMessage(
-          err?.message?.includes('password')
-            ? 'This PDF is password-protected. Please unlock it before compressing.'
-            : 'Unable to inspect PDF structure. File may be corrupted.'
-        );
-        onNotify?.('PDF Inspection Failed', 'Could not parse document structure.', 'error');
-      } finally {
-        if (inspectDoc) {
-          try {
-            inspectDoc.destroy();
-          } catch {
-            // ignore
-          }
-        }
-        setIsValidating(false);
       }
+
+      if (readyItems.length > 0) {
+        setItems((prev) => {
+          if (replaceExisting) {
+            clearQueueResults(prev);
+            return readyItems;
+          }
+          // Invalidate previous compressed outputs cleanly when appending new files if desired, or keep intact
+          return [...prev, ...readyItems];
+        });
+        onNotify?.(
+          readyItems.length === 1 ? 'PDF Ready' : `${readyItems.length} PDFs Added`,
+          readyItems.length === 1
+            ? `${readyItems[0].name} (${readyItems[0].pageCount || '?'} pages) ready to compress.`
+            : 'Choose preset or Target KB and compress all in browser.',
+          'success'
+        );
+      }
+
+      if (newlyLocked.length > 0) {
+        setLockedQueue((prev) => [...prev, ...newlyLocked]);
+      }
+
+      setIsValidating(false);
     },
-    [fileThumbnailUrl, result, previewUrl, registerTrackedUrl, revokeTrackedUrl, onNotify]
+    [clearQueueResults, onNotify]
   );
 
-  // Load initial file if passed from global drop zone
   useEffect(() => {
     if (initialFile && initialFile !== loadedInitialFileRef.current) {
       loadedInitialFileRef.current = initialFile;
-      handleProcessFile(initialFile);
+      void handleAddFiles([initialFile], true);
     }
-  }, [initialFile, handleProcessFile]);
+  }, [initialFile, handleAddFiles]);
 
-  // Generate a sample test PDF for 1-click evaluation (exact UX as MergePdfTool)
+  // Unlock 1-by-1 password-protected PDFs via LockedPdfModal
+  const currentLocked = lockedQueue[0] || null;
+
+  const handleUnlockCurrent = async (password: string) => {
+    if (!currentLocked) return;
+    setIsUnlocking(true);
+    setUnlockError(null);
+    try {
+      const unlocked = await unlockPdfWithPassword(currentLocked.file, password);
+      const newItem: PdfCompressQueueItem = {
+        id: currentLocked.id,
+        file: unlocked.file,
+        name: unlocked.file.name,
+        size: unlocked.file.size,
+        pageCount: unlocked.pageCount,
+        thumbnailUrl: unlocked.thumbnailUrl,
+      };
+      setItems((prev) => [...prev, newItem]);
+      setLockedQueue((prev) => prev.slice(1));
+      onNotify?.('PDF Unlocked', `${currentLocked.name} is ready for compression.`, 'success');
+    } catch (err) {
+      if (err instanceof PdfPasswordError) {
+        setUnlockError(err.message);
+      } else {
+        setUnlockError('Unable to unlock this PDF.');
+      }
+    } finally {
+      setIsUnlocking(false);
+    }
+  };
+
+  const handleRemoveLocked = () => {
+    setUnlockError(null);
+    setLockedQueue((prev) => prev.slice(1));
+  };
+
+  const handleRemoveAllLocked = () => {
+    setUnlockError(null);
+    setLockedQueue([]);
+  };
+
+  const handleRemoveItem = (id: string) => {
+    setItems((prev) => {
+      const victim = prev.find((i) => i.id === id);
+      if (victim?.result?.url) revokeTrackedUrl(victim.result.url);
+      if (victim?.thumbnailUrl) revokeTrackedUrl(victim.thumbnailUrl);
+      return prev.filter((i) => i.id !== id);
+    });
+  };
+
+  // Sample PDF generator for 1-click evaluation
   const handleLoadSamplePdf = useCallback(async () => {
     try {
-      setIsCompressing(true);
-      setProgressState({ percent: 15, stage: 'Generating Sample Report PDF...' });
-
+      setIsValidating(true);
       const sampleDoc = await PDFDocument.create();
       const helvetica = await sampleDoc.embedFont(StandardFonts.Helvetica);
       const helveticaBold = await sampleDoc.embedFont(StandardFonts.HelveticaBold);
 
-      // Page 1: Executive Cover
       const p1 = sampleDoc.addPage([595.28, 841.89]);
-      p1.drawRectangle({
-        x: 0,
-        y: 0,
-        width: 595.28,
-        height: 841.89,
-        color: rgb(0.06, 0.09, 0.16),
-      });
-
+      p1.drawRectangle({ x: 0, y: 0, width: 595.28, height: 841.89, color: rgb(0.06, 0.09, 0.16) });
       p1.drawText('Sample Document: Annual Performance Report', {
         x: 50,
         y: 740,
@@ -313,16 +370,13 @@ export const CompressPdfTool: React.FC<CompressPdfToolProps> = ({ onNotify, init
         font: helveticaBold,
         color: rgb(1, 1, 1),
       });
-
-      p1.drawText('High-Resolution Vector Graphics & Multi-Stream Data', {
+      p1.drawText('Vector Typography & Structured Report Layout', {
         x: 50,
         y: 705,
         size: 13,
         font: helvetica,
         color: rgb(0.38, 0.65, 0.98),
       });
-
-      // Add detailed content blocks
       for (let j = 0; j < 14; j++) {
         p1.drawRectangle({
           x: 50,
@@ -340,7 +394,6 @@ export const CompressPdfTool: React.FC<CompressPdfToolProps> = ({ onNotify, init
         });
       }
 
-      // Page 2: Summary
       const p2 = sampleDoc.addPage([595.28, 841.89]);
       p2.drawText('Quarterly Regional Breakdown', {
         x: 50,
@@ -358,300 +411,247 @@ export const CompressPdfTool: React.FC<CompressPdfToolProps> = ({ onNotify, init
       });
 
       const sampleBytes = await sampleDoc.save();
-      const sampleBlob = new Blob([sampleBytes as unknown as BlobPart], { type: 'application/pdf' });
-      const sampleFile = new File([sampleBlob], 'sample-performance-report.pdf', { type: 'application/pdf' });
-
-      await handleProcessFile(sampleFile);
+      const sampleFile = new File(
+        [new Blob([sampleBytes as unknown as BlobPart], { type: 'application/pdf' })],
+        'sample-performance-report.pdf',
+        { type: 'application/pdf' }
+      );
+      await handleAddFiles([sampleFile], true);
     } catch (err: any) {
       onNotify?.('Sample Generation Failed', err?.message, 'error');
     } finally {
-      setIsCompressing(false);
-      setProgressState(null);
+      setIsValidating(false);
     }
-  }, [handleProcessFile, onNotify]);
+  }, [handleAddFiles, onNotify]);
 
-  // Drag and drop event handlers
-  const handleDragOver = (e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragOver(true);
-  };
+  // Execute Compression for 1 or all queued PDFs (supports fresh compress + instant re-compress!)
+  const handleExecuteCompress = useCallback(
+    async (overridePreset?: CompressionPreset) => {
+      if (items.length === 0 || isCompressing) return;
 
-  const handleDragLeave = (e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragOver(false);
-  };
+      const activePreset = overridePreset || selectedPreset;
+      if (overridePreset) setSelectedPreset(overridePreset);
 
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragOver(false);
+      setIsCompressing(true);
+      setErrorMessage(null);
+      const totalFiles = items.length;
+      const updatedItems = [...items];
 
-    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      handleProcessFile(e.dataTransfer.files[0]);
-    }
-  };
-
-  const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files.length > 0) {
-      handleProcessFile(e.target.files[0]);
-    }
-  };
-
-  // =========================================================================
-  // CORE CLIENT-SIDE COMPRESSION ENGINE
-  // =========================================================================
-  const handleExecuteCompress = async () => {
-    if (!file) return;
-
-    setIsCompressing(true);
-    setErrorMessage(null);
-    setProgressState({ percent: 5, stage: 'Reading document and analyzing streams...' });
-    const startTime = performance.now();
-
-    try {
-      const presetConfig = PRESETS[selectedPreset];
-      const arrayBuffer = await file.arrayBuffer();
-
-      // Step 1: Parse with pdfjs
-      setProgressState({ percent: 15, stage: 'Parsing PDF vector and raster layers...' });
-      const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
-      const pdfDoc = await loadingTask.promise;
-      const numPages = pdfDoc.numPages;
-
-      // Structural deflation trial via pdf-lib
-      let structuralBlob: Blob | null = null;
       try {
-        const sourceDoc = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
-        const deflatedBytes = await sourceDoc.save({
-          useObjectStreams: true,
-          addDefaultPage: false,
-        });
-        structuralBlob = new Blob([deflatedBytes as unknown as BlobPart], { type: 'application/pdf' });
-      } catch (err) {
-        console.warn('Structural stream deflation pass skipped:', err);
-      }
-
-      // Step 2: Page rasterization & JPEG stream flattening
-      const newPdf = await PDFDocument.create();
-      let firstPagePreviewBlob: Blob | null = null;
-
-      for (let i = 1; i <= numPages; i++) {
-        const pagePercent = Math.round(20 + ((i - 1) / numPages) * 70);
-        setProgressState({
-          percent: pagePercent,
-          stage: `Compressing page ${i} of ${numPages} (${Math.round(pagePercent)}%)...`,
-        });
-
-        const page = await pdfDoc.getPage(i);
-        const originalViewport = page.getViewport({ scale: 1.0 });
-        const renderViewport = page.getViewport({ scale: presetConfig.scale });
-
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.round(renderViewport.width);
-        canvas.height = Math.round(renderViewport.height);
-        const ctx = canvas.getContext('2d', { alpha: false });
-
-        if (!ctx) throw new Error('Canvas 2D context creation failed in browser');
-
-        ctx.fillStyle = '#FFFFFF';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-        const renderContext = {
-          canvasContext: ctx,
-          viewport: renderViewport,
-          canvas,
-        };
-        await page.render(renderContext as any).promise;
-
-        const pageJpgBlob: Blob = await new Promise((resolve, reject) => {
-          canvas.toBlob(
-            (b) => (b ? resolve(b) : reject(new Error(`Failed to encode page ${i}`))),
-            'image/jpeg',
-            presetConfig.quality
+        for (let idx = 0; idx < updatedItems.length; idx++) {
+          const item = updatedItems[idx];
+          const res = await compressSinglePdf(
+            item.file,
+            {
+              preset: activePreset,
+              strategy,
+              targetKb: activePreset === 'custom' ? Math.max(20, targetKb || 200) : undefined,
+              stripMetadata,
+            },
+            (p) => {
+              const overallPct = Math.round(((idx + p.percent / 100) / totalFiles) * 100);
+              setProgressState({
+                percent: Math.min(99, overallPct),
+                stage:
+                  totalFiles > 1
+                    ? `[${idx + 1}/${totalFiles}] ${item.name}: ${p.stage}`
+                    : p.stage,
+              });
+            }
           );
-        });
 
-        if (i === 1) {
-          firstPagePreviewBlob = pageJpgBlob;
+          if (item.result?.url) revokeTrackedUrl(item.result.url);
+          const url = registerTrackedUrl(URL.createObjectURL(res.blob));
+          const baseName = item.name.replace(/\.[^/.]+$/, '');
+          const compressedFilename = `${baseName}-compressed.pdf`;
+
+          updatedItems[idx] = {
+            ...item,
+            result: {
+              ...res,
+              url,
+              filename: compressedFilename,
+              preset: activePreset,
+              strategy,
+            },
+          };
+          setItems([...updatedItems]);
         }
 
-        const pageJpgBuffer = await pageJpgBlob.arrayBuffer();
-        const embeddedImage = await newPdf.embedJpg(pageJpgBuffer);
-
-        const pdfPage = newPdf.addPage([originalViewport.width, originalViewport.height]);
-        pdfPage.drawImage(embeddedImage, {
-          x: 0,
-          y: 0,
-          width: originalViewport.width,
-          height: originalViewport.height,
-        });
-
-        canvas.width = 0;
-        canvas.height = 0;
-      }
-
-      setProgressState({ percent: 94, stage: 'Finalizing PDF streams and optimizing object tables...' });
-
-      const rasterCompressedBytes = await newPdf.save({
-        useObjectStreams: true,
-        addDefaultPage: false,
-      });
-
-      const rasterBlob = new Blob([rasterCompressedBytes as unknown as BlobPart], {
-        type: 'application/pdf',
-      });
-
-      let finalBlob = rasterBlob;
-
-      if (selectedPreset === 'low' && structuralBlob && structuralBlob.size < rasterBlob.size) {
-        finalBlob = structuralBlob;
-      }
-
-      if (finalBlob.size >= file.size) {
-        if (structuralBlob && structuralBlob.size < file.size) {
-          finalBlob = structuralBlob;
-        } else {
-          finalBlob = new Blob([arrayBuffer], { type: 'application/pdf' });
-        }
-      }
-
-      const processingTime = Math.round(performance.now() - startTime);
-      const originalSize = file.size;
-      const compressedSize = finalBlob.size;
-      const savedBytes = Math.max(0, originalSize - compressedSize);
-      const savingsPercentage = Math.max(0, Math.round(((originalSize - compressedSize) / originalSize) * 100));
-
-      if (result?.url) revokeTrackedUrl(result.url);
-      if (result?.previewUrl) revokeTrackedUrl(result.previewUrl);
-      if (previewUrl) revokeTrackedUrl(previewUrl);
-
-      const downloadUrl = registerTrackedUrl(URL.createObjectURL(finalBlob));
-      const thumbPreviewUrl = firstPagePreviewBlob
-        ? registerTrackedUrl(URL.createObjectURL(firstPagePreviewBlob))
-        : undefined;
-
-      const baseName = file.name.replace(/\.[^/.]+$/, '');
-      const compressedFilename = `${baseName}-compressed.pdf`;
-
-      const compressedResult: CompressedPdfResult = {
-        blob: finalBlob,
-        url: downloadUrl,
-        originalSize,
-        compressedSize,
-        savedBytes,
-        savingsPercentage,
-        filename: compressedFilename,
-        pageCount: numPages,
-        processingTimeMs: processingTime,
-        preset: selectedPreset,
-        previewUrl: thumbPreviewUrl,
-      };
-
-      setResult(compressedResult);
-      setProgressState(null);
-
-      if (savingsPercentage > 0) {
-        onNotify?.(
-          'PDF Compressed Successfully! 🚀',
-          `Saved ${formatBytes(savedBytes)} (${savingsPercentage}% smaller) in ${processingTime}ms.`,
-          'success'
+        const totalOrig = updatedItems.reduce((a, b) => a + b.size, 0);
+        const totalComp = updatedItems.reduce(
+          (a, b) => a + (b.result?.compressedSize ?? b.size),
+          0
         );
-      } else {
+        const totalSaved = Math.max(0, totalOrig - totalComp);
+        const pct = totalOrig > 0 ? Math.max(0, Math.round((totalSaved / totalOrig) * 100)) : 0;
+
         onNotify?.(
-          'PDF Optimized!',
-          'Document is already at maximum stream efficiency. File retained at highest fidelity.',
-          'info'
+          totalFiles === 1
+            ? 'PDF Compressed!'
+            : `Compressed ${totalFiles} PDFs!`,
+          pct > 0
+            ? `Saved ${formatBytes(totalSaved)} (${pct}% smaller) in browser.`
+            : 'Optimized to smallest safe stream size without losing fidelity.',
+          pct > 0 ? 'success' : 'info'
         );
+      } catch (err: any) {
+        console.error('Compression error:', err);
+        setErrorMessage(err?.message || 'An error occurred during client-side compression.');
+        onNotify?.('Compression Failed', err?.message || 'Could not compress PDF.', 'error');
+      } finally {
+        setIsCompressing(false);
+        setProgressState(null);
       }
-    } catch (err: any) {
-      console.error('Compression error:', err);
-      setErrorMessage(err?.message || 'An error occurred during client-side compression.');
-      onNotify?.('Compression Failed', err?.message || 'Could not compress PDF.', 'error');
-    } finally {
-      setIsCompressing(false);
-      setProgressState(null);
+    },
+    [
+      items,
+      isCompressing,
+      selectedPreset,
+      strategy,
+      targetKb,
+      stripMetadata,
+      revokeTrackedUrl,
+      registerTrackedUrl,
+      onNotify,
+    ]
+  );
+
+  const handleDownloadSingle = useCallback(
+    (item: PdfCompressQueueItem) => {
+      if (!item.result) return;
+      triggerFileDownload(item.result.blob, item.result.filename);
+      onNotify?.(
+        'Download Started',
+        `Saved ${item.result.filename} (${formatBytes(item.result.compressedSize)})`,
+        'success'
+      );
+    },
+    [onNotify]
+  );
+
+  const handleDownloadAllZip = useCallback(async () => {
+    const doneItems = items.filter((i) => i.result);
+    if (doneItems.length === 0) return;
+
+    if (doneItems.length === 1) {
+      handleDownloadSingle(doneItems[0]);
+      return;
     }
-  };
 
-  // Download trigger
-  const handleDownloadResult = () => {
-    if (!result) return;
-    triggerFileDownload(result.blob, result.filename);
-    onNotify?.('Download Started', `Saved ${result.filename} (${formatBytes(result.compressedSize)})`, 'success');
-  };
+    setIsZipping(true);
+    try {
+      const zip = new JSZip();
+      const usedNames = new Set<string>();
+      for (const item of doneItems) {
+        if (!item.result) continue;
+        let fname = item.result.filename;
+        let dup = 2;
+        while (usedNames.has(fname)) {
+          fname = item.result.filename.replace(/\.pdf$/i, ` (${dup}).pdf`);
+          dup++;
+        }
+        usedNames.add(fname);
+        zip.file(fname, item.result.blob);
+      }
+      const zipBlob = await zip.generateAsync({ type: 'blob' });
+      triggerFileDownload(zipBlob, `compressed-pdfs-${doneItems.length}.zip`);
+      onNotify?.(
+        'Batch ZIP Ready',
+        `Bundled ${doneItems.length} compressed PDFs (${formatBytes(zipBlob.size)}).`,
+        'success'
+      );
+    } catch (err: any) {
+      onNotify?.('ZIP Creation Failed', err?.message || 'Could not bundle ZIP.', 'error');
+    } finally {
+      setIsZipping(false);
+    }
+  }, [items, handleDownloadSingle, onNotify]);
 
-  // Global Zero-Latency Keyboard Engine
+  // Derived aggregates
+  const isEmpty = items.length === 0;
+  const isSingleMode = items.length === 1;
+  const singleItem = isSingleMode ? items[0] : null;
+  const allCompressed = items.length > 0 && items.every((i) => Boolean(i.result));
+
+  const batchTotals = useMemo(() => {
+    const orig = items.reduce((sum, i) => sum + i.size, 0);
+    const comp = items.reduce((sum, i) => sum + (i.result?.compressedSize ?? i.size), 0);
+    const saved = Math.max(0, orig - comp);
+    const pct = orig > 0 ? Math.max(0, Math.round((saved / orig) * 100)) : 0;
+    return { orig, comp, saved, pct };
+  }, [items]);
+
+  const activePreviewItem = useMemo(() => {
+    if (!previewTargetId) return items[0] || null;
+    return items.find((i) => i.id === previewTargetId) || items[0] || null;
+  }, [items, previewTargetId]);
+
+  // Keyboard shortcuts (excluding interactive buttons/links so Tab+Enter clicks normally!)
   useEffect(() => {
     const onWindowKeyDown = (e: KeyboardEvent) => {
-      const targetTag = (e.target as HTMLElement)?.tagName?.toLowerCase();
-      if (targetTag === 'input' || targetTag === 'textarea' || targetTag === 'select') return;
+      const el = e.target as HTMLElement | null;
+      const tag = el?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || tag === 'button' || tag === 'a') {
+        return;
+      }
 
       if (e.key === '1') {
         e.preventDefault();
         setSelectedPreset('extreme');
-        onNotify?.('Preset: Extreme Compression', 'Smallest Size (Up to 85%)', 'info');
         return;
       }
       if (e.key === '2') {
         e.preventDefault();
         setSelectedPreset('recommended');
-        onNotify?.('Preset: Recommended / Balanced', 'Crisp text & graphics', 'info');
         return;
       }
       if (e.key === '3') {
         e.preventDefault();
         setSelectedPreset('low');
-        onNotify?.('Preset: Low Compression', 'Highest visual quality', 'info');
+        return;
+      }
+      if (e.key === '4') {
+        e.preventDefault();
+        setSelectedPreset('custom');
         return;
       }
 
-      if (!file) return;
+      if (items.length === 0) return;
 
       if (e.key === 'd' || e.key === 'D' || ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S'))) {
         e.preventDefault();
-        if (result) {
-          handleDownloadResult();
+        if (allCompressed) {
+          void handleDownloadAllZip();
         } else {
-          handleExecuteCompress();
+          void handleExecuteCompress();
         }
-        return;
-      }
-
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        handleExecuteCompress();
-        return;
-      }
-
-      if (e.key === 'n' || e.key === 'N' || e.key === 'Escape') {
-        e.preventDefault();
-        handleReset();
-        onNotify?.('Reset', 'Cleared document.', 'info');
-        return;
       }
     };
 
     window.addEventListener('keydown', onWindowKeyDown);
     return () => window.removeEventListener('keydown', onWindowKeyDown);
-  }, [file, result, handleDownloadResult, handleExecuteCompress, handleReset, onNotify]);
-
-  const isEmpty = !result && !file;
+  }, [items.length, allCompressed, handleDownloadAllZip, handleExecuteCompress]);
 
   return (
     <div
       className={`w-full mx-auto animate-in fade-in duration-200 select-none ${
-        isEmpty ? 'max-w-6xl space-y-3 sm:space-y-3.5' : 'max-w-7xl space-y-8 pb-16 lg:pb-0'
+        isEmpty ? 'max-w-6xl space-y-3 sm:space-y-3.5' : 'max-w-7xl space-y-6 pb-16 lg:pb-0'
       }`}
     >
-      {/* Hidden File Input */}
+      {/* Hidden Multi-File Input */}
       <input
         ref={fileInputRef}
         type="file"
+        multiple
         accept="application/pdf,.pdf"
         className="hidden"
-        onChange={handleFileInputChange}
+        onChange={(e) => {
+          if (e.target.files && e.target.files.length > 0) {
+            void handleAddFiles(e.target.files, false);
+            e.target.value = '';
+          }
+        }}
       />
 
       {/* Tool Header */}
@@ -661,7 +661,7 @@ export const CompressPdfTool: React.FC<CompressPdfToolProps> = ({ onNotify, init
             Compress PDF Files
           </h1>
           <p className="sr-only">
-            Reduce PDF file size directly in your browser with client-side compression.
+            Shrink single or batch PDFs cleanly with selectable-text hybrid compression and custom Target KB limits.
           </p>
         </div>
       ) : (
@@ -672,16 +672,14 @@ export const CompressPdfTool: React.FC<CompressPdfToolProps> = ({ onNotify, init
               Compress PDF Files
             </h1>
             <span className="text-[10px] font-mono text-zinc-400 hidden sm:inline-block">
-              100% In-Browser · Fast & Private
+              100% In-Browser · Hybrid Text-Safe Engine
             </span>
           </div>
 
-          {/* Preset Target Tabs (Clean Pill Bar) */}
           <div className="flex flex-wrap items-center gap-1">
-            {(['extreme', 'recommended', 'low'] as CompressionPreset[]).map((pKey, idx) => {
+            {(['extreme', 'recommended', 'low', 'custom'] as CompressionPreset[]).map((pKey, idx) => {
               const p = PRESETS[pKey];
               const isSelected = selectedPreset === pKey;
-              const shortcutNum = idx + 1;
               return (
                 <button
                   key={pKey}
@@ -693,9 +691,8 @@ export const CompressPdfTool: React.FC<CompressPdfToolProps> = ({ onNotify, init
                       : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 hover:text-zinc-900 dark:hover:text-white'
                   }`}
                 >
-                  <kbd className="opacity-70">{shortcutNum}</kbd>
+                  <kbd className="opacity-70">{idx + 1}</kbd>
                   <span>{p.title.split(' ')[0]}</span>
-                  <span className="opacity-60 hidden sm:inline">({p.estimatedReduction.split(' ')[0]})</span>
                 </button>
               );
             })}
@@ -711,6 +708,7 @@ export const CompressPdfTool: React.FC<CompressPdfToolProps> = ({ onNotify, init
             <span>{errorMessage}</span>
           </div>
           <button
+            type="button"
             onClick={() => setErrorMessage(null)}
             className="p-1 rounded-md hover:bg-rose-500/20 text-rose-400 cursor-pointer"
           >
@@ -719,430 +717,666 @@ export const CompressPdfTool: React.FC<CompressPdfToolProps> = ({ onNotify, init
         </div>
       )}
 
-      {/* SUCCESS & DOWNLOAD DASHBOARD (Exact UI/UX matching MergePdfTool) */}
-      {result ? (
-        <div
-          className={`p-6 sm:p-8 rounded-lg border space-y-6 ${
-            isDark
-              ? 'bg-zinc-900 border-zinc-800 text-white'
-              : 'bg-white border-zinc-200 text-zinc-900'
-          }`}
-        >
-          <div className="flex items-center justify-between flex-wrap gap-4 pb-4 border-b border-zinc-200 dark:border-zinc-800">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-md bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-zinc-800 dark:text-zinc-200 flex items-center justify-center shrink-0">
-                <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
-              </div>
-              <div>
-                <h3 className="text-base sm:text-lg font-semibold">
-                  PDF Compressed Successfully!
-                </h3>
-                <p className={`text-xs ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>
-                  Reduced document ({result.pageCount} pages) in{' '}
-                  <span className="font-mono text-zinc-900 dark:text-zinc-100 font-semibold">
-                    {result.processingTimeMs}ms
-                  </span>
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <span
-                className={`text-[11px] font-mono px-2.5 py-0.5 rounded border ${
-                  isDark
-                    ? 'bg-zinc-800 border-zinc-700 text-emerald-400'
-                    : 'bg-emerald-50 border-emerald-200 text-emerald-700'
-                }`}
-              >
-                {result.savingsPercentage > 0 ? `${result.savingsPercentage}% Smaller` : 'Optimized'}
-              </span>
-            </div>
-          </div>
-
-          {/* 4-Column Metrics Summary Cards */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div
-              className={`p-3.5 rounded-md border ${
-                isDark ? 'bg-zinc-950/60 border-zinc-800' : 'bg-zinc-50 border-zinc-200'
-              }`}
-            >
-              <div className="text-[10px] uppercase font-mono tracking-wider text-zinc-500">
-                Original Size
-              </div>
-              <div className="text-lg font-bold font-mono mt-0.5 text-zinc-700 dark:text-zinc-300">
-                {formatBytes(result.originalSize)}
-              </div>
-            </div>
-
-            <div
-              className={`p-3.5 rounded-md border ${
-                isDark ? 'bg-zinc-950/60 border-zinc-800' : 'bg-zinc-50 border-zinc-200'
-              }`}
-            >
-              <div className="text-[10px] uppercase font-mono tracking-wider text-zinc-500">
-                Compressed Size
-              </div>
-              <div className="text-lg font-bold font-mono mt-0.5 text-emerald-600 dark:text-emerald-400">
-                {formatBytes(result.compressedSize)}
-              </div>
-            </div>
-
-            <div
-              className={`p-3.5 rounded-md border ${
-                isDark ? 'bg-zinc-950/60 border-zinc-800' : 'bg-zinc-50 border-zinc-200'
-              }`}
-            >
-              <div className="text-[10px] uppercase font-mono tracking-wider text-zinc-500">
-                Reduction
-              </div>
-              <div className="text-lg font-bold font-mono mt-0.5 text-zinc-900 dark:text-zinc-100">
-                {result.savingsPercentage}% Saved
-              </div>
-            </div>
-
-            <div
-              className={`p-3.5 rounded-md border ${
-                isDark ? 'bg-zinc-950/60 border-zinc-800' : 'bg-zinc-50 border-zinc-200'
-              }`}
-            >
-              <div className="text-[10px] uppercase font-mono tracking-wider text-zinc-500">
-                Total Pages
-              </div>
-              <div className="text-lg font-bold font-mono mt-0.5 text-zinc-900 dark:text-zinc-100">
-                {result.pageCount} Pages
-              </div>
-            </div>
-          </div>
-
-          {/* Action CTAs */}
-          <div className="flex flex-col sm:flex-row items-center gap-3 pt-2">
-            <button
-              onClick={handleDownloadResult}
-              className="w-full sm:flex-1 py-2.5 px-6 rounded-xl text-xs sm:text-sm font-semibold bg-red-600 hover:bg-red-700 active:scale-[0.99] text-white flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer"
-            >
-              <Download className="w-4 h-4" />
-              <span>Download Compressed PDF ({formatBytes(result.compressedSize)})</span>
-            </button>
-
-            {/* Built-in Compare Before & After */}
-            <button
-              type="button"
-              onClick={() => {
-                setPreviewModalMode('compare');
-                setIsPreviewOpen(true);
-              }}
-              className={`w-full sm:w-auto py-2.5 px-4 rounded-md text-xs font-medium flex items-center justify-center gap-2 border transition-colors cursor-pointer ${
-                isDark
-                  ? 'bg-zinc-800 hover:bg-zinc-700 border-zinc-700 text-zinc-200'
-                  : 'bg-zinc-50 hover:bg-zinc-100 border-zinc-200 text-zinc-800'
-              }`}
-            >
-              <Split className="w-4 h-4" />
-              <span>Compare Before & After</span>
-            </button>
-
-            {/* Built-in Single PDF Preview */}
-            <button
-              type="button"
-              onClick={() => {
-                setPreviewModalMode('single');
-                setIsPreviewOpen(true);
-              }}
-              className={`w-full sm:w-auto py-2.5 px-4 rounded-md text-xs font-medium flex items-center justify-center gap-2 border transition-colors cursor-pointer ${
-                isDark
-                  ? 'bg-zinc-800 hover:bg-zinc-700 border-zinc-700 text-zinc-200'
-                  : 'bg-zinc-50 hover:bg-zinc-100 border-zinc-200 text-zinc-800'
-              }`}
-            >
-              <Eye className="w-4 h-4" />
-              <span>Preview</span>
-            </button>
-
-            <button
-              onClick={handleReset}
-              className={`w-full sm:w-auto py-2.5 px-4 rounded-md text-xs font-medium flex items-center justify-center gap-2 border transition-colors cursor-pointer ${
-                isDark
-                  ? 'bg-zinc-800 hover:bg-zinc-700 border-zinc-700 text-zinc-300'
-                  : 'bg-white hover:bg-zinc-50 border-zinc-200 text-zinc-700'
-              }`}
-            >
-              <RefreshCw className="w-4 h-4" />
-              <span>Compress Another PDF</span>
-            </button>
-          </div>
-
-          <SendToToolBar
-            currentToolId="compress-pdf"
-            mode="pdf"
-            getFiles={() =>
-              result
-                ? [new File([result.blob], result.filename, { type: 'application/pdf' })]
-                : null
-            }
+      {/* EMPTY UPLOAD DROPZONE */}
+      {isEmpty ? (
+        <div className="space-y-4">
+          <Dropzone
+            onFilesSelected={(files) => {
+              if (files.length > 0) void handleAddFiles(files, true);
+            }}
+            accept="application/pdf,.pdf"
+            multiple
+            title="Select or drop PDF file(s) to compress"
+            description="Single PDF ya Batch ZIP · Text-Safe Hybrid & Target KB (100KB / 200KB)"
           />
+
+          <div className="flex items-center justify-center gap-2 pt-0.5">
+            <button
+              type="button"
+              onClick={() => void handleLoadSamplePdf()}
+              disabled={isValidating}
+              className="px-3.5 py-2 rounded-lg text-xs font-medium bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700 flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              {isValidating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+              <span>Try with a Sample PDF</span>
+            </button>
+          </div>
         </div>
       ) : (
-        /* WORKSPACE: DROPZONE & CONFIGURATION */
         <div className="space-y-6">
-          {!file ? (
-            <div className="max-w-[700px] mx-auto">
-              <Dropzone
-                onFilesSelected={(files: File[]) => handleProcessFile(files[0])}
-                accept="application/pdf,.pdf"
-                title="Drop PDF here or browse"
-                description={`Drag & drop or click to browse. Selected: ${PRESETS[selectedPreset].title}.`}
-              />
-            </div>
-          ) : (
-            /* Document Queue Card with Live Preview & Controls */
+          {/* SINGLE PDF SUCCESS DASHBOARD */}
+          {isSingleMode && singleItem?.result && (
             <div
-              className={`p-6 rounded-lg border space-y-6 ${
+              className={`p-5 sm:p-7 rounded-xl border space-y-5 ${
                 isDark
-                  ? 'bg-zinc-900 border-zinc-800'
-                  : 'bg-white border-zinc-200'
+                  ? 'bg-zinc-900 border-zinc-800 text-white'
+                  : 'bg-white border-zinc-200 text-zinc-900'
               }`}
             >
-              {/* Document Queue Header Bar */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-zinc-200 dark:border-zinc-800">
-                <div className="flex items-center gap-2.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                  <h3 className={`text-sm font-semibold tracking-tight ${isDark ? 'text-zinc-100' : 'text-zinc-900'}`}>
-                    Active Document
-                  </h3>
-                  <span
-                    className={`text-[11px] font-mono px-2 py-0.5 rounded border ${
-                      isDark ? 'bg-zinc-800 border-zinc-700 text-zinc-400' : 'bg-zinc-100 border-zinc-200 text-zinc-600'
-                    }`}
-                  >
-                    {pageCount ? `${pageCount} Pages Total` : 'Analyzing Pages...'} · {formatBytes(file.size)}
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-1.5">
-                  <button
-                    onClick={handleReset}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium border transition-colors cursor-pointer ${
-                      isDark
-                        ? 'bg-zinc-800 hover:bg-zinc-700 border-zinc-700 text-zinc-200'
-                        : 'bg-zinc-100 hover:bg-zinc-200 border-zinc-200 text-zinc-800'
-                    }`}
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>Choose Different File</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Document Card Item */}
-              <div
-                className={`p-4 rounded-md border flex items-center justify-between gap-4 ${
-                  isDark ? 'bg-zinc-950/60 border-zinc-800' : 'bg-zinc-50 border-zinc-200'
-                }`}
-              >
-                <div className="flex items-center gap-4 min-w-0">
-                  <div
-                    className={`w-12 h-14 rounded border flex items-center justify-center shrink-0 overflow-hidden ${
-                      isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-white border-zinc-200'
-                    }`}
-                  >
-                    {isValidating ? (
-                      <Loader2 className="w-5 h-5 text-emerald-500 animate-spin" />
-                    ) : fileThumbnailUrl ? (
-                      <img src={fileThumbnailUrl} alt="Page 1" className="w-full h-full object-cover object-top" />
-                    ) : (
-                      <FileText className="w-6 h-6 text-emerald-500" />
-                    )}
+              <div className="flex items-center justify-between flex-wrap gap-3 pb-4 border-b border-zinc-200 dark:border-zinc-800">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 flex items-center justify-center shrink-0">
+                    <CheckCircle2 className="w-5 h-5" />
                   </div>
-
                   <div className="min-w-0">
-                    <h4 className={`text-sm font-semibold truncate ${isDark ? 'text-zinc-100' : 'text-zinc-900'}`}>
-                      {file.name}
-                    </h4>
-                    <p className="text-xs text-zinc-500 mt-0.5">
-                      {formatBytes(file.size)} · {pageCount !== null ? `${pageCount} pages` : 'Reading...'}
+                    <h3 className="text-base sm:text-lg font-semibold truncate">
+                      {singleItem.result.filename}
+                    </h3>
+                    <p className={`text-xs ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>
+                      {singleItem.result.methodSummary} ·{' '}
+                      <span className="font-mono font-semibold text-zinc-800 dark:text-zinc-200">
+                        {singleItem.result.processingTimeMs}ms
+                      </span>
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPreviewModalMode('single');
-                      setIsPreviewOpen(true);
-                    }}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium border transition-colors cursor-pointer ${
-                      isDark
-                        ? 'bg-zinc-800 hover:bg-zinc-700 border-zinc-700 text-zinc-200'
-                        : 'bg-zinc-100 hover:bg-zinc-200 border-zinc-300 text-zinc-800'
-                    }`}
-                  >
-                    <Eye className="w-3.5 h-3.5" />
-                    <span>Preview PDF</span>
-                  </button>
-
-                  <span
-                    className={`text-[10px] font-mono px-2 py-0.5 rounded border shrink-0 ${
-                      isDark ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400' : 'bg-emerald-50 border-emerald-200 text-emerald-700'
-                    }`}
-                  >
-                    Ready to Compress
-                  </span>
-                </div>
-              </div>
-
-              {/* Preset Cards Selection */}
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <label className={`text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
-                    Select Compression Preset
-                  </label>
-                  <span className={`text-xs ${isDark ? 'text-zinc-500' : 'text-zinc-500'}`}>
-                    Adjust level based on email, web, or print usage
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  {(Object.keys(PRESETS) as CompressionPreset[]).map((presetKey) => {
-                    const preset = PRESETS[presetKey];
-                    const isSelected = selectedPreset === presetKey;
-
-                    return (
-                      <button
-                        key={presetKey}
-                        type="button"
-                        onClick={() => setSelectedPreset(presetKey)}
-                        disabled={isCompressing}
-                        className={`p-4 rounded-md border text-left transition-colors cursor-pointer flex flex-col justify-between group ${
-                          isSelected
-                            ? isDark
-                              ? 'bg-zinc-800 border-zinc-500 text-zinc-100'
-                              : 'bg-zinc-50 border-zinc-900 text-zinc-900'
-                            : isDark
-                            ? 'bg-zinc-950/60 border-zinc-800 hover:bg-zinc-800'
-                            : 'bg-white border-zinc-200 hover:bg-zinc-50'
-                        }`}
-                      >
-                        <div>
-                          <div className="flex items-center justify-between mb-2">
-                            <span className={`text-xs font-semibold ${isDark ? 'text-zinc-100' : 'text-zinc-900'}`}>
-                              {preset.title}
-                            </span>
-                            <span
-                              className={`text-[9px] font-mono px-1.5 py-0.5 rounded border ${
-                                isSelected
-                                  ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
-                                  : isDark
-                                  ? 'bg-zinc-800 border-zinc-700 text-zinc-400'
-                                  : 'bg-zinc-100 border-zinc-200 text-zinc-600'
-                              }`}
-                            >
-                              {preset.badge}
-                            </span>
-                          </div>
-                          <p className={`text-[11px] leading-relaxed ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>
-                            {preset.description}
-                          </p>
-                        </div>
-                        <span className="text-[10px] font-mono mt-3 text-emerald-600 dark:text-emerald-400 font-medium">
-                          {preset.estimatedReduction}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Progress State */}
-              {isCompressing && progressState && (
-                <div
-                  className={`p-4 rounded-md border space-y-3 ${
-                    isDark ? 'bg-zinc-950 border-zinc-800' : 'bg-zinc-50 border-zinc-200'
-                  }`}
-                >
-                  <div className="flex items-center justify-between text-xs sm:text-sm">
-                    <span className={`font-medium flex items-center gap-2 ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                      <Loader2 className="w-4 h-4 text-emerald-500 animate-spin" />
-                      {progressState.stage}
+                <div className="flex items-center gap-2 flex-wrap">
+                  {singleItem.result.keptSelectableText && (
+                    <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-full border bg-blue-500/10 border-blue-500/30 text-blue-500 dark:text-blue-400 flex items-center gap-1">
+                      <Type className="w-3 h-3" />
+                      Text Preserved ✓
                     </span>
-                    <span className="font-mono font-semibold text-emerald-400">{progressState.percent}%</span>
-                  </div>
+                  )}
+                  {singleItem.result.targetMet === true && (
+                    <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-full border bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                      <Target className="w-3 h-3" />
+                      Target Met ✓
+                    </span>
+                  )}
+                  {singleItem.result.targetMet === false && (
+                    <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-full border bg-amber-500/10 border-amber-500/30 text-amber-600 dark:text-amber-400">
+                      Smallest Possible Size
+                    </span>
+                  )}
+                  <span
+                    className={`text-[11px] font-mono px-2.5 py-0.5 rounded-full border ${
+                      isDark
+                        ? 'bg-zinc-800 border-zinc-700 text-emerald-400'
+                        : 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                    }`}
+                  >
+                    {singleItem.result.savingsPercentage > 0
+                      ? `-${singleItem.result.savingsPercentage}% Smaller`
+                      : 'Already Optimized'}
+                  </span>
+                </div>
+              </div>
 
-                  <div className="w-full h-1.5 rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
-                    <div
-                      className="h-full bg-zinc-900 dark:bg-zinc-100 transition-all duration-150 rounded-full"
-                      style={{ width: `${progressState.percent}%` }}
-                    />
+              {/* 4-Column Metrics */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className={`p-3.5 rounded-lg border ${isDark ? 'bg-zinc-950/60 border-zinc-800' : 'bg-zinc-50 border-zinc-200'}`}>
+                  <div className="text-[10px] uppercase font-mono tracking-wider text-zinc-500">Original Size</div>
+                  <div className="text-lg font-bold font-mono mt-0.5 text-zinc-700 dark:text-zinc-300">
+                    {formatBytes(singleItem.result.originalSize)}
                   </div>
                 </div>
-              )}
+                <div className={`p-3.5 rounded-lg border ${isDark ? 'bg-zinc-950/60 border-zinc-800' : 'bg-zinc-50 border-zinc-200'}`}>
+                  <div className="text-[10px] uppercase font-mono tracking-wider text-zinc-500">Compressed Size</div>
+                  <div className="text-lg font-bold font-mono mt-0.5 text-emerald-600 dark:text-emerald-400">
+                    {formatBytes(singleItem.result.compressedSize)}
+                  </div>
+                </div>
+                <div className={`p-3.5 rounded-lg border ${isDark ? 'bg-zinc-950/60 border-zinc-800' : 'bg-zinc-50 border-zinc-200'}`}>
+                  <div className="text-[10px] uppercase font-mono tracking-wider text-zinc-500">Reduction</div>
+                  <div className="text-lg font-bold font-mono mt-0.5 text-zinc-900 dark:text-zinc-100">
+                    {singleItem.result.savingsPercentage}% Saved
+                  </div>
+                </div>
+                <div className={`p-3.5 rounded-lg border ${isDark ? 'bg-zinc-950/60 border-zinc-800' : 'bg-zinc-50 border-zinc-200'}`}>
+                  <div className="text-[10px] uppercase font-mono tracking-wider text-zinc-500">Total Pages</div>
+                  <div className="text-lg font-bold font-mono mt-0.5 text-zinc-900 dark:text-zinc-100">
+                    {singleItem.result.pageCount} Pages
+                  </div>
+                </div>
+              </div>
 
-              {/* Primary Action Button */}
-              <div className="pt-2">
+              {/* Action CTAs */}
+              <div className="flex flex-col sm:flex-row items-center gap-2.5 flex-wrap">
                 <button
                   type="button"
-                  onClick={handleExecuteCompress}
-                  disabled={isCompressing || isValidating}
-                  className="w-full py-2.5 px-6 rounded-xl text-xs sm:text-sm font-semibold bg-red-600 hover:bg-red-700 active:scale-[0.99] text-white flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  onClick={() => handleDownloadSingle(singleItem)}
+                  className="w-full sm:flex-1 py-2.5 px-5 rounded-xl text-xs sm:text-sm font-semibold bg-red-600 hover:bg-red-700 active:scale-[0.99] text-white flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer"
                 >
-                  {isCompressing ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Compressing PDF in Browser...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Minimize2 className="w-4 h-4" />
-                      <span>Compress PDF Now</span>
-                    </>
-                  )}
+                  <Download className="w-4 h-4" />
+                  <span>Download PDF ({formatBytes(singleItem.result.compressedSize)})</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPreviewTargetId(singleItem.id);
+                    setPreviewModalMode('compare');
+                    setIsPreviewOpen(true);
+                  }}
+                  className={`w-full sm:w-auto py-2.5 px-4 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 border transition-colors cursor-pointer ${
+                    isDark ? 'bg-zinc-800 hover:bg-zinc-700 border-zinc-700 text-zinc-200' : 'bg-zinc-50 hover:bg-zinc-100 border-zinc-200 text-zinc-800'
+                  }`}
+                >
+                  <Split className="w-4 h-4" />
+                  <span>Compare Before & After</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPreviewTargetId(singleItem.id);
+                    setPreviewModalMode('single');
+                    setIsPreviewOpen(true);
+                  }}
+                  className={`w-full sm:w-auto py-2.5 px-4 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 border transition-colors cursor-pointer ${
+                    isDark ? 'bg-zinc-800 hover:bg-zinc-700 border-zinc-700 text-zinc-200' : 'bg-zinc-50 hover:bg-zinc-100 border-zinc-200 text-zinc-800'
+                  }`}
+                >
+                  <Eye className="w-4 h-4" />
+                  <span>Preview</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => openPdfInNewTab(singleItem.result?.url)}
+                  title="Open Full-Size PDF in New Tab"
+                  className={`w-full sm:w-auto py-2.5 px-3.5 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 border transition-colors cursor-pointer ${
+                    isDark ? 'bg-zinc-800 hover:bg-zinc-700 border-zinc-700 text-zinc-200' : 'bg-zinc-50 hover:bg-zinc-100 border-zinc-200 text-zinc-800'
+                  }`}
+                >
+                  <ExternalLink className="w-4 h-4" />
+                  <span>New Tab</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleReset}
+                  className={`w-full sm:w-auto py-2.5 px-4 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 border transition-colors cursor-pointer ${
+                    isDark ? 'bg-zinc-800 hover:bg-zinc-700 border-zinc-700 text-zinc-200' : 'bg-zinc-50 hover:bg-zinc-100 border-zinc-200 text-zinc-800'
+                  }`}
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>New File</span>
+                </button>
+              </div>
+
+              <SendToToolBar
+                currentToolId="compress-pdf"
+                mode="pdf"
+                getFiles={() =>
+                  singleItem.result
+                    ? [new File([singleItem.result.blob], singleItem.result.filename, { type: 'application/pdf' })]
+                    : null
+                }
+              />
+            </div>
+          )}
+
+          {/* BATCH SUMMARY BANNER (WHEN 2+ PDFs ARE PROCESSED) */}
+          {!isSingleMode && allCompressed && (
+            <div
+              className={`p-5 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+                isDark ? 'bg-zinc-900 border-zinc-800 text-white' : 'bg-white border-zinc-200 text-zinc-900'
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 flex items-center justify-center shrink-0">
+                  <CheckCircle2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm sm:text-base font-semibold">
+                    {items.length} PDFs Compressed · {formatBytes(batchTotals.orig)} →{' '}
+                    <span className="text-emerald-500 font-mono">{formatBytes(batchTotals.comp)}</span>
+                  </h3>
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                    Saved {formatBytes(batchTotals.saved)} total ({batchTotals.pct}% smaller)
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => void handleDownloadAllZip()}
+                  disabled={isZipping}
+                  className="py-2 px-4 rounded-xl text-xs font-semibold bg-red-600 hover:bg-red-700 text-white flex items-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-50"
+                >
+                  {isZipping ? <Loader2 className="w-4 h-4 animate-spin" /> : <Archive className="w-4 h-4" />}
+                  <span>Download All ZIP</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleReset}
+                  className={`py-2 px-3 rounded-xl text-xs font-medium border flex items-center gap-1.5 cursor-pointer ${
+                    isDark ? 'bg-zinc-800 border-zinc-700 text-zinc-200 hover:bg-zinc-700' : 'bg-zinc-50 border-zinc-200 text-zinc-700 hover:bg-zinc-100'
+                  }`}
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>Reset</span>
                 </button>
               </div>
             </div>
           )}
+
+          {/* WORKSPACE: QUEUED PDF CARD(S) + SETTINGS + RE-COMPRESS */}
+          <div
+            className={`p-5 sm:p-6 rounded-xl border space-y-5 ${
+              isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-white border-zinc-200'
+            }`}
+          >
+            {/* File List Header */}
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div className="flex items-center gap-2">
+                <Layers className="w-4 h-4 text-zinc-500" />
+                <span className="text-xs sm:text-sm font-semibold">
+                  {items.length === 1 ? 'Selected Document' : `Queued Documents (${items.length})`}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={isCompressing}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer disabled:opacity-50 ${
+                    isDark ? 'bg-zinc-800 hover:bg-zinc-700 border-zinc-700 text-zinc-200' : 'bg-zinc-50 hover:bg-zinc-100 border-zinc-200 text-zinc-800'
+                  }`}
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add More PDFs</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleReset}
+                  disabled={isCompressing}
+                  className={`p-1.5 rounded-lg border cursor-pointer disabled:opacity-50 ${
+                    isDark ? 'bg-zinc-800 hover:bg-zinc-700 border-zinc-700 text-zinc-300' : 'bg-zinc-50 hover:bg-zinc-100 border-zinc-200 text-zinc-600'
+                  }`}
+                  title="Clear all"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+
+            {/* File Queue Items */}
+            <div className="space-y-2.5 max-h-[320px] overflow-y-auto pr-0.5">
+              {items.map((item) => (
+                <div
+                  key={item.id}
+                  className={`p-3 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                    isDark ? 'bg-zinc-950/70 border-zinc-800' : 'bg-zinc-50 border-zinc-200'
+                  }`}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    {item.thumbnailUrl ? (
+                      <img
+                        src={item.thumbnailUrl}
+                        alt={item.name}
+                        className="w-10 h-12 object-cover rounded border border-zinc-200 dark:border-zinc-700 bg-white shrink-0"
+                      />
+                    ) : (
+                      <div className="w-10 h-12 rounded border border-zinc-200 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center shrink-0">
+                        <FileText className="w-4 h-4 text-zinc-500" />
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <h4 className={`text-xs sm:text-sm font-semibold truncate ${isDark ? 'text-zinc-100' : 'text-zinc-900'}`}>
+                        {item.name}
+                      </h4>
+                      <div className="text-[11px] text-zinc-500 flex items-center gap-2 flex-wrap mt-0.5">
+                        <span className="font-mono">{formatBytes(item.size)}</span>
+                        <span>·</span>
+                        <span>{item.pageCount !== null ? `${item.pageCount} pages` : 'Reading...'}</span>
+                        {item.result && (
+                          <>
+                            <span>→</span>
+                            <span className="font-mono font-bold text-emerald-500">
+                              {formatBytes(item.result.compressedSize)}
+                              {item.result.savingsPercentage > 0 ? ` (-${item.result.savingsPercentage}%)` : ''}
+                            </span>
+                            {item.result.keptSelectableText && (
+                              <span className="px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-500 text-[10px] font-mono">
+                                Text Kept
+                              </span>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPreviewTargetId(item.id);
+                        setPreviewModalMode(item.result ? 'compare' : 'single');
+                        setIsPreviewOpen(true);
+                      }}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer ${
+                        isDark ? 'bg-zinc-800 hover:bg-zinc-700 border-zinc-700 text-zinc-200' : 'bg-white hover:bg-zinc-100 border-zinc-200 text-zinc-800'
+                      }`}
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>Preview</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => openPdfInNewTab(item.result?.url || item.file)}
+                      title="Open Full-Size PDF in New Tab"
+                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer ${
+                        isDark ? 'bg-zinc-800 hover:bg-zinc-700 border-zinc-700 text-zinc-200' : 'bg-white hover:bg-zinc-100 border-zinc-200 text-zinc-800'
+                      }`}
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      <span className="hidden sm:inline">New Tab</span>
+                    </button>
+
+                    {item.result && (
+                      <button
+                        type="button"
+                        onClick={() => handleDownloadSingle(item)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-red-600 hover:bg-red-700 text-white cursor-pointer"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Save</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveItem(item.id)}
+                      disabled={isCompressing}
+                      aria-label={`Remove ${item.name}`}
+                      className="p-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 text-zinc-400 hover:text-rose-500 cursor-pointer disabled:opacity-40"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* COMPRESSION PRESETS (Includes Target KB!) */}
+            <div className="space-y-3 pt-1">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <label className={`text-xs sm:text-sm font-semibold ${isDark ? 'text-zinc-200' : 'text-zinc-800'}`}>
+                  {allCompressed ? 'Want a Different Compression Level? Re-Compress Instantly:' : 'Select Compression Level'}
+                </label>
+                <span className="text-[11px] font-mono text-zinc-500 flex items-center gap-1">
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" /> Never inflates output
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                {(['extreme', 'recommended', 'low', 'custom'] as CompressionPreset[]).map((pKey) => {
+                  const p = PRESETS[pKey];
+                  const active = selectedPreset === pKey;
+                  return (
+                    <button
+                      key={pKey}
+                      type="button"
+                      onClick={() => setSelectedPreset(pKey)}
+                      disabled={isCompressing}
+                      className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
+                        active
+                          ? 'bg-red-500/5 border-red-500 ring-1 ring-red-500/40'
+                          : isDark
+                            ? 'bg-zinc-950/60 border-zinc-800 hover:border-zinc-700'
+                            : 'bg-zinc-50 border-zinc-200 hover:border-zinc-300'
+                      }`}
+                    >
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className={`text-xs font-bold ${active ? 'text-red-500' : isDark ? 'text-zinc-100' : 'text-zinc-900'}`}>
+                            {p.title}
+                          </span>
+                          <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded shrink-0 ${active ? 'bg-red-600 text-white' : 'bg-zinc-200 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300'}`}>
+                            {p.badge.split(' ')[0]}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-relaxed">
+                          {p.description}
+                        </p>
+                      </div>
+                      <span className="text-[10px] font-mono mt-2.5 text-emerald-600 dark:text-emerald-400 font-semibold">
+                        {p.estimatedReduction}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* CUSTOM TARGET KB BAR */}
+              {selectedPreset === 'custom' && (
+                <div
+                  className={`p-3.5 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                    isDark ? 'bg-zinc-950 border-zinc-800' : 'bg-zinc-50 border-zinc-200'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 text-xs font-medium">
+                    <Target className="w-4 h-4 text-red-500 shrink-0" />
+                    <span>Target Maximum File Size:</span>
+                  </div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {QUICK_TARGET_KBS.map((kb) => (
+                      <button
+                        key={kb}
+                        type="button"
+                        onClick={() => setTargetKb(kb)}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-mono border transition-colors cursor-pointer ${
+                          targetKb === kb
+                            ? 'bg-red-600 text-white border-red-600 font-semibold'
+                            : isDark
+                              ? 'bg-zinc-900 border-zinc-700 text-zinc-300 hover:bg-zinc-800'
+                              : 'bg-white border-zinc-200 text-zinc-700 hover:bg-zinc-100'
+                        }`}
+                      >
+                        {kb >= 1024 ? `${kb / 1024} MB` : `${kb} KB`}
+                      </button>
+                    ))}
+                    <div className="flex items-center gap-1">
+                      <input
+                        type="number"
+                        min={20}
+                        max={25000}
+                        value={targetKb}
+                        onChange={(e) => setTargetKb(Math.max(20, Number(e.target.value) || 20))}
+                        aria-label="Target KB"
+                        className={`w-20 px-2.5 py-1 rounded-lg text-xs font-mono border focus:outline-none focus:ring-1 focus:ring-red-500 ${
+                          isDark ? 'bg-zinc-900 border-zinc-700 text-white' : 'bg-white border-zinc-300 text-zinc-900'
+                        }`}
+                      />
+                      <span className="text-xs font-mono text-zinc-500">KB</span>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* ENGINE METHOD & METADATA STRIP */}
+              {selectedPreset !== 'custom' && (
+                <div
+                  className={`p-3 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
+                    isDark ? 'bg-zinc-950/50 border-zinc-800' : 'bg-zinc-50 border-zinc-200'
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-[11px] font-mono text-zinc-500 mr-1">Engine Mode:</span>
+                    {(
+                      [
+                        { id: 'smart', label: 'Smart Hybrid (Recommended)' },
+                        { id: 'text-safe', label: 'Keep Selectable Text' },
+                        { id: 'flatten', label: 'Flatten Scans (Max Shrink)' },
+                      ] as Array<{ id: CompressionStrategy; label: string }>
+                    ).map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setStrategy(m.id)}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-colors cursor-pointer ${
+                          strategy === m.id
+                            ? 'bg-zinc-900 text-white border-zinc-900 dark:bg-zinc-100 dark:text-zinc-900 dark:border-zinc-100 font-semibold'
+                            : isDark
+                              ? 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-white'
+                              : 'bg-white border-zinc-200 text-zinc-600 hover:text-zinc-900'
+                        }`}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <label className="inline-flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-300 cursor-pointer shrink-0">
+                    <input
+                      type="checkbox"
+                      checked={stripMetadata}
+                      onChange={(e) => setStripMetadata(e.target.checked)}
+                      className="rounded accent-red-600 cursor-pointer"
+                    />
+                    <span>Strip bloat metadata</span>
+                  </label>
+                </div>
+              )}
+            </div>
+
+            {/* PROGRESS BAR */}
+            {isCompressing && progressState && (
+              <div
+                className={`p-4 rounded-xl border space-y-2.5 ${
+                  isDark ? 'bg-zinc-950 border-zinc-800' : 'bg-zinc-50 border-zinc-200'
+                }`}
+              >
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-medium flex items-center gap-2">
+                    <Loader2 className="w-4 h-4 text-emerald-500 animate-spin" />
+                    {progressState.stage}
+                  </span>
+                  <span className="font-mono font-bold text-emerald-500">{progressState.percent}%</span>
+                </div>
+                <div className="w-full h-1.5 rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
+                  <div
+                    className="h-full bg-emerald-500 transition-all duration-150 rounded-full"
+                    style={{ width: `${progressState.percent}%` }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* PRIMARY EXECUTE / RE-COMPRESS BUTTON */}
+            <button
+              type="button"
+              onClick={() => void handleExecuteCompress()}
+              disabled={isCompressing || isValidating}
+              className="w-full py-3 px-6 rounded-xl text-xs sm:text-sm font-semibold bg-red-600 hover:bg-red-700 active:scale-[0.99] text-white flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {isCompressing ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Compressing in Browser...</span>
+                </>
+              ) : (
+                <>
+                  <Zap className="w-4 h-4" />
+                  <span>
+                    {allCompressed
+                      ? items.length > 1
+                        ? `Re-Compress All ${items.length} PDFs`
+                        : 'Re-Compress PDF with Current Settings'
+                      : items.length > 1
+                        ? `Compress All ${items.length} PDFs Now`
+                        : 'Compress PDF Now'}
+                  </span>
+                </>
+              )}
+            </button>
+          </div>
         </div>
       )}
 
       {/* Floating Mobile Sticky Action Bar */}
-      {file && (
+      {items.length > 0 && (
         <MobileStickyBar
-          onDownload={result ? handleDownloadResult : handleExecuteCompress}
-          disabled={isCompressing}
-          isProcessing={isCompressing}
-          statsLabel={result ? formatBytes(result.compressedSize) : file.name}
-          statsSubLabel={result ? `${PRESETS[selectedPreset].title} · ${result.savingsPercentage}% saved` : formatBytes(file.size)}
-          badge={result && result.savingsPercentage > 0 ? `-${result.savingsPercentage}%` : undefined}
-          downloadLabel={result ? `Download (${formatBytes(result.compressedSize)})` : 'Compress PDF'}
+          onDownload={
+            allCompressed
+              ? () => void handleDownloadAllZip()
+              : () => void handleExecuteCompress()
+          }
+          disabled={isCompressing || isZipping}
+          isProcessing={isCompressing || isZipping}
+          statsLabel={
+            allCompressed
+              ? formatBytes(batchTotals.comp)
+              : items.length === 1
+                ? items[0].name
+                : `${items.length} PDFs queued`
+          }
+          statsSubLabel={
+            allCompressed
+              ? `${batchTotals.pct}% smaller total`
+              : formatBytes(batchTotals.orig)
+          }
+          badge={allCompressed && batchTotals.pct > 0 ? `-${batchTotals.pct}%` : undefined}
+          downloadLabel={
+            allCompressed
+              ? items.length > 1
+                ? `Download ZIP (${formatBytes(batchTotals.comp)})`
+                : `Download (${formatBytes(batchTotals.comp)})`
+              : items.length > 1
+                ? `Compress ${items.length} PDFs`
+                : 'Compress PDF'
+          }
         />
       )}
 
-      {/* Comprehensive Educational & Technical Guide Section */}
-      <PdfToolGuideSection toolId="compress-pdf" />
-
-      {/* Built-in PDF Preview & Comparison Modal */}
-      <PdfPreviewModal
-        isOpen={isPreviewOpen}
-        onClose={() => setIsPreviewOpen(false)}
+      {/* Password-Protected PDF 1-by-1 Unlock Modal */}
+      <LockedPdfModal
+        isOpen={Boolean(currentLocked)}
+        fileName={currentLocked?.name || ''}
+        fileSize={currentLocked?.size}
+        queuePosition={1}
+        totalLocked={lockedQueue.length}
         isDark={isDark}
-        title={
-          previewModalMode === 'compare'
-            ? 'Before & After Quality Comparison'
-            : result
-            ? 'Compressed PDF Preview'
-            : 'Original PDF Preview'
-        }
-        file={previewModalMode === 'compare' ? (result?.url || file) : (result?.url || file)}
-        fileName={result ? result.filename : (file?.name || 'Document.pdf')}
-        fileSize={result ? result.compressedSize : (file?.size || 0)}
-        originalFile={file || null}
-        originalFileName={file?.name || 'Original.pdf'}
-        originalFileSize={file?.size || 0}
-        processedFile={result?.url || null}
-        processedFileName={result ? result.filename : 'Compressed.pdf'}
-        processedFileSize={result?.compressedSize || 0}
-        onDownload={result ? handleDownloadResult : undefined}
-        downloadLabel={result ? `Download (${formatBytes(result.compressedSize)})` : undefined}
+        isUnlocking={isUnlocking}
+        errorMessage={unlockError}
+        description="Yeh PDF password-protected hai. Compress karne ke liye password daal kar unlock karein ya is file ko remove karein."
+        onUnlock={handleUnlockCurrent}
+        onRemove={handleRemoveLocked}
+        onRemoveAll={lockedQueue.length > 1 ? handleRemoveAllLocked : undefined}
+        onClose={handleRemoveLocked}
       />
+
+      {/* Built-in PDF Preview & Before/After Comparison Modal */}
+      {activePreviewItem && (
+        <PdfPreviewModal
+          isOpen={isPreviewOpen}
+          onClose={() => setIsPreviewOpen(false)}
+          isDark={isDark}
+          title={
+            previewModalMode === 'compare' && activePreviewItem.result
+              ? 'Before & After Quality Comparison'
+              : activePreviewItem.result
+                ? 'Compressed PDF Preview'
+                : 'Original PDF Preview'
+          }
+          file={activePreviewItem.result?.url || activePreviewItem.file}
+          fileName={activePreviewItem.result?.filename || activePreviewItem.name}
+          fileSize={activePreviewItem.result?.compressedSize ?? activePreviewItem.size}
+          originalFile={activePreviewItem.result ? activePreviewItem.file : null}
+          originalFileName={activePreviewItem.name}
+          originalFileSize={activePreviewItem.size}
+          processedFile={activePreviewItem.result?.url || null}
+          processedFileName={activePreviewItem.result?.filename || 'Compressed.pdf'}
+          processedFileSize={activePreviewItem.result?.compressedSize || 0}
+          onDownload={
+            activePreviewItem.result ? () => handleDownloadSingle(activePreviewItem) : undefined
+          }
+          downloadLabel={
+            activePreviewItem.result
+              ? `Download (${formatBytes(activePreviewItem.result.compressedSize)})`
+              : undefined
+          }
+        />
+      )}
+
+      {/* Educational & Technical Guide */}
+      <PdfToolGuideSection toolId="compress-pdf" />
     </div>
   );
 };

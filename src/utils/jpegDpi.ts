@@ -209,46 +209,62 @@ export async function compressCanvasToPortalSpecs(
   const minBytes = (options.minKb || 0) * 1024;
   const maxBytes = options.maxKb * 1024;
   const targetDpi = options.dpi || 200;
+  // Reserve 24 bytes so appending JFIF APP0 DPI metadata once at the end stays within maxBytes.
+  const searchMaxBytes = Math.max(256, maxBytes - 24);
 
-  let bestBlob: Blob | null = null;
-  let bestQuality = 0.92;
-
-  // Binary search for quality to stay below maxBytes
-  let low = 0.35;
-  let high = 0.98;
-
-  for (let i = 0; i < 7; i++) {
-    const mid = (low + high) / 2;
-    const rawBlob: Blob = await new Promise((resolve) =>
-      canvas.toBlob((b) => resolve(b || new Blob()), 'image/jpeg', mid)
+  const encodeJpeg = (sourceCanvas: HTMLCanvasElement, q: number): Promise<Blob> =>
+    new Promise((resolve) =>
+      sourceCanvas.toBlob((b) => resolve(b || new Blob()), 'image/jpeg', q)
     );
-    const withDpi = await embedJpegDpi(rawBlob, targetDpi);
 
-    if (withDpi.size <= maxBytes) {
-      bestBlob = withDpi;
-      bestQuality = mid;
-      low = mid; // Try for better visual clarity
-    } else {
-      high = mid; // File is too big, decrease quality
+  let bestRawBlob: Blob | null = null;
+  let bestQuality = 0.94;
+
+  // Fast path: small portal photos (e.g. 197x276) often fit under maxBytes at 94% quality on the first pass.
+  const highQualityBlob = await encodeJpeg(canvas, 0.94);
+  if (highQualityBlob.size <= searchMaxBytes) {
+    bestRawBlob = highQualityBlob;
+    bestQuality = 0.94;
+  } else {
+    // Binary search JPEG quality without copying buffers for DPI on every candidate
+    let low = 0.35;
+    let high = 0.92;
+
+    for (let i = 0; i < 6; i++) {
+      const mid = (low + high) / 2;
+      const rawBlob = await encodeJpeg(canvas, mid);
+
+      if (rawBlob.size <= searchMaxBytes) {
+        bestRawBlob = rawBlob;
+        bestQuality = mid;
+        low = mid;
+        if ((searchMaxBytes - rawBlob.size) / searchMaxBytes < 0.05) {
+          break;
+        }
+      } else {
+        high = mid;
+      }
+    }
+
+    // If still too large, force lowest quality floor
+    if (!bestRawBlob || bestRawBlob.size > searchMaxBytes) {
+      bestRawBlob = await encodeJpeg(canvas, 0.25);
+      bestQuality = 0.25;
     }
   }
 
-  // If still too large, force lowest quality
-  if (!bestBlob || bestBlob.size > maxBytes) {
-    const rawBlob: Blob = await new Promise((resolve) =>
-      canvas.toBlob((b) => resolve(b || new Blob()), 'image/jpeg', 0.25)
-    );
-    bestBlob = await embedJpegDpi(rawBlob, targetDpi);
-    bestQuality = 0.25;
-  }
-
-  // Adaptive downscaling: If even at low quality the image exceeds portal maxBytes (e.g. huge source photo for a 20KB or 50KB quota),
-  // dynamically downscale dimensions so the resulting file is guaranteed to be portal compliant!
+  // Adaptive downscaling only when quality floor alone cannot satisfy strict maxBytes
   let currentCanvas: HTMLCanvasElement = canvas;
   let downscalePasses = 0;
-  while (bestBlob && bestBlob.size > maxBytes && downscalePasses < 4 && currentCanvas.width > 80 && currentCanvas.height > 80) {
+  while (
+    bestRawBlob &&
+    bestRawBlob.size > searchMaxBytes &&
+    downscalePasses < 4 &&
+    currentCanvas.width > 80 &&
+    currentCanvas.height > 80
+  ) {
     downscalePasses++;
-    const scaleRatio = Math.sqrt(maxBytes / bestBlob.size) * 0.95;
+    const scaleRatio = Math.sqrt(searchMaxBytes / bestRawBlob.size) * 0.95;
     const newW = Math.max(60, Math.round(currentCanvas.width * scaleRatio));
     const newH = Math.max(60, Math.round(currentCanvas.height * scaleRatio));
     const scaledCanvas = document.createElement('canvas');
@@ -265,10 +281,7 @@ export async function compressCanvasToPortalSpecs(
     }
     currentCanvas = scaledCanvas;
 
-    const rawBlob: Blob = await new Promise((resolve) =>
-      currentCanvas.toBlob((b) => resolve(b || new Blob()), 'image/jpeg', 0.65)
-    );
-    bestBlob = await embedJpegDpi(rawBlob, targetDpi);
+    bestRawBlob = await encodeJpeg(currentCanvas, 0.65);
     bestQuality = 0.65;
   }
 
@@ -277,9 +290,17 @@ export async function compressCanvasToPortalSpecs(
     currentCanvas.height = 0;
   }
 
+  // Embed JFIF DPI metadata once on the winning JPEG blob
+  let bestBlob = await embedJpegDpi(bestRawBlob, targetDpi);
+
+  // Guard against rare cases where metadata insertion pushes a tight fit slightly above maxBytes
+  if (bestBlob.size > maxBytes && bestQuality > 0.25) {
+    const fallbackRaw = await encodeJpeg(canvas, Math.max(0.25, bestQuality - 0.08));
+    bestBlob = await embedJpegDpi(fallbackRaw, targetDpi);
+  }
+
   // If minKb is specified and file is below minimum, pad it safely
   if (minBytes > 0 && bestBlob.size < minBytes) {
-    // Add small buffer so it lands securely above minBytes without exceeding maxBytes
     const safeMax = Math.max(minBytes, maxBytes - 128);
     const targetPaddedBytes = Math.min(safeMax, Math.max(minBytes, minBytes + 1024));
     bestBlob = await padJpegToMinBytes(bestBlob, targetPaddedBytes);

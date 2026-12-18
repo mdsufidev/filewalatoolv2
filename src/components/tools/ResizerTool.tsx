@@ -25,33 +25,26 @@ import {
   Unlink,
   Download,
   RefreshCw,
-  Sparkles,
   UploadCloud,
-  Check,
-  AlertCircle,
-  SlidersHorizontal,
-  Layers,
-  ShieldCheck,
-  Target,
-  Grid,
-  Copy,
-  Share2,
-  FileCheck,
-  Info,
   Loader2,
   Archive,
-  Pencil,
+  Eye,
 } from 'lucide-react';
 import JSZip from 'jszip';
 import { useTheme } from '../../core/themeContext';
+import { useFileTransfer } from '../../core/fileTransferContext';
 import { ImageToolGuideSection } from './image/ImageToolGuideSection';
 import { formatBytes, triggerFileDownload, createSafeObjectURL, revokeSafeObjectURL } from '../../utils/memory';
+import { convertHeicToJpeg } from '../../utils/heicHelper';
+import { embedJpegDpi } from '../../utils/jpegDpi';
 import { CanvasEngine, ImageFormat } from '../../core/engine/CanvasEngine';
 import { copyImageToClipboard, shareFileOrBlob } from '../../utils/clipboardAndShare';
 import { MobileStickyBar } from './common/MobileStickyBar';
 import { WorkbenchHeader } from './common/WorkbenchHeader';
 import { SendToToolBar } from './common/SendToToolBar';
 import { ImageQueueStrip, QueueStripItem } from './common/ImageQueueStrip';
+import { ImageWorkbenchFrame } from './common/ImageWorkbenchFrame';
+import { ImageDropzoneShell } from './common/ImageDropzoneShell';
 
 interface ResizerToolProps {
   onNotify: (title: string, desc?: string, type?: 'success' | 'error' | 'info') => void;
@@ -61,6 +54,7 @@ interface ResizerToolProps {
 
 export interface Preset {
   label: string;
+  shortLabel: string;
   width: number;
   height: number;
   category: 'Social' | 'Display' | 'Govt' | 'Web';
@@ -68,19 +62,33 @@ export interface Preset {
 }
 
 const POPULAR_PRESETS: Preset[] = [
-  { label: 'Instagram Square', width: 1080, height: 1080, category: 'Social', aspectRatioLabel: '1:1' },
-  { label: 'Instagram Story / Reel', width: 1080, height: 1920, category: 'Social', aspectRatioLabel: '9:16' },
-  { label: 'YouTube Thumbnail', width: 1280, height: 720, category: 'Social', aspectRatioLabel: '16:9' },
-  { label: 'Twitter / X Header', width: 1500, height: 500, category: 'Social', aspectRatioLabel: '3:1' },
-  { label: 'Full HD 1080p', width: 1920, height: 1080, category: 'Display', aspectRatioLabel: '16:9' },
-  { label: '4K Ultra HD', width: 3840, height: 2160, category: 'Display', aspectRatioLabel: '16:9' },
-  { label: 'PAN Card Photo (NSDL)', width: 213, height: 213, category: 'Govt', aspectRatioLabel: '1:1' },
-  { label: 'Govt Signature Upload', width: 300, height: 120, category: 'Govt', aspectRatioLabel: '5:2' },
-  { label: 'Website Favicon / Icon', width: 512, height: 512, category: 'Web', aspectRatioLabel: '1:1' },
+  { label: 'Instagram Square', shortLabel: 'IG 1:1', width: 1080, height: 1080, category: 'Social', aspectRatioLabel: '1:1' },
+  { label: 'Instagram Story / Reel', shortLabel: 'IG Story', width: 1080, height: 1920, category: 'Social', aspectRatioLabel: '9:16' },
+  { label: 'YouTube Thumbnail', shortLabel: 'YT Thumb', width: 1280, height: 720, category: 'Social', aspectRatioLabel: '16:9' },
+  { label: 'Twitter / X Header', shortLabel: 'X Banner', width: 1500, height: 500, category: 'Social', aspectRatioLabel: '3:1' },
+  { label: 'Full HD 1080p', shortLabel: 'Full HD', width: 1920, height: 1080, category: 'Display', aspectRatioLabel: '16:9' },
+  { label: '4K Ultra HD', shortLabel: '4K UHD', width: 3840, height: 2160, category: 'Display', aspectRatioLabel: '16:9' },
+  { label: 'PAN Card Photo (NSDL)', shortLabel: 'PAN Photo', width: 213, height: 213, category: 'Govt', aspectRatioLabel: '1:1' },
+  { label: 'Govt Signature Upload', shortLabel: 'Govt Sign', width: 300, height: 120, category: 'Govt', aspectRatioLabel: '5:2' },
+  { label: 'Website Favicon / Icon', shortLabel: 'Favicon', width: 512, height: 512, category: 'Web', aspectRatioLabel: '1:1' },
 ];
 
+type UnitMode = 'pixels' | 'percentage' | 'cm' | 'in';
 type TargetFormatOption = 'original' | 'image/webp' | 'image/jpeg' | 'image/png';
 type FitMode = 'stretch' | 'contain' | 'cover';
+type ContainBgOption = 'transparent' | '#FFFFFF' | '#000000';
+
+function pxToPhysical(px: number, unit: 'cm' | 'in', dpi: number): string {
+  const safeDpi = Math.max(1, dpi);
+  const val = unit === 'cm' ? (px / safeDpi) * 2.54 : px / safeDpi;
+  return Number(val.toFixed(2)).toString();
+}
+
+function physicalToPx(val: number, unit: 'cm' | 'in', dpi: number): number {
+  const safeDpi = Math.max(1, dpi);
+  const px = unit === 'cm' ? (val / 2.54) * safeDpi : val * safeDpi;
+  return Math.min(16000, Math.max(1, Math.round(px)));
+}
 
 interface SourceImageMeta {
   file: File;
@@ -140,6 +148,7 @@ const ResizerGuideAndFaq: React.FC<{ isDark?: boolean }> = () => {
 export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile, initialFiles }) => {
   const { theme } = useTheme();
   const isDark = theme === 'dark';
+  const { setActiveWorkingImage } = useFileTransfer();
 
   // Input Image State
   const [sourceImage, setSourceImage] = useState<SourceImageMeta | null>(null);
@@ -152,12 +161,18 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
   const [width, setWidth] = useState<number>(1920);
   const [height, setHeight] = useState<number>(1080);
   const [lockRatio, setLockRatio] = useState<boolean>(true);
-  const [unitMode, setUnitMode] = useState<'pixels' | 'percentage'>('pixels');
+  const [unitMode, setUnitMode] = useState<UnitMode>('pixels');
+  const [dpi, setDpi] = useState<number>(300);
   const [percentage, setPercentage] = useState<number>(100);
   const [fitMode, setFitMode] = useState<FitMode>('stretch');
+  const [containBg, setContainBg] = useState<ContainBgOption>('transparent');
+  const [noUpscale, setNoUpscale] = useState<boolean>(false);
+  const [showOriginalPreview, setShowOriginalPreview] = useState<boolean>(false);
   const [outputFormat, setOutputFormat] = useState<TargetFormatOption>('original');
   const [quality, setQuality] = useState<number>(90);
   const [customFilename, setCustomFilename] = useState<string>('');
+  const [physicalWidthInput, setPhysicalWidthInput] = useState<string>('');
+  const [physicalHeightInput, setPhysicalHeightInput] = useState<string>('');
 
   // Processing & Live Preview State
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
@@ -174,8 +189,11 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
 
   // Concurrency & race condition guard
   const executionIdRef = useRef<number>(0);
+  const loadIdRef = useRef<number>(0);
+  const hasUserCustomizedSizeRef = useRef<boolean>(false);
   const loadedInitialFileRef = useRef<File | null>(null);
   const loadedInitialFilesRef = useRef<File[] | null>(null);
+  const currentSourceUrlRef = useRef<string | null>(null);
   const lastResizedUrlRef = useRef<string | null>(null);
   const queuePreviewUrlsRef = useRef<Set<string>>(new Set());
 
@@ -221,17 +239,56 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
     };
   }, [revokeAllTrackedUrls]);
 
-  // Handle file loading with instant dimension extraction
+  // Handle file loading with instant dimension extraction, HEIC decode, and race protection
   const validateAndLoadFile = useCallback(
-    async (file: File) => {
+    async (file: File, preferredName?: string, existingLoadId?: number) => {
+      const currentLoadId = existingLoadId ?? ++loadIdRef.current;
       setErrorMessage(null);
-      setUploadingFileMeta({ name: file.name, size: file.size });
+      setUploadingFileMeta({ name: preferredName || file.name, size: file.size });
+
+      const isHeic =
+        file.name.toLowerCase().endsWith('.heic') ||
+        file.name.toLowerCase().endsWith('.heif') ||
+        file.type.includes('heic') ||
+        file.type.includes('heif');
+
+      if (isHeic) {
+        setIsProcessing(true);
+        try {
+          const jpegBlob = await convertHeicToJpeg(file);
+          if (currentLoadId !== loadIdRef.current) return;
+          const convertedPreview = URL.createObjectURL(jpegBlob);
+          queuePreviewUrlsRef.current.add(convertedPreview);
+          setQueue((prev) =>
+            prev.map((it) => {
+              if (it.file !== file) return it;
+              try { URL.revokeObjectURL(it.previewUrl); } catch {}
+              queuePreviewUrlsRef.current.delete(it.previewUrl);
+              return { ...it, previewUrl: convertedPreview };
+            })
+          );
+          const convertedFile = new File(
+            [jpegBlob],
+            file.name.replace(/\.(heic|heif)$/i, '.jpg'),
+            { type: 'image/jpeg' }
+          );
+          await validateAndLoadFile(convertedFile, preferredName, currentLoadId);
+        } catch (err: unknown) {
+          if (currentLoadId !== loadIdRef.current) return;
+          setIsProcessing(false);
+          setUploadingFileMeta(null);
+          const msg = err instanceof Error ? err.message : 'Failed to decode iPhone HEIC photo.';
+          setErrorMessage(msg);
+          onNotify('HEIC Decode Failed', msg, 'error');
+        }
+        return;
+      }
 
       // Validate MIME type
       const validTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/bmp'];
-      if (!validTypes.includes(file.type) && !/\.(jpe?g|png|webp|avif|bmp)$/i.test(file.name)) {
+      if (!validTypes.includes(file.type.toLowerCase()) && !/\.(jpe?g|png|webp|avif|bmp)$/i.test(file.name)) {
         setUploadingFileMeta(null);
-        const msg = 'Invalid file format. Please upload PNG, JPEG, WebP, or AVIF image.';
+        const msg = 'Invalid file format. Please upload JPG, PNG, WebP, AVIF, BMP, or HEIC image.';
         setErrorMessage(msg);
         onNotify('Unsupported File', msg, 'error');
         return;
@@ -248,12 +305,25 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
 
       try {
         setIsProcessing(true);
-        // Yield to the event loop so loading state renders immediately
         await new Promise((resolve) => setTimeout(resolve, 0));
-        revokeAllTrackedUrls();
+        if (currentLoadId !== loadIdRef.current) return;
 
         const img = await CanvasEngine.loadImage(file);
         const previewUrl = img.src.startsWith('blob:') ? img.src : registerObjectUrl(createSafeObjectURL(file));
+
+        if (currentLoadId !== loadIdRef.current) {
+          revokeTrackedUrl(previewUrl);
+          return;
+        }
+
+        if (currentSourceUrlRef.current && currentSourceUrlRef.current !== previewUrl) {
+          revokeTrackedUrl(currentSourceUrlRef.current);
+        }
+        if (lastResizedUrlRef.current) {
+          revokeTrackedUrl(lastResizedUrlRef.current);
+        }
+        currentSourceUrlRef.current = previewUrl;
+        lastResizedUrlRef.current = null;
 
         const originalWidth = img.naturalWidth || img.width || 800;
         const originalHeight = img.naturalHeight || img.height || 600;
@@ -272,42 +342,58 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
         };
 
         setSourceImage(meta);
-        setWidth(originalWidth);
-        setHeight(originalHeight);
-        setPercentage(100);
-        setLockRatio(true);
-        setCustomFilename(file.name.replace(/\.[^/.]+$/, ''));
+        setCustomFilename((preferredName || file.name).replace(/\.[^/.]+$/, ''));
         setResizedResult(null);
+        setShowOriginalPreview(false);
 
-        setTimeout(() => {
-          onNotify(
-            'Image Loaded',
-            `Original: ${originalWidth} × ${originalHeight} px (${formatBytes(file.size)})`,
-            'info'
-          );
-        }, 300);
+        if (!hasUserCustomizedSizeRef.current) {
+          setWidth(originalWidth);
+          setHeight(originalHeight);
+          setPercentage(100);
+          setLockRatio(true);
+          if (unitMode === 'cm' || unitMode === 'in') {
+            setPhysicalWidthInput(pxToPhysical(originalWidth, unitMode, dpi));
+            setPhysicalHeightInput(pxToPhysical(originalHeight, unitMode, dpi));
+          }
+        } else if (unitMode === 'percentage') {
+          const scaledW = Math.max(1, Math.round((originalWidth * percentage) / 100));
+          const scaledH = Math.max(1, Math.round((originalHeight * percentage) / 100));
+          setWidth(scaledW);
+          setHeight(scaledH);
+        } else if (lockRatio && ratio > 0) {
+          const propH = Math.max(1, Math.round(width / ratio));
+          setHeight(propH);
+          if (unitMode === 'cm' || unitMode === 'in') {
+            setPhysicalWidthInput(pxToPhysical(width, unitMode, dpi));
+            setPhysicalHeightInput(pxToPhysical(propH, unitMode, dpi));
+          }
+        }
+
+        setUploadingFileMeta(null);
+        setIsProcessing(false);
       } catch (err: unknown) {
+        if (currentLoadId !== loadIdRef.current) return;
         const msg = err instanceof Error ? err.message : 'Failed to decode image file.';
         setErrorMessage(msg);
         onNotify('Load Error', msg, 'error');
-      } finally {
-        setIsProcessing(false);
         setUploadingFileMeta(null);
+        setIsProcessing(false);
       }
     },
-    [onNotify, registerObjectUrl, revokeAllTrackedUrls]
+    [onNotify, registerObjectUrl, revokeTrackedUrl, unitMode, dpi, percentage, lockRatio, width]
   );
 
   // Enqueue 1 or more files into the unified resizer workspace
   const enqueueFiles = useCallback(
     async (incoming: File[], mode: 'replace' | 'append' = 'append') => {
-      const validTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/bmp'];
+      const validTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/avif', 'image/bmp'];
+      const validExts = /\.(jpe?g|png|webp|avif|bmp|heic|heif)$/i;
       const accepted = incoming.filter(
-        (f) => f && f.size > 0 && (validTypes.includes(f.type) || /\.(jpe?g|png|webp|avif|bmp)$/i.test(f.name))
+        (f) => f && f.size > 0 && (validTypes.includes(f.type.toLowerCase()) || validExts.test(f.name) || f.type.includes('heic') || f.type.includes('heif'))
       );
 
       if (accepted.length === 0) {
-        const msg = 'Invalid file format. Please upload PNG, JPEG, WebP, or AVIF images.';
+        const msg = 'Invalid file format. Please upload JPG, PNG, WebP, AVIF, BMP, or HEIC images.';
         setErrorMessage(msg);
         onNotify('Unsupported File', msg, 'error');
         return;
@@ -331,16 +417,18 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
             queuePreviewUrlsRef.current.delete(u);
           }
         });
+        setActiveWorkingImage([items[0].file]);
         setQueue(items);
         setActiveQueueId(items[0].id);
-        await validateAndLoadFile(items[0].file);
+        await validateAndLoadFile(items[0].file, items[0].name);
       } else {
+        setActiveWorkingImage([items[0].file]);
         setQueue((prev) => [...prev, ...items]);
         setActiveQueueId(items[0].id);
-        await validateAndLoadFile(items[0].file);
+        await validateAndLoadFile(items[0].file, items[0].name);
       }
     },
-    [onNotify, validateAndLoadFile]
+    [onNotify, setActiveWorkingImage, validateAndLoadFile]
   );
 
   // Load initial file(s) if passed from global drop zone or pipeline
@@ -360,7 +448,10 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
     sampleCanvas.width = 1920;
     sampleCanvas.height = 1080;
     const ctx = sampleCanvas.getContext('2d');
-    if (!ctx) return;
+    if (!ctx) {
+      setIsProcessing(false);
+      return;
+    }
 
     // Dark high-tech gradient
     const grad = ctx.createLinearGradient(0, 0, 1920, 1080);
@@ -411,13 +502,16 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
     ctx.fillText('1920 × 1080 Full HD 16:9 Client-Side Benchmark Image', 120, 540);
 
     sampleCanvas.toBlob((blob) => {
-      if (!blob) return;
+      if (!blob) {
+        setIsProcessing(false);
+        return;
+      }
       const file = new File([blob], 'filewala-benchmark-1920x1080.png', { type: 'image/png' });
-      validateAndLoadFile(file);
+      void enqueueFiles([file], 'replace');
     }, 'image/png');
-  }, [validateAndLoadFile]);
+  }, [enqueueFiles]);
 
-  // Global paste support
+  // Global paste support (queued properly)
   useEffect(() => {
     const handlePaste = (e: ClipboardEvent) => {
       const items = e.clipboardData?.items;
@@ -426,7 +520,7 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
         if (items[i].type.startsWith('image/')) {
           const file = items[i].getAsFile();
           if (file) {
-            validateAndLoadFile(file);
+            void enqueueFiles([file], queue.length > 0 ? 'append' : 'replace');
             break;
           }
         }
@@ -434,7 +528,7 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
     };
     window.addEventListener('paste', handlePaste);
     return () => window.removeEventListener('paste', handlePaste);
-  }, [validateAndLoadFile]);
+  }, [enqueueFiles, queue.length]);
 
   // Drag and drop handlers for empty state
   const handleDragOver = (e: React.DragEvent) => {
@@ -484,6 +578,7 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
 
   // Width input change with aspect ratio locking
   const handleWidthChange = (valStr: string) => {
+    hasUserCustomizedSizeRef.current = true;
     const cleanStr = valStr.replace(/[^0-9]/g, '');
     const newWidth = parseInt(cleanStr, 10);
 
@@ -507,6 +602,7 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
 
   // Height input change with aspect ratio locking
   const handleHeightChange = (valStr: string) => {
+    hasUserCustomizedSizeRef.current = true;
     const cleanStr = valStr.replace(/[^0-9]/g, '');
     const newHeight = parseInt(cleanStr, 10);
 
@@ -528,8 +624,71 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
     }
   };
 
+  // Physical unit (cm / in) input handlers synced with live pixels
+  const handlePhysicalWidthChange = (valStr: string) => {
+    if (unitMode !== 'cm' && unitMode !== 'in') return;
+    setPhysicalWidthInput(valStr);
+    const parsed = parseFloat(valStr);
+    if (isNaN(parsed) || parsed <= 0) return;
+
+    hasUserCustomizedSizeRef.current = true;
+    const newPxW = physicalToPx(parsed, unitMode, dpi);
+    setWidth(newPxW);
+
+    if (lockRatio && sourceImage && sourceImage.aspectRatio > 0) {
+      const propH = Math.max(1, Math.round(newPxW / sourceImage.aspectRatio));
+      setHeight(propH);
+      setPhysicalHeightInput(pxToPhysical(propH, unitMode, dpi));
+    }
+    if (sourceImage) {
+      setPercentage(Math.round((newPxW / sourceImage.width) * 100));
+    }
+  };
+
+  const handlePhysicalHeightChange = (valStr: string) => {
+    if (unitMode !== 'cm' && unitMode !== 'in') return;
+    setPhysicalHeightInput(valStr);
+    const parsed = parseFloat(valStr);
+    if (isNaN(parsed) || parsed <= 0) return;
+
+    hasUserCustomizedSizeRef.current = true;
+    const newPxH = physicalToPx(parsed, unitMode, dpi);
+    setHeight(newPxH);
+
+    if (lockRatio && sourceImage && sourceImage.aspectRatio > 0) {
+      const propW = Math.max(1, Math.round(newPxH * sourceImage.aspectRatio));
+      setWidth(propW);
+      setPhysicalWidthInput(pxToPhysical(propW, unitMode, dpi));
+    }
+    if (sourceImage) {
+      setPercentage(Math.round((newPxH / sourceImage.height) * 100));
+    }
+  };
+
+  const switchUnitMode = (nextMode: UnitMode) => {
+    setUnitMode(nextMode);
+    if (nextMode === 'cm' || nextMode === 'in') {
+      setPhysicalWidthInput(pxToPhysical(width || 1, nextMode, dpi));
+      setPhysicalHeightInput(pxToPhysical(height || 1, nextMode, dpi));
+    }
+  };
+
+  const handleDpiChange = (nextDpi: number) => {
+    setDpi(nextDpi);
+    if (unitMode === 'cm' || unitMode === 'in') {
+      const wVal = parseFloat(physicalWidthInput);
+      const hVal = parseFloat(physicalHeightInput);
+      if (!isNaN(wVal) && wVal > 0 && !isNaN(hVal) && hVal > 0) {
+        hasUserCustomizedSizeRef.current = true;
+        setWidth(physicalToPx(wVal, unitMode, nextDpi));
+        setHeight(physicalToPx(hVal, unitMode, nextDpi));
+      }
+    }
+  };
+
   // Percentage slider change
   const handlePercentageChange = (pct: number) => {
+    hasUserCustomizedSizeRef.current = true;
     setPercentage(pct);
     if (sourceImage) {
       const factor = pct / 100;
@@ -542,9 +701,16 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
 
   // Preset button click
   const applyPreset = (preset: Preset) => {
+    hasUserCustomizedSizeRef.current = true;
     setWidth(preset.width);
     setHeight(preset.height);
     setLockRatio(false); // Let preset determine exact target bounds
+    if (unitMode === 'cm' || unitMode === 'in') {
+      setPhysicalWidthInput(pxToPhysical(preset.width, unitMode, dpi));
+      setPhysicalHeightInput(pxToPhysical(preset.height, unitMode, dpi));
+    } else if (unitMode === 'percentage') {
+      setUnitMode('pixels');
+    }
 
     if (sourceImage) {
       setPercentage(Math.round((preset.width / sourceImage.width) * 100));
@@ -562,6 +728,9 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
     if (nextLocked && sourceImage && sourceImage.aspectRatio > 0) {
       const propH = Math.max(1, Math.round(width / sourceImage.aspectRatio));
       setHeight(propH);
+      if (unitMode === 'cm' || unitMode === 'in') {
+        setPhysicalHeightInput(pxToPhysical(propH, unitMode, dpi));
+      }
       onNotify('Aspect Ratio Locked', 'Proportions will be maintained automatically', 'info');
     } else if (!nextLocked) {
       onNotify('Aspect Ratio Unlocked', 'You can now set custom width & height independently', 'info');
@@ -578,13 +747,45 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
     return outputFormat as ImageFormat;
   };
 
-  // Generate suggested filename
-  const getSuggestedFilename = (): string => {
-    if (!sourceImage) return 'resized-image.jpg';
-    const baseName = customFilename.trim() || sourceImage.name.replace(/\.[^/.]+$/, '');
-    const fmt = getEffectiveFormat();
-    const ext = fmt === 'image/png' ? 'png' : fmt === 'image/webp' ? 'webp' : 'jpg';
-    return `${baseName}-${width}x${height}.${ext}`;
+  // Generate suggested filename (respecting customFilename)
+  const getSuggestedFilename = useCallback(
+    (resolvedW?: number, resolvedH?: number, resolvedFmt?: string): string => {
+      if (!sourceImage) return 'resized-image.jpg';
+      const fallbackBase = sourceImage.name.replace(/\.[^/.]+$/, '');
+      const rawCustom = customFilename.trim();
+      const cleanBase = (rawCustom || fallbackBase).replace(/[\\/:*?"<>|]/g, '-');
+      const fmt = resolvedFmt || getEffectiveFormat();
+      const ext = fmt === 'image/png' ? 'png' : fmt === 'image/webp' ? 'webp' : 'jpg';
+      const outW = resolvedW ?? width;
+      const outH = resolvedH ?? height;
+      return rawCustom && rawCustom !== fallbackBase
+        ? `${cleanBase}.${ext}`
+        : `${cleanBase}-${outW}x${outH}.${ext}`;
+    },
+    [sourceImage, customFilename, width, height, outputFormat]
+  );
+
+  // Compute clamped target dimensions when noUpscale is enabled
+  const getClampedDimensions = (
+    targetW: number,
+    targetH: number,
+    origW: number,
+    origH: number,
+    preserveRatio: boolean
+  ): { width: number; height: number } => {
+    if (!noUpscale) return { width: targetW, height: targetH };
+    if (targetW <= origW && targetH <= origH) return { width: targetW, height: targetH };
+    if (preserveRatio || fitMode !== 'stretch') {
+      const scale = Math.min(origW / targetW, origH / targetH, 1);
+      return {
+        width: Math.max(1, Math.round(targetW * scale)),
+        height: Math.max(1, Math.round(targetH * scale)),
+      };
+    }
+    return {
+      width: Math.min(targetW, origW),
+      height: Math.min(targetH, origH),
+    };
   };
 
   // Execute Resize via Client-Side Canvas Engine with race condition guard and memory cleanup
@@ -603,19 +804,33 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
 
     try {
       const fmt = getEffectiveFormat();
-      const blob = await CanvasEngine.resize(sourceImage.imageElement, {
-        width,
-        height,
+      const finalDims = getClampedDimensions(width, height, sourceImage.width, sourceImage.height, lockRatio);
+      const rawBlob = await CanvasEngine.resize(sourceImage.imageElement, {
+        width: finalDims.width,
+        height: finalDims.height,
         maintainAspectRatio: lockRatio,
         fitMode,
         format: fmt,
         quality: quality / 100,
-        backgroundColor: '#FFFFFF',
+        backgroundColor: fitMode === 'contain' ? containBg : 'transparent',
       });
+
+      const blob = fmt === 'image/jpeg' ? await embedJpegDpi(rawBlob, dpi) : rawBlob;
 
       // Discard stale resolves
       if (currentTaskId !== executionIdRef.current) {
         return null;
+      }
+
+      // Compute exact rendered dimensions (in case stretch+lockRatio adjusted aspect)
+      let outW = finalDims.width;
+      let outH = finalDims.height;
+      if (lockRatio && fitMode === 'stretch' && sourceImage.aspectRatio > 0) {
+        if (outW / outH > sourceImage.aspectRatio) {
+          outW = Math.max(1, Math.round(outH * sourceImage.aspectRatio));
+        } else {
+          outH = Math.max(1, Math.round(outW / sourceImage.aspectRatio));
+        }
       }
 
       // Safe memory cleanup: Revoke previous resized URL using ref
@@ -628,15 +843,15 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
       const res: ResizedResult = {
         blob,
         url,
-        width,
-        height,
+        width: outW,
+        height: outH,
         sizeBytes: blob.size,
         format: fmt,
       };
 
       setResizedResult(res);
       if (activeQueueId) {
-        const badge = `${width}×${height}`;
+        const badge = `${outW}×${outH}`;
         setQueue((prev) => prev.map((it) => (it.id === activeQueueId ? { ...it, badgeText: badge } : it)));
       }
       return res;
@@ -656,8 +871,12 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
     height,
     lockRatio,
     fitMode,
+    containBg,
+    noUpscale,
+    dpi,
     outputFormat,
     quality,
+    activeQueueId,
     onNotify,
     registerObjectUrl,
     revokeTrackedUrl
@@ -675,7 +894,7 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
     }, 240);
 
     return () => clearTimeout(timer);
-  }, [width, height, lockRatio, fitMode, outputFormat, quality, sourceImage, executeResize]);
+  }, [width, height, lockRatio, fitMode, containBg, noUpscale, dpi, outputFormat, quality, sourceImage, executeResize]);
 
   // Download Resized Image
   const handleDownload = async () => {
@@ -692,7 +911,7 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
 
     if (!resultToDownload || !sourceImage) return;
 
-    const filename = getSuggestedFilename();
+    const filename = getSuggestedFilename(resultToDownload.width, resultToDownload.height, resultToDownload.format);
     triggerFileDownload(resultToDownload.blob, filename);
     onNotify(
       'Download Started',
@@ -716,11 +935,10 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
     }
   };
 
-  // Share API
+  // Share API (respects edited customFilename)
   const handleShare = async () => {
     if (!resizedResult || !sourceImage) return;
-    const ext = resizedResult.format === 'image/webp' ? 'webp' : resizedResult.format === 'image/png' ? 'png' : 'jpg';
-    const filename = `resized-${sourceImage.name.replace(/\.[^/.]+$/, '')}.${ext}`;
+    const filename = getSuggestedFilename(resizedResult.width, resizedResult.height, resizedResult.format);
     const shared = await shareFileOrBlob({
       blob: resizedResult.blob,
       filename,
@@ -749,43 +967,72 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
 
       for (let i = 0; i < queue.length; i++) {
         const item = queue[i];
-        const img = await CanvasEngine.loadImage(item.file);
+        let workingFile = item.file;
+        const isHeic =
+          workingFile.name.toLowerCase().endsWith('.heic') ||
+          workingFile.name.toLowerCase().endsWith('.heif') ||
+          workingFile.type.includes('heic') ||
+          workingFile.type.includes('heif');
+        if (isHeic) {
+          const jpegBlob = await convertHeicToJpeg(workingFile);
+          workingFile = new File([jpegBlob], workingFile.name.replace(/\.(heic|heif)$/i, '.jpg'), {
+            type: 'image/jpeg',
+          });
+        }
+
+        const img = await CanvasEngine.loadImage(workingFile);
         const origW = img.naturalWidth || 800;
         const origH = img.naturalHeight || 600;
 
-        const targetW =
+        const rawTargetW =
           unitMode === 'percentage' ? Math.max(1, Math.round((origW * percentage) / 100)) : width;
-        const targetH =
+        const rawTargetH =
           unitMode === 'percentage' ? Math.max(1, Math.round((origH * percentage) / 100)) : height;
+        const clamped = getClampedDimensions(rawTargetW, rawTargetH, origW, origH, lockRatio);
+        let finalW = clamped.width;
+        let finalH = clamped.height;
+        if (lockRatio && fitMode === 'stretch' && origH > 0) {
+          const itemRatio = origW / origH;
+          if (finalW / finalH > itemRatio) {
+            finalW = Math.max(1, Math.round(finalH * itemRatio));
+          } else {
+            finalH = Math.max(1, Math.round(finalW / itemRatio));
+          }
+        }
 
         let resolvedFmt: ImageFormat;
         if (outputFormat === 'original') {
           resolvedFmt =
-            item.file.type === 'image/png'
+            workingFile.type === 'image/png'
               ? 'image/png'
-              : item.file.type === 'image/webp'
+              : workingFile.type === 'image/webp'
                 ? 'image/webp'
                 : 'image/jpeg';
         } else {
           resolvedFmt = outputFormat as ImageFormat;
         }
 
-        const blob = await CanvasEngine.resize(img, {
-          width: targetW,
-          height: targetH,
+        const rawBlob = await CanvasEngine.resize(img, {
+          width: finalW,
+          height: finalH,
           maintainAspectRatio: lockRatio,
           fitMode,
           format: resolvedFmt,
           quality: quality / 100,
-          backgroundColor: '#FFFFFF',
+          backgroundColor: fitMode === 'contain' ? containBg : 'transparent',
         });
+        const blob = resolvedFmt === 'image/jpeg' ? await embedJpegDpi(rawBlob, dpi) : rawBlob;
 
         const ext = resolvedFmt === 'image/png' ? 'png' : resolvedFmt === 'image/webp' ? 'webp' : 'jpg';
-        const baseName = item.file.name.replace(/\.[^/.]+$/, '');
-        let outName = `${baseName}-${targetW}x${targetH}.${ext}`;
+        const origBase = item.file.name.replace(/\.[^/.]+$/, '').replace(/[\\/:*?"<>|]/g, '-');
+        const editedBase = item.name.replace(/\.[^/.]+$/, '').replace(/[\\/:*?"<>|]/g, '-');
+        const cleanBase = editedBase || origBase || 'image';
+        const isRenamed = editedBase.length > 0 && editedBase !== origBase;
+        const stem = isRenamed ? cleanBase : `${cleanBase}-${finalW}x${finalH}`;
+        let outName = `${stem}.${ext}`;
         let dup = 2;
         while (usedNames.has(outName)) {
-          outName = `${baseName}-${targetW}x${targetH}-${dup++}.${ext}`;
+          outName = `${stem}-${dup++}.${ext}`;
         }
         usedNames.add(outName);
         zip.file(outName, blob);
@@ -801,11 +1048,16 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
       setIsZipping(false);
       setZipProgress(null);
     }
-  }, [queue, isZipping, width, height, unitMode, percentage, outputFormat, lockRatio, fitMode, quality, onNotify]);
+  }, [queue, isZipping, width, height, unitMode, percentage, noUpscale, containBg, dpi, outputFormat, lockRatio, fitMode, quality, onNotify]);
 
   // Reset to initial state
   const handleReset = useCallback(() => {
+    ++loadIdRef.current;
+    ++executionIdRef.current;
+    hasUserCustomizedSizeRef.current = false;
+    setActiveWorkingImage(null);
     revokeAllTrackedUrls();
+    currentSourceUrlRef.current = null;
     lastResizedUrlRef.current = null;
     loadedInitialFileRef.current = null;
     loadedInitialFilesRef.current = null;
@@ -818,18 +1070,22 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
     setQueue([]);
     setActiveQueueId(null);
     setSourceImage(null);
+    setCustomFilename('');
     setResizedResult(null);
     setErrorMessage(null);
+    setUploadingFileMeta(null);
+    setIsProcessing(false);
+    setShowOriginalPreview(false);
     if (fileInputRef.current) fileInputRef.current.value = '';
     if (workspaceFileInputRef.current) workspaceFileInputRef.current.value = '';
-  }, [revokeAllTrackedUrls]);
+  }, [revokeAllTrackedUrls, setActiveWorkingImage]);
 
   const handleSelectQueueItem = useCallback(
     async (id: string) => {
       const target = queue.find((it) => it.id === id);
       if (!target || id === activeQueueId) return;
       setActiveQueueId(id);
-      await validateAndLoadFile(target.file);
+      await validateAndLoadFile(target.file, target.name);
     },
     [queue, activeQueueId, validateAndLoadFile]
   );
@@ -850,7 +1106,7 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
       if (id === activeQueueId) {
         const nextActive = remaining[0];
         setActiveQueueId(nextActive.id);
-        await validateAndLoadFile(nextActive.file);
+        await validateAndLoadFile(nextActive.file, nextActive.name);
       }
     },
     [queue, activeQueueId, handleReset, validateAndLoadFile]
@@ -887,98 +1143,20 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
   ------------------------------------------------------------- */
   if (!sourceImage) {
     return (
-      <div className="w-full max-w-6xl mx-auto space-y-3 sm:space-y-3.5 animate-in fade-in duration-300 select-none">
-        {/* Clean, Focused Header */}
-        <div className="text-center max-w-lg mx-auto">
-          <span className="sr-only">100% Client-Side Engine · Zero Uploads</span>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
-            Image Resizer
-          </h1>
-          <p className="sr-only">
-            Scale and resize images by exact pixel dimensions or percentage with aspect ratio lock.
-          </p>
-        </div>
-
-        {/* Error notification if any */}
-        {errorMessage && (
-          <div className="max-w-[700px] mx-auto p-2.5 rounded-lg border border-rose-500/30 bg-rose-500/10 text-rose-500 text-xs flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0" />
-            <span>{errorMessage}</span>
-          </div>
-        )}
-
-        {/* Minimalist 2D Flat Dropzone (Sized 1:1 to Canvas Workspace: 700px × 280px) */}
-        <div className="w-full max-w-[700px] mx-auto">
-          <div
-            onDragOver={handleDragOver}
-            onDragLeave={handleDragLeave}
-            onDrop={handleDrop}
-            onClick={() => fileInputRef.current?.click()}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                fileInputRef.current?.click();
-              }
-            }}
-            aria-label="Upload image to resize"
-            className={`relative group border border-dashed rounded-xl h-[240px] sm:h-[260px] lg:h-[280px] flex flex-col items-center justify-center p-5 text-center cursor-pointer transition-all duration-150 select-none outline-none ${
-              isDragOver
-                ? isDark
-                  ? 'border-blue-500 bg-blue-500/10'
-                  : 'border-blue-500 bg-blue-50/60'
-                : isDark
-                  ? 'border-zinc-800 bg-zinc-900/60 hover:border-zinc-700 hover:bg-zinc-900 shadow-xs'
-                  : 'border-zinc-300 bg-white hover:border-zinc-400 hover:bg-zinc-50/60 shadow-xs'
-            }`}
-          >
-            <input
-              ref={fileInputRef}
-              type="file"
-              multiple
-              accept="image/jpeg,image/png,image/webp,image/avif,image/bmp"
-              className="hidden"
-              onClick={(e) => {
-                (e.target as HTMLInputElement).value = '';
-              }}
-              onChange={(e) => {
-                if (e.target.files && e.target.files.length > 0) {
-                  void enqueueFiles(Array.from(e.target.files), 'replace');
-                }
-              }}
-            />
-
-            {uploadingFileMeta || isProcessing ? (
-              <div className="flex flex-col items-center justify-center space-y-2.5 max-w-sm animate-in fade-in duration-150">
-                <Loader2 className="w-6 h-6 animate-spin text-zinc-500 dark:text-zinc-400" />
-                {uploadingFileMeta?.name && (
-                  <p className="text-xs font-medium truncate max-w-[260px] text-zinc-600 dark:text-zinc-400">
-                    {uploadingFileMeta.name}
-                  </p>
-                )}
-              </div>
-            ) : (
-              <div className="flex flex-col items-center justify-center space-y-2.5 max-w-sm">
-                <div className="w-10 h-10 rounded-xl bg-zinc-100 dark:bg-zinc-850 text-zinc-600 dark:text-zinc-300 flex items-center justify-center shrink-0 transition-transform duration-200 ease-out group-hover:scale-110 border border-zinc-200/60 dark:border-zinc-800">
-                  <UploadCloud className="w-5 h-5 stroke-[2]" />
-                </div>
-
-                <div className="space-y-0.5">
-                  <h3 className="text-sm sm:text-base font-semibold text-zinc-900 dark:text-zinc-100">
-                    Drop an image here or browse
-                  </h3>
-                  <p className="sr-only">
-                    Supports PNG, JPEG, WebP, AVIF · Press Ctrl+V to paste · Max 50MB · Direct RAM Processing
-                  </p>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Detailed Reference, Format Matrix, Presets Guide & FAQ */}
+      <ImageDropzoneShell
+        title="Image Resizer"
+        srSubtitle="Scale and resize images by exact pixel dimensions or percentage with aspect ratio lock."
+        ariaLabel="Upload image to resize"
+        accept="image/jpeg,image/png,image/webp,image/avif,image/bmp,.heic,.heif"
+        multiple
+        isDark={isDark}
+        isBusy={Boolean(uploadingFileMeta || isProcessing)}
+        busyFilename={uploadingFileMeta?.name}
+        errorMessage={errorMessage}
+        onFilesSelected={(files) => void enqueueFiles(files, 'replace')}
+      >
         <ResizerGuideAndFaq isDark={isDark} />
-      </div>
+      </ImageDropzoneShell>
     );
   }
 
@@ -997,7 +1175,7 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
         ref={workspaceFileInputRef}
         type="file"
         multiple
-        accept="image/jpeg,image/png,image/webp,image/avif,image/bmp"
+        accept="image/jpeg,image/png,image/webp,image/avif,image/bmp,.heic,.heif"
         className="hidden"
         onClick={(e) => {
           (e.target as HTMLInputElement).value = '';
@@ -1037,220 +1215,134 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
         onSelect={handleSelectQueueItem}
         onRemove={handleRemoveQueueItem}
         onAddFiles={(files) => void enqueueFiles(files, 'append')}
-        accept="image/jpeg,image/png,image/webp,image/avif,image/bmp"
+        accept="image/jpeg,image/png,image/webp,image/avif,image/bmp,.heic,.heif"
         isDark={isDark}
       />
 
-      {/* Main Grid: Fixed-Height Canvas & Fixed-Height Tool Bar */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4 items-start">
-        {/* LEFT COLUMN: Real-Time Preview Card */}
-        <div className="lg:col-span-7 xl:col-span-8 flex flex-col">
-          <div
-            className={`border rounded-2xl p-3 sm:p-3.5 flex flex-col gap-2.5 lg:h-[550px] transition-colors relative overflow-hidden ${
-              isDark
-                ? 'bg-zinc-900/90 border-zinc-800 shadow-xs'
-                : 'bg-white border-zinc-200 shadow-xs'
+      {/* Main Grid: Unified lg:h-[550px] Canvas & Tool Bar */}
+      <ImageWorkbenchFrame
+        isDark={isDark}
+        thumbnailSrc={sourceImage.previewUrl}
+        filename={customFilename}
+        onFilenameChange={(nextBase) => {
+          setCustomFilename(nextBase);
+          if (activeQueueId) {
+            const origExt = sourceImage.name.match(/\.[^/.]+$/)?.[0] || '.jpg';
+            const clean = nextBase.trim() || sourceImage.name.replace(/\.[^/.]+$/, '');
+            setQueue((prev) =>
+              prev.map((it) => (it.id === activeQueueId ? { ...it, name: `${clean}${origExt}` } : it))
+            );
+          }
+        }}
+        metaText={
+          <>
+            <span>{sourceImage.width} × {sourceImage.height} px</span>
+            <span>·</span>
+            <span className="font-semibold">{formatBytes(sourceImage.sizeBytes)}</span>
+          </>
+        }
+        canvasContent={
+          <>
+            {isProcessing && (
+              <div className="absolute top-2.5 right-2.5 z-20 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-zinc-900/80 text-zinc-100 backdrop-blur-xs pointer-events-none">
+                <Loader2 className="w-3 h-3 animate-spin text-red-400" />
+                <span>Updating...</span>
+              </div>
+            )}
+
+            {!noUpscale && (width > sourceImage.width || height > sourceImage.height) && (
+              <div className="absolute top-2.5 left-2.5 z-20 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/90 text-zinc-950 pointer-events-none shadow-2xs">
+                <span>Upscaling ({Math.round(Math.max(width / sourceImage.width, height / sourceImage.height) * 100)}%)</span>
+              </div>
+            )}
+
+            <img
+              src={showOriginalPreview || !resizedResult ? sourceImage.previewUrl : resizedResult.url}
+              alt={showOriginalPreview ? 'Original preview' : 'Resized preview'}
+              draggable={false}
+              className="max-h-[280px] sm:max-h-[360px] lg:max-h-[410px] max-w-full object-contain select-none"
+            />
+          </>
+        }
+        footerLeft={
+          <button
+            type="button"
+            disabled={!resizedResult}
+            onClick={() => setShowOriginalPreview((prev) => !prev)}
+            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium transition-colors cursor-pointer disabled:opacity-40 ${
+              showOriginalPreview
+                ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                : isDark
+                  ? 'bg-zinc-800 text-zinc-300 hover:text-white'
+                  : 'bg-zinc-100 text-zinc-700 hover:text-zinc-900'
             }`}
           >
-            {/* Header bar inside left card with editable filename */}
-            <div className="flex items-center justify-between gap-3 px-0.5 shrink-0">
-              <div className="flex items-center gap-2 min-w-0 flex-1">
-                <div
-                  className={`w-7 h-7 rounded-lg overflow-hidden shrink-0 flex items-center justify-center border ${
-                    isDark ? 'bg-zinc-850 border-zinc-800 text-zinc-400' : 'bg-zinc-100 border-zinc-200 text-zinc-600'
-                  }`}
-                >
-                  <img
-                    src={sourceImage.previewUrl}
-                    alt="Thumbnail"
-                    className="w-full h-full object-cover select-none"
-                  />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1 max-w-xs sm:max-w-sm">
-                    <input
-                      type="text"
-                      value={customFilename}
-                      onChange={(e) => {
-                        const nextBase = e.target.value;
-                        setCustomFilename(nextBase);
-                        if (activeQueueId) {
-                          const origExt = sourceImage.name.match(/\.[^/.]+$/)?.[0] || '.jpg';
-                          const clean = nextBase.trim() || sourceImage.name.replace(/\.[^/.]+$/, '');
-                          setQueue((prev) =>
-                            prev.map((it) => (it.id === activeQueueId ? { ...it, name: `${clean}${origExt}` } : it))
-                          );
-                        }
-                      }}
-                      aria-label="Output picture filename"
-                      placeholder="Image name"
-                      className={`w-full min-w-0 px-1.5 py-0.5 rounded-md text-xs font-semibold border transition-colors focus:outline-none ${
-                        isDark
-                          ? 'bg-transparent border-transparent hover:border-zinc-700 focus:border-red-500 focus:bg-zinc-950 text-zinc-100'
-                          : 'bg-transparent border-transparent hover:border-zinc-300 focus:border-red-500 focus:bg-zinc-50 text-zinc-900'
-                      }`}
-                    />
-                    <Pencil className="w-3 h-3 text-zinc-400 shrink-0 pointer-events-none" />
-                  </div>
-                  <div className={`flex items-center gap-1 px-1.5 text-[10px] font-mono ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>
-                    <span>{sourceImage.width}×{sourceImage.height}</span>
-                    <span>·</span>
-                    <span className="font-semibold">{formatBytes(sourceImage.sizeBytes)}</span>
-                  </div>
-                </div>
+            <Eye className="w-3 h-3" />
+            <span>{showOriginalPreview ? 'Showing Original' : 'Compare Original'}</span>
+          </button>
+        }
+        onCopy={handleCopyToClipboard}
+        isCopied={isCopied}
+        copyDisabled={!resizedResult}
+        onShare={handleShare}
+        shareDisabled={!resizedResult}
+        rightSummaryCard={
+          <>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-baseline gap-1.5 min-w-0 font-mono text-xs tabular-nums">
+                <span className="text-zinc-500 dark:text-zinc-400">
+                  {sourceImage.width}×{sourceImage.height}
+                </span>
+                <span className="text-zinc-400">→</span>
+                <span className={`font-bold text-sm ${resizedResult ? 'text-emerald-600 dark:text-emerald-400' : isDark ? 'text-white' : 'text-zinc-950'}`}>
+                  {resizedResult ? `${resizedResult.width}×${resizedResult.height}` : `${width}×${height}`}
+                </span>
               </div>
+              <span className="px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 shrink-0">
+                {resizedResult ? formatBytes(resizedResult.sizeBytes) : '...'} · {getEffectiveFormat().replace('image/', '').toUpperCase()}
+              </span>
             </div>
-
-            {/* Strictly Fixed Canvas Area */}
-            <div
-              className="relative rounded-xl overflow-hidden bg-zinc-100/70 dark:bg-zinc-950/70 h-[260px] sm:h-[320px] lg:h-[378px] shrink-0 flex items-center justify-center border border-zinc-200/80 dark:border-zinc-800/80"
-              style={{
-                backgroundImage: isDark
-                  ? 'radial-gradient(circle, rgba(255,255,255,0.06) 1px, transparent 1px)'
-                  : 'radial-gradient(circle, rgba(0,0,0,0.07) 1px, transparent 1px)',
-                backgroundSize: '16px 16px',
-              }}
-            >
-              {isProcessing && (
-                <div className="absolute top-2.5 right-2.5 z-20 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-zinc-900/80 text-zinc-100 backdrop-blur-xs pointer-events-none">
-                  <Loader2 className="w-3 h-3 animate-spin text-red-400" />
-                  <span>Updating...</span>
-                </div>
-              )}
-
-              <img
-                src={resizedResult ? resizedResult.url : sourceImage.previewUrl}
-                alt="Output preview"
-                draggable={false}
-                className="max-h-[240px] sm:max-h-[300px] lg:max-h-[358px] max-w-full object-contain select-none"
-              />
+            <div className="flex items-center justify-between text-[10px] font-mono text-zinc-500 dark:text-zinc-400">
+              <span>Ratio: {getAspectRatioLabel(resizedResult?.width ?? width, resizedResult?.height ?? height)}</span>
+              <span>Orig: {formatBytes(sourceImage.sizeBytes)}</span>
             </div>
-
-            {/* Quick Action footer inside left card */}
-            <div className="flex items-center justify-end text-xs text-zinc-500 px-0.5 pt-0.5 gap-2 shrink-0">
-              <span className="sr-only">Processed locally in browser</span>
-
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={handleCopyToClipboard}
-                  disabled={!resizedResult}
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-50 ${
-                    isDark
-                      ? 'bg-zinc-800 text-zinc-300 hover:text-white hover:bg-zinc-750'
-                      : 'bg-zinc-100 text-zinc-700 hover:text-zinc-900 hover:bg-zinc-200'
-                  }`}
-                >
-                  <Copy className="w-3 h-3 text-zinc-500" />
-                  <span>{isCopied ? 'Copied' : 'Copy'}</span>
-                </button>
-
-                {typeof navigator !== 'undefined' && 'share' in navigator && (
-                  <button
-                    type="button"
-                    onClick={handleShare}
-                    disabled={!resizedResult}
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-50 ${
-                      isDark
-                        ? 'bg-zinc-800 text-zinc-300 hover:text-white hover:bg-zinc-750'
-                        : 'bg-zinc-100 text-zinc-700 hover:text-zinc-900 hover:bg-zinc-200'
-                    }`}
-                  >
-                    <Share2 className="w-3 h-3 text-zinc-500" />
-                    <span>Share</span>
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* Metrics Breakdown Bar */}
-            <div
-              className={`grid grid-cols-4 gap-2 p-2 rounded-lg text-xs shrink-0 ${
-                isDark ? 'bg-zinc-800/60' : 'bg-zinc-100/80'
-              }`}
-            >
-              <div>
-                <span className={`block text-[10px] ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>
-                  Target Res
-                </span>
-                <span className={`font-mono font-bold text-[11px] truncate block ${isDark ? 'text-zinc-100' : 'text-zinc-900'}`}>
-                  {width}×{height}
-                </span>
-              </div>
-              <div>
-                <span className={`block text-[10px] ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>
-                  Aspect Ratio
-                </span>
-                <span className={`font-mono text-[11px] truncate block ${isDark ? 'text-zinc-200' : 'text-zinc-800'}`}>
-                  {getAspectRatioLabel(width, height)}
-                </span>
-              </div>
-              <div>
-                <span className={`block text-[10px] ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>
-                  Format
-                </span>
-                <span className="font-semibold text-[11px] uppercase text-red-500 dark:text-red-400 block truncate">
-                  {getEffectiveFormat().replace('image/', '')}
-                </span>
-              </div>
-              <div>
-                <span className={`block text-[10px] ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>
-                  Estimated Size
-                </span>
-                <span className={`font-mono font-bold text-[11px] block truncate ${resizedResult ? 'text-emerald-500' : isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
-                  {resizedResult ? formatBytes(resizedResult.sizeBytes) : '—'}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* RIGHT COLUMN: Fixed-Height Controls & CTA */}
-        <div className="lg:col-span-5 xl:col-span-4 flex flex-col lg:h-[550px]">
-          <div
-            className={`p-3 sm:p-3.5 rounded-2xl border flex flex-col justify-between flex-1 min-h-0 space-y-2.5 transition-colors ${
-              isDark ? 'bg-zinc-900/90 border-zinc-800 shadow-xs' : 'bg-white border-zinc-200 shadow-xs'
-            }`}
-          >
-            <div className="space-y-2.5 overflow-y-auto pr-0.5">
+          </>
+        }
+        rightControls={
+          <>
             {/* Header + Mode Switcher */}
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <h3 className={`text-xs font-semibold ${isDark ? 'text-zinc-200' : 'text-zinc-800'}`}>
-                Controls
+                Resize
               </h3>
 
-              {/* Mode Switcher */}
+              {/* Unit Mode Switcher (px / % / cm / in) */}
               <div className={`inline-flex p-0.5 rounded-md text-[11px] ${isDark ? 'bg-zinc-800' : 'bg-zinc-100'}`}>
-                <button
-                  type="button"
-                  onClick={() => setUnitMode('pixels')}
-                  className={`px-2.5 py-0.5 rounded text-[11px] font-medium transition-colors cursor-pointer ${
-                    unitMode === 'pixels'
-                      ? isDark
-                        ? 'bg-zinc-700 text-white shadow-xs font-semibold'
-                        : 'bg-white text-zinc-900 shadow-xs font-semibold'
-                      : isDark
-                        ? 'text-zinc-400 hover:text-white'
-                        : 'text-zinc-600 hover:text-zinc-900'
-                  }`}
-                >
-                  Pixels
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setUnitMode('percentage')}
-                  className={`px-2.5 py-0.5 rounded text-[11px] font-medium transition-colors cursor-pointer ${
-                    unitMode === 'percentage'
-                      ? isDark
-                        ? 'bg-zinc-700 text-white shadow-xs font-semibold'
-                        : 'bg-white text-zinc-900 shadow-xs font-semibold'
-                      : isDark
-                        ? 'text-zinc-400 hover:text-white'
-                        : 'text-zinc-600 hover:text-zinc-900'
-                  }`}
-                >
-                  Scale %
-                </button>
+                {(
+                  [
+                    { id: 'pixels', label: 'px' },
+                    { id: 'percentage', label: '%' },
+                    { id: 'cm', label: 'cm' },
+                    { id: 'in', label: 'in' },
+                  ] as const
+                ).map((u) => (
+                  <button
+                    key={u.id}
+                    type="button"
+                    onClick={() => switchUnitMode(u.id)}
+                    className={`px-2 py-0.5 rounded text-[11px] font-medium transition-colors cursor-pointer ${
+                      unitMode === u.id
+                        ? isDark
+                          ? 'bg-zinc-700 text-white shadow-xs font-semibold'
+                          : 'bg-white text-zinc-900 shadow-xs font-semibold'
+                        : isDark
+                          ? 'text-zinc-400 hover:text-white'
+                          : 'text-zinc-600 hover:text-zinc-900'
+                    }`}
+                  >
+                    {u.label}
+                  </button>
+                ))}
               </div>
             </div>
 
@@ -1264,6 +1356,7 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
                       type="text"
                       inputMode="numeric"
                       pattern="[0-9]*"
+                      aria-label="Target width in pixels"
                       value={width || ''}
                       onChange={(e) => handleWidthChange(e.target.value)}
                       placeholder="Width"
@@ -1280,6 +1373,7 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
                     type="button"
                     onClick={handleToggleLockRatio}
                     title={lockRatio ? 'Ratio locked' : 'Ratio unlocked'}
+                    aria-label={lockRatio ? 'Unlock aspect ratio' : 'Lock aspect ratio'}
                     className={`p-1.5 rounded-md border transition-colors cursor-pointer shrink-0 ${
                       lockRatio
                         ? 'bg-zinc-900 text-white border-zinc-900 dark:bg-zinc-100 dark:text-zinc-900 dark:border-zinc-100'
@@ -1296,6 +1390,7 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
                       type="text"
                       inputMode="numeric"
                       pattern="[0-9]*"
+                      aria-label="Target height in pixels"
                       value={height || ''}
                       onChange={(e) => handleHeightChange(e.target.value)}
                       placeholder="Height"
@@ -1309,24 +1404,105 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
                   </div>
                 </div>
 
-                {/* Quick Presets */}
+                {/* Quick Presets with clear labels + pixel dimensions */}
                 <div className="grid grid-cols-3 gap-1">
                   {POPULAR_PRESETS.slice(0, 6).map((p) => (
                     <button
                       key={p.label}
                       type="button"
+                      title={`${p.label} (${p.width}×${p.height} px)`}
                       onClick={() => applyPreset(p)}
-                      className={`text-[10px] py-1 px-1 rounded-md font-medium text-center transition-colors cursor-pointer truncate ${
+                      className={`py-1 px-1 rounded-md text-center transition-colors cursor-pointer leading-tight ${
                         width === p.width && height === p.height
-                          ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 font-semibold'
+                          ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
                           : isDark
                             ? 'bg-zinc-800 text-zinc-300 hover:text-white'
                             : 'bg-zinc-100 text-zinc-700 hover:text-zinc-950'
                       }`}
                     >
-                      {p.width}×{p.height}
+                      <span className="block text-[10px] font-semibold truncate">{p.shortLabel}</span>
+                      <span className="block text-[9px] font-mono opacity-75">{p.width}×{p.height}</span>
                     </button>
                   ))}
+                </div>
+              </div>
+            ) : unitMode === 'cm' || unitMode === 'in' ? (
+              <div className="space-y-2 pt-0.5">
+                <div className="flex items-center gap-1.5">
+                  <div className="flex-1 relative">
+                    <input
+                      type="number"
+                      step="0.1"
+                      min="0.1"
+                      aria-label={`Target width in ${unitMode}`}
+                      value={physicalWidthInput}
+                      onChange={(e) => handlePhysicalWidthChange(e.target.value)}
+                      className={`w-full px-2 py-1 pr-7 text-xs font-mono rounded-md border focus:outline-none focus:ring-1 focus:ring-red-500 ${
+                        isDark ? 'bg-zinc-850 border-zinc-750 text-white' : 'bg-zinc-50 border-zinc-200 text-zinc-900'
+                      }`}
+                    />
+                    <span className={`absolute right-1.5 top-1/2 -translate-y-1/2 text-[9px] font-mono pointer-events-none ${isDark ? 'text-zinc-500' : 'text-zinc-400'}`}>
+                      {unitMode}
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleToggleLockRatio}
+                    title={lockRatio ? 'Ratio locked' : 'Ratio unlocked'}
+                    aria-label={lockRatio ? 'Unlock aspect ratio' : 'Lock aspect ratio'}
+                    className={`p-1.5 rounded-md border transition-colors cursor-pointer shrink-0 ${
+                      lockRatio
+                        ? 'bg-zinc-900 text-white border-zinc-900 dark:bg-zinc-100 dark:text-zinc-900 dark:border-zinc-100'
+                        : isDark
+                          ? 'bg-zinc-800 text-zinc-400 border-zinc-700'
+                          : 'bg-zinc-100 text-zinc-500 border-zinc-200'
+                    }`}
+                  >
+                    {lockRatio ? <LinkIcon className="w-3.5 h-3.5" /> : <Unlink className="w-3.5 h-3.5" />}
+                  </button>
+
+                  <div className="flex-1 relative">
+                    <input
+                      type="number"
+                      step="0.1"
+                      min="0.1"
+                      aria-label={`Target height in ${unitMode}`}
+                      value={physicalHeightInput}
+                      onChange={(e) => handlePhysicalHeightChange(e.target.value)}
+                      className={`w-full px-2 py-1 pr-7 text-xs font-mono rounded-md border focus:outline-none focus:ring-1 focus:ring-red-500 ${
+                        isDark ? 'bg-zinc-850 border-zinc-750 text-white' : 'bg-zinc-50 border-zinc-200 text-zinc-900'
+                      }`}
+                    />
+                    <span className={`absolute right-1.5 top-1/2 -translate-y-1/2 text-[9px] font-mono pointer-events-none ${isDark ? 'text-zinc-500' : 'text-zinc-400'}`}>
+                      {unitMode}
+                    </span>
+                  </div>
+                </div>
+
+                {/* DPI selector synced to physical dimensions */}
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className={`text-[10px] font-medium ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
+                    DPI ({width}×{height} px)
+                  </span>
+                  <div className="grid grid-cols-4 gap-1">
+                    {[96, 150, 200, 300].map((d) => (
+                      <button
+                        key={d}
+                        type="button"
+                        onClick={() => handleDpiChange(d)}
+                        className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold cursor-pointer transition-colors ${
+                          dpi === d
+                            ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                            : isDark
+                              ? 'bg-zinc-800 text-zinc-400 hover:text-white'
+                              : 'bg-zinc-100 text-zinc-600 hover:text-zinc-900'
+                        }`}
+                      >
+                        {d}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
             ) : (
@@ -1372,9 +1548,52 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
               </div>
             )}
 
-            {/* Fit mode (if ratio unlocked) */}
+            {/* Compact No-Upscale Guard + Fit Mode (when ratio unlocked) */}
+            <div className="flex items-center justify-between gap-2 pt-1 border-t border-zinc-100 dark:border-zinc-800/80">
+              <button
+                type="button"
+                onClick={() => setNoUpscale((prev) => !prev)}
+                className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-[10px] font-semibold transition-colors cursor-pointer ${
+                  noUpscale
+                    ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                    : isDark
+                      ? 'bg-zinc-800 text-zinc-400 hover:text-white'
+                      : 'bg-zinc-100 text-zinc-600 hover:text-zinc-900'
+                }`}
+              >
+                <span>{noUpscale ? 'No Enlarge: ON' : 'No Enlarge: OFF'}</span>
+              </button>
+
+              {!lockRatio && fitMode === 'contain' && (
+                <div className="flex items-center gap-1">
+                  {(
+                    [
+                      { id: 'transparent', label: 'Clear' },
+                      { id: '#FFFFFF', label: 'White' },
+                      { id: '#000000', label: 'Black' },
+                    ] as const
+                  ).map((bg) => (
+                    <button
+                      key={bg.id}
+                      type="button"
+                      onClick={() => setContainBg(bg.id)}
+                      className={`px-1.5 py-0.5 rounded text-[10px] font-medium cursor-pointer transition-colors ${
+                        containBg === bg.id
+                          ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                          : isDark
+                            ? 'bg-zinc-800 text-zinc-400'
+                            : 'bg-zinc-100 text-zinc-600'
+                      }`}
+                    >
+                      {bg.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
             {!lockRatio && (
-              <div className="space-y-1 pt-1.5 border-t border-zinc-100 dark:border-zinc-800/80">
+              <div className="space-y-1">
                 <div className="grid grid-cols-3 gap-1 text-[10px]">
                   {(['stretch', 'contain', 'cover'] as const).map((mode) => (
                     <button
@@ -1450,10 +1669,10 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
                 />
               </div>
             )}
-            </div>
-
-            {/* Primary Action: Download Resized OR Batch ZIP + Tool Pipeline */}
-            <div className="pt-2 space-y-2 shrink-0">
+            </>
+        }
+        rightActions={
+          <>
               {queue.length > 1 ? (
                 <>
                   <button
@@ -1490,8 +1709,7 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
                   >
                     <Download className="w-3.5 h-3.5" />
                     <span>
-                      Save Current Only ({width}×{height}
-                      {resizedResult ? ` · ${formatBytes(resizedResult.sizeBytes)}` : ''})
+                      Save Current Only ({resizedResult ? `${resizedResult.width}×${resizedResult.height} · ${formatBytes(resizedResult.sizeBytes)}` : `${width}×${height}`})
                     </span>
                   </button>
                 </>
@@ -1511,8 +1729,7 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
                     <>
                       <Download className="w-4 h-4 stroke-[2.5]" />
                       <span>
-                        Download Resized ({width}×{height}
-                        {resizedResult ? ` · ${formatBytes(resizedResult.sizeBytes)}` : ''})
+                        Download Resized ({resizedResult ? `${resizedResult.width}×${resizedResult.height} · ${formatBytes(resizedResult.sizeBytes)}` : `${width}×${height}`})
                       </span>
                     </>
                   )}
@@ -1526,16 +1743,15 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
                   const res = resizedResult || (await executeResize(true));
                   if (!res || !sourceImage) return null;
                   return [
-                    new File([res.blob], getSuggestedFilename(), {
+                    new File([res.blob], getSuggestedFilename(res.width, res.height, res.format), {
                       type: res.format,
                     }),
                   ];
                 }}
               />
-            </div>
-          </div>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {/* Floating Mobile Sticky Action Bar */}
       {resizedResult && (

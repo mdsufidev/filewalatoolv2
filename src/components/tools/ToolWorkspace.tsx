@@ -77,7 +77,7 @@ export function ToolWorkspace({
   const [pendingFiles, setPendingFiles] = useState<File[] | null>(initialFiles);
   const [isMounted, setIsMounted] = useState(false);
   const { onNotify: contextNotify } = useToast();
-  const { consumePendingFiles } = useFileTransfer();
+  const { consumePendingFiles, getActiveWorkingImage, setActiveWorkingImage } = useFileTransfer();
   const baseNotify = onNotify || contextNotify;
   const notify = useCallback(
     (title: string, desc?: string, type: 'success' | 'error' | 'info' = 'info') => {
@@ -95,9 +95,18 @@ export function ToolWorkspace({
       const transferred = consumePendingFiles();
       if (transferred && transferred.length > 0) {
         setPendingFiles(transferred);
+      } else if (section === 'convert') {
+        // Carry active converter image only when switching directly between format converters
+        const activeImage = getActiveWorkingImage();
+        if (activeImage && activeImage.length > 0) {
+          setPendingFiles(activeImage);
+        }
+      } else {
+        // Visiting non-converter tools directly should start with a fresh empty dropzone
+        setActiveWorkingImage(null);
       }
     }
-  }, [consumePendingFiles, initialFiles]);
+  }, [consumePendingFiles, getActiveWorkingImage, setActiveWorkingImage, initialFiles, section]);
 
   const handleClearFiles = useCallback(() => {
     setPendingFiles(null);

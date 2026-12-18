@@ -593,21 +593,21 @@ export const IMAGE_TOOLS_CONTENT: Record<string, ImageToolContentData> = {
     toolId: 'crop-image',
     toolName: 'Crop & Rotate Tool',
     h1: 'Crop & Rotate Tool',
-    tagline: 'Crop images with custom aspect ratios, rotate 90 degrees, and flip horizontally or vertically with zero quality loss.',
-    whatItDoes: 'Provides interactive bounding-box cropping with popular aspect ratio presets (1:1 Square, 16:9 Landscape, 9:16 Story, 4:3, 3:2, and Freeform). Includes lossless 90-degree clockwise rotation and mirror flipping controls with instant export to PNG, JPEG, or WebP.',
+    tagline: 'Crop images with custom aspect ratios, circle mask, fine-angle straighten, 90° rotation, and flip with zero quality loss.',
+    whatItDoes: 'Provides interactive bounding-box and circular cropping with popular aspect ratio presets (Freeform, 1:1 Square, 4:5 Portrait, 16:9, 9:16, 4:3, 3:2, Passport 35×45, and 21:9). Includes lossless 90-degree rotation, -45° to +45° straighten slider, and mirror flipping with instant Auto, PNG, JPEG, or WebP export.',
     targetAudience: ['Instagram and YouTube creators', 'Job applicants', 'Graphic designers', 'Casual photographers'],
     steps: [
-      { step: 1, title: 'Load Image', desc: 'Drop your photo into the interactive cropping canvas. Image loads instantly in local memory.' },
-      { step: 2, title: 'Adjust Crop Box & Orientation', desc: 'Drag corner handles to frame the subject or select a preset ratio (1:1 for profile pictures, 16:9 for banners). Use rotate or flip buttons as needed.' },
-      { step: 3, title: 'Download Cropped Image', desc: 'Select output format (PNG for transparency, JPEG for photos, WebP for web) and click "Download Cropped Image".' },
+      { step: 1, title: 'Load Image', desc: 'Drop your JPG, PNG, WebP, AVIF, or HEIC photo into the cropping canvas. Image loads locally in browser RAM.' },
+      { step: 2, title: 'Crop, Straighten, or Circle Cutout', desc: 'Drag handles or snap to presets (1:1, 4:5, 16:9, Passport), toggle Circle crop, or straighten tilted photos with 90° rotation and fine degree slider.' },
+      { step: 3, title: 'Download Cropped Image', desc: 'Pick Auto, PNG (transparent for Circle cutouts), WebP, or JPG and click Crop & Download.' },
     ],
     technicalSpecs: {
-      engine: 'HTML5 Canvas 2D (ctx.drawImage with crop clipping rectangle)',
+      engine: 'HTML5 Canvas 2D (ctx.drawImage with transform & circular clip path)',
       standards: 'W3C Canvas 2D Context Specification',
       processingMode: '100% Client-Side In-Browser Execution',
-      supportedInputs: 'JPEG, PNG, WebP, AVIF, BMP',
-      outputFormats: 'PNG (lossless), JPEG, or WebP',
-      fileSizeGuidance: 'Supports photos up to 35 MB in browser memory',
+      supportedInputs: 'JPEG, PNG, WebP, AVIF, BMP, HEIC',
+      outputFormats: 'Auto (Original), PNG (lossless/transparent), JPEG, or WebP',
+      fileSizeGuidance: 'Supports photos up to 50 MB in browser memory',
       privacyGuarantee: '100% Private: Photos never upload to any external server',
     },
     proTips: [
@@ -901,6 +901,50 @@ export const IMAGE_TOOLS_CONTENT: Record<string, ImageToolContentData> = {
     disclaimer: 'FileWala Color Palette Extractor operates 100% locally in browser memory with zero cloud uploads.',
   },
 
+  'image-to-text': {
+    toolId: 'image-to-text',
+    toolName: 'Image to Text (OCR)',
+    h1: 'Image to Text Converter (Free Online OCR)',
+    tagline: 'Extract editable English, Hindi, and regional language text from photos, screenshots, and scanned documents locally.',
+    whatItDoes: 'Runs Tesseract WebAssembly OCR directly inside your browser to recognize printed characters and lines from any uploaded image or pasted screenshot. Includes automatic contrast enhancement, 90° rotation, and instant TXT or Word (.docx) export.',
+    targetAudience: ['Students & exam aspirants', 'Office workers & data entry', 'Researchers', 'Content writers'],
+    steps: [
+      { step: 1, title: 'Upload or Paste Image', desc: 'Drop a photo, screenshot, or scanned page—or press Ctrl+V to paste directly from clipboard.' },
+      { step: 2, title: 'Select Language & Enhance', desc: 'Choose English, Hindi, or English + Hindi, rotate if needed, and keep OCR Boost enabled for sharper text.' },
+      { step: 3, title: 'Copy or Export TXT / DOCX', desc: 'Edit extracted text inline, clean extra line breaks, copy to clipboard, or download as .TXT or .DOCX.' },
+    ],
+    technicalSpecs: {
+      engine: 'Tesseract.js WebAssembly OCR + HTML5 Canvas Pre-Processor',
+      standards: 'UTF-8 Plain Text & OpenXML (.docx)',
+      processingMode: '100% Client-Side In-Browser Execution',
+      supportedInputs: 'JPEG, PNG, WebP, HEIC, AVIF, SVG',
+      outputFormats: 'Clipboard Text, .TXT, Microsoft Word .DOCX',
+      fileSizeGuidance: 'Supports images up to 35 MB in browser memory',
+      privacyGuarantee: '100% Private: Photos and scanned documents never leave your device',
+    },
+    proTips: [
+      { title: 'Keep OCR Boost Enabled', desc: 'OCR Boost upscales small screenshots and boosts contrast so small letters and numbers read accurately.' },
+      { title: 'Rotate Sideways Photos First', desc: 'Use the 90° rotate button so text lines sit horizontally before clicking Extract Text.' },
+    ],
+    commonMistakes: [
+      { title: 'Wrong Language Selected', mistake: 'Scanning Hindi text while English-only mode is selected.', fix: 'Switch Text Language to Hindi or English + Hindi before scanning.' },
+    ],
+    supportedFormats: 'Input: JPEG, PNG, WebP, HEIC, AVIF, SVG. Output: Text, .TXT, .DOCX.',
+    limitations: [
+      'Best suited for printed/typed text and screenshots; messy cursive handwriting may require manual edits.',
+      'First scan in a new language downloads its compact traineddata model once into browser cache.',
+    ],
+    faqs: [
+      { question: 'Does Image to Text support Hindi and English together?', answer: 'Yes. Select English + Hindi in the language dropdown to extract bilingual documents in one pass.' },
+      { question: 'Are my photos or Aadhaar/document scans uploaded anywhere?', answer: 'No. Tesseract OCR runs 100% inside your browser memory with zero server uploads.' },
+    ],
+    relatedTools: [
+      { name: 'PDF to Text (OCR)', url: '/pdf-to-text', desc: 'Extract text from multi-page PDF documents.' },
+      { name: 'Image Compressor', url: '/compress-image', desc: 'Reduce image size without losing clarity.' },
+    ],
+    disclaimer: 'FileWala Image to Text operates 100% locally in browser memory with zero cloud uploads.',
+  },
+
   'image-to-base64': {
     toolId: 'image-to-base64',
     toolName: 'Image to Base64 Converter',
@@ -1109,8 +1153,8 @@ export const IMAGE_TOOLS_CONTENT: Record<string, ImageToolContentData> = {
         answer: 'Absolutely not. FileWala operates with a strict 100% zero-upload privacy architecture. All neural and canvas processing runs directly on your device CPU/GPU. No photos, facial biometric vectors, or metadata ever leave your computer or phone.',
       },
       {
-        question: 'Can I use this as a free, watermark-free alternative to apps like Remini?',
-        answer: 'Yes! FileWala AI Face Enhancer provides a 100% free, unlimited, watermark-free alternative to cloud subscription apps like Remini®. Unlike mobile apps that charge recurring subscriptions and upload your photos to remote cloud servers, FileWala executes advanced generative facial priors and bilateral frequency filters directly in your browser using WebGPU and WebAssembly with zero cost, zero queues, and zero watermarks.',
+        question: 'Can I use this as a free, watermark-free alternative to paid photo enhancer apps?',
+        answer: 'Yes! FileWala AI Face Enhancer provides a 100% free, unlimited, watermark-free alternative to cloud subscription photo enhancer apps. Unlike mobile apps that charge recurring subscriptions and upload your photos to remote cloud servers, FileWala executes advanced generative facial priors and bilateral frequency filters directly in your browser using WebGPU and WebAssembly with zero cost, zero queues, and zero watermarks.',
       },
       {
         question: 'What is the difference between standard photo filters and this AI Face Enhancer?',
@@ -1143,7 +1187,7 @@ export const IMAGE_TOOLS_CONTENT: Record<string, ImageToolContentData> = {
       { name: 'Image Compressor', url: '/compress-image', desc: 'Compress portrait photos to exact KB limits for online job portals.' },
       { name: 'Image Resizer', url: '/image-resizer', desc: 'Scale image dimensions by exact pixels or millimeters.' },
     ],
-    disclaimer: 'FileWala AI Face Enhancer operates 100% locally in browser memory with zero cloud transmission. No photographs, facial biometric vectors, or metadata leave your device. All third-party trademarks (including Remini®) belong to their respective owners and are mentioned strictly for nominative comparative purposes under fair use. Open-source neural model architectures (GFPGAN under Apache 2.0, MediaPipe under Apache 2.0, ONNX Runtime under MIT) are credited to their respective researchers and authors.',
+    disclaimer: 'FileWala AI Face Enhancer operates 100% locally in browser memory with zero cloud transmission. No photographs, facial biometric vectors, or metadata leave your device. Open-source neural model architectures (GFPGAN under Apache 2.0, Real-ESRGAN under BSD-3-Clause, Zero-DCE++, MediaPipe under Apache 2.0, ONNX Runtime Web under MIT) are credited to their respective researchers and authors.',
   },
 };
 
@@ -1170,6 +1214,7 @@ export function getImageToolContent(toolIdOrSlug: string): ImageToolContentData 
     rounded: 'round-corners',
     meme: 'meme-generator',
     palette: 'color-palette',
+    'image-to-text': 'image-to-text',
     base64: 'image-to-base64',
     batch: 'batch-image-cropper',
     adjust: 'filter-adjust',

@@ -45,6 +45,7 @@ export const TOOL_SLUGS = [
   'round-corners',
   'meme-generator',
   'color-palette',
+  'image-to-text',
   'image-to-base64',
   'batch-image-cropper',
   'filter-adjust',
@@ -88,23 +89,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       canonical: canonicalUrl,
     },
     openGraph: {
+      type: 'website',
+      siteName: 'FileWala Tool',
+      locale: 'en_IN',
       title: rawTitle,
       description,
       url: canonicalUrl,
-      images: [
-        {
-          url: '/og-image.png',
-          width: 1200,
-          height: 630,
-          alt: rawTitle,
-        },
-      ],
     },
     twitter: {
       card: 'summary_large_image',
       title: rawTitle,
       description,
-      images: ['/og-image.png'],
     },
   };
 }
@@ -126,6 +121,7 @@ export default async function ToolPage({ params }: Props) {
   const govContent = section === 'document-tools' ? (GOV_TOOLS_CONTENT[slug] || GOV_TOOLS_CONTENT[subToolId]) : undefined;
 
   const displayName = progSeo?.toolName || matchedTool?.name || seo?.toolName || slug.replace(/-/g, ' ');
+  const canonicalUrl = seo?.canonicalUrl || `https://www.filewalatool.com/${slug}`;
   const summaryText =
     seo?.intro ||
     imageContent?.whatItDoes ||
@@ -136,14 +132,72 @@ export default async function ToolPage({ params }: Props) {
     ? seo.faqs
     : imageContent?.faqs || pdfContent?.faqs || govContent?.faqs || [];
 
+  const baseSchema =
+    seo?.schema ||
+    ({
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'WebApplication',
+          '@id': `${canonicalUrl}#app`,
+          name: `FileWala ${displayName}`,
+          url: canonicalUrl,
+          applicationCategory: section === 'pdf-tools' ? 'UtilitiesApplication' : 'MultimediaApplication',
+          operatingSystem: 'All (Modern Web Browser)',
+          offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR' },
+          description: summaryText || `${displayName} — 100% client-side in-browser tool with zero uploads.`,
+        },
+        ...(faqs.length > 0
+          ? [
+              {
+                '@type': 'FAQPage',
+                '@id': `${canonicalUrl}#faq`,
+                mainEntity: faqs.map((f) => ({
+                  '@type': 'Question',
+                  name: f.question,
+                  acceptedAnswer: { '@type': 'Answer', text: f.answer },
+                })),
+              },
+            ]
+          : []),
+      ],
+    } as const);
+
+  const categoryMetaMap: Record<string, { name: string; url: string }> = {
+    'image-tools': { name: 'Image Tools', url: 'https://www.filewalatool.com/image-tools' },
+    'pdf-tools': { name: 'PDF Tools', url: 'https://www.filewalatool.com/pdf-tools' },
+    'document-tools': { name: 'Document Tools', url: 'https://www.filewalatool.com/document-tools' },
+    convert: { name: 'Format Converters', url: 'https://www.filewalatool.com/convert-tools' },
+  };
+  const catCrumb = categoryMetaMap[section] || {
+    name: 'All Tools',
+    url: 'https://www.filewalatool.com/tools',
+  };
+  const breadcrumbNode = {
+    '@type': 'BreadcrumbList',
+    '@id': `${canonicalUrl}#breadcrumb`,
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://www.filewalatool.com/' },
+      { '@type': 'ListItem', position: 2, name: catCrumb.name, item: catCrumb.url },
+      { '@type': 'ListItem', position: 3, name: displayName, item: canonicalUrl },
+    ],
+  };
+
+  const existingGraph = Array.isArray((baseSchema as any)['@graph'])
+    ? (baseSchema as any)['@graph']
+    : [];
+  const hasBreadcrumb = existingGraph.some((n: any) => n?.['@type'] === 'BreadcrumbList');
+  const jsonLdSchema =
+    existingGraph.length > 0 && !hasBreadcrumb
+      ? { ...baseSchema, '@graph': [...existingGraph, breadcrumbNode] }
+      : baseSchema;
+
   return (
     <main className="min-h-screen">
-      {seo?.schema && (
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(seo.schema) }}
-        />
-      )}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLdSchema) }}
+      />
       <ToolWorkspace
         section={section}
         subToolId={subToolId}
@@ -171,9 +225,18 @@ export default async function ToolPage({ params }: Props) {
                   ))}
                 </div>
               )}
-              {(subToolId === 'compressor' || subToolId === 'gov-compressor' || subToolId === 'compress-pdf') && (
+              {(subToolId === 'compressor' ||
+                subToolId === 'gov-compressor' ||
+                subToolId === 'compress-pdf' ||
+                subToolId === 'resizer' ||
+                subToolId === 'cropper' ||
+                subToolId === 'passport-photo-resize' ||
+                subToolId === 'ssc-resizer' ||
+                subToolId === 'pan-photo-resize' ||
+                subToolId === 'signature-resize' ||
+                subToolId === 'upsc-photo-maker') && (
                 <div className="pt-2 border-t border-zinc-200/60 dark:border-zinc-800/60 flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] font-medium text-zinc-500">Quick limits:</span>
+                  <span className="text-[11px] font-medium text-zinc-500">Quick limits &amp; portals:</span>
                   {Object.keys(PROGRAMMATIC_SEO_PAGES).map((kbSlug) => (
                     <Link
                       key={kbSlug}

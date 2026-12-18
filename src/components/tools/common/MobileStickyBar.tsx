@@ -28,7 +28,7 @@ export const MobileStickyBar: React.FC<MobileStickyBarProps> = ({
   badge,
 }) => {
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-40 p-2.5 sm:p-3 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md border-t border-zinc-200/80 dark:border-zinc-800/80 shadow-lg lg:hidden transition-transform duration-200 select-none animate-in slide-in-from-bottom-2">
+    <div className="fixed bottom-0 left-0 right-0 z-40 px-2.5 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:p-3 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md border-t border-zinc-200/80 dark:border-zinc-800/80 shadow-lg lg:hidden transition-transform duration-200 select-none animate-in slide-in-from-bottom-2">
       <div className="max-w-md mx-auto flex items-center justify-between gap-3">
         {/* Left Stats / Info */}
         <div className="min-w-0 flex-1">

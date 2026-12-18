@@ -43,7 +43,9 @@ export function inferToolMeta(
   toolId: string;
   toolName: string;
 } {
-  const hash = (activeHash || (typeof window !== 'undefined' ? window.location.hash : '')).toLowerCase();
+  const pathname = typeof window !== 'undefined' ? window.location.pathname : '';
+  const rawHash = activeHash || (typeof window !== 'undefined' ? window.location.hash : '');
+  const hash = `${pathname} ${rawHash}`.toLowerCase();
   const lowerName = filename.toLowerCase();
 
   // Hash route matching

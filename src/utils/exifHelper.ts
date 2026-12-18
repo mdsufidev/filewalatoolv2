@@ -177,11 +177,72 @@ export interface OrientedImageResult {
   cleanObjectUrl: string;
 }
 
+export interface LoadOrientedOptions {
+  maxDimension?: number;
+}
+
+/**
+ * Downscales an image or canvas onto a bounded canvas if its largest side exceeds maxDimension.
+ */
+async function downscaleToImage(
+  src: HTMLImageElement | HTMLCanvasElement,
+  srcW: number,
+  srcH: number,
+  maxDimension: number,
+  mimeType: string
+): Promise<{ img: HTMLImageElement; width: number; height: number; url: string }> {
+  const scale = maxDimension / Math.max(srcW, srcH);
+  const dstW = Math.max(1, Math.round(srcW * scale));
+  const dstH = Math.max(1, Math.round(srcH * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = dstW;
+  canvas.height = dstH;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas 2D context unavailable for downscale');
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(src, 0, 0, dstW, dstH);
+
+  const outMime = mimeType === 'image/png' || mimeType === 'image/webp' ? mimeType : 'image/jpeg';
+  const blob: Blob = await new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (b) => (b ? resolve(b) : reject(new Error('Failed to scale image'))),
+      outMime,
+      outMime === 'image/png' ? undefined : 0.92
+    );
+  });
+  canvas.width = 0;
+  canvas.height = 0;
+
+  const url = URL.createObjectURL(blob);
+  const outImg = new Image();
+  await new Promise<void>((resolve, reject) => {
+    outImg.onload = () => resolve();
+    outImg.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('Failed to decode scaled image'));
+    };
+    outImg.src = url;
+  });
+  if ('decode' in outImg) {
+    try {
+      await outImg.decode();
+    } catch {
+      // Fallback
+    }
+  }
+  return { img: outImg, width: dstW, height: dstH, url };
+}
+
 /**
  * Safely loads an image file or blob, detects EXIF rotation tag, and produces
  * a guaranteed upright HTMLImageElement with accurate width and height.
  */
-export async function loadOrientedImage(source: File | Blob | string): Promise<OrientedImageResult> {
+export async function loadOrientedImage(
+  source: File | Blob | string,
+  options?: LoadOrientedOptions
+): Promise<OrientedImageResult> {
+  const maxDim = options?.maxDimension;
   // If string URL, load directly
   if (typeof source === 'string') {
     const img = new Image();
@@ -237,10 +298,25 @@ export async function loadOrientedImage(source: File | Blob | string): Promise<O
       }
     }
 
+    const natW = img.naturalWidth || img.width;
+    const natH = img.naturalHeight || img.height;
+    if (maxDim && Math.max(natW, natH) > maxDim) {
+      const scaled = await downscaleToImage(img, natW, natH, maxDim, source.type || 'image/jpeg');
+      URL.revokeObjectURL(objectUrl);
+      return {
+        img: scaled.img,
+        width: scaled.width,
+        height: scaled.height,
+        orientation: 1,
+        wasRotated: false,
+        cleanObjectUrl: scaled.url,
+      };
+    }
+
     return {
       img,
-      width: img.naturalWidth || img.width,
-      height: img.naturalHeight || img.height,
+      width: natW,
+      height: natH,
       orientation: 1,
       wasRotated: false,
       cleanObjectUrl: objectUrl,
@@ -301,6 +377,27 @@ export async function loadOrientedImage(source: File | Blob | string): Promise<O
     ctx.restore();
 
     URL.revokeObjectURL(rawUrl);
+  }
+
+  // Resize oversized upright canvases before baking blob when maxDimension is requested
+  if (maxDim && Math.max(uprightCanvas.width, uprightCanvas.height) > maxDim) {
+    const scaled = await downscaleToImage(
+      uprightCanvas,
+      uprightCanvas.width,
+      uprightCanvas.height,
+      maxDim,
+      source.type === 'image/png' ? 'image/png' : 'image/jpeg'
+    );
+    uprightCanvas.width = 0;
+    uprightCanvas.height = 0;
+    return {
+      img: scaled.img,
+      width: scaled.width,
+      height: scaled.height,
+      orientation,
+      wasRotated: true,
+      cleanObjectUrl: scaled.url,
+    };
   }
 
   // Convert upright canvas to Blob and load into new HTMLImageElement

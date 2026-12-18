@@ -756,6 +756,7 @@ export const ToolIconBadge: React.FC<ToolIconBadgeProps> = ({
   if (toolId === 'face-enhancer' || toolId === 'ai-face-enhancer') return wrapBadge(<Sparkles {...iconProps} />, 'bg-rose-500');
   if (toolId === 'watermark-img' || toolId === 'watermark-image') return wrapBadge(<Type {...iconProps} />, 'bg-teal-500');
   if (toolId === 'palette-img' || toolId === 'color-palette') return wrapBadge(<Pipette {...iconProps} />, 'bg-pink-500');
+  if (toolId === 'image-to-text') return wrapBadge(<FileText {...iconProps} />, 'bg-red-600');
   if (toolId === 'meme-img' || toolId === 'meme-generator') return wrapBadge(<Smile {...iconProps} />, 'bg-amber-500');
   if (toolId === 'adjust-img' || toolId === 'filter-adjust') return wrapBadge(<Sliders {...iconProps} />, 'bg-indigo-500');
   if (toolId === 'rounded-img' || toolId === 'round-corners') return wrapBadge(<Circle {...iconProps} />, 'bg-emerald-500');
@@ -888,14 +889,19 @@ export const ToolIconBadge: React.FC<ToolIconBadgeProps> = ({
     );
   }
 
-  // 9. PDF to JPG / Images
-  if (normalizedId === 'pdf-to-jpg' || normalizedId === 'pdf-jpg' || normalizedId === 'pdf-to-image') {
+  // 9. PDF to Image (JPG, PNG, WebP)
+  if (
+    normalizedId === 'pdf-to-jpg' ||
+    normalizedId === 'pdf-jpg' ||
+    normalizedId === 'pdf-to-image' ||
+    normalizedId === 'pdf-to-images'
+  ) {
     return (
       <FormatConverterIcon
         fromText="PDF"
-        toText="JPG"
+        toText="IMG"
         fromBg="#DC2626"
-        toBg="#D97706"
+        toBg="#0284C7"
         size={size}
         className={className}
       />

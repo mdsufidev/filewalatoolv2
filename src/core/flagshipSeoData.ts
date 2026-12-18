@@ -43,7 +43,7 @@ const CONVERT_HUB_CONFIG: FlagshipSeoConfig = {
         url: 'https://www.filewalatool.com/convert-tools',
         applicationCategory: 'MultimediaApplication',
         operatingSystem: 'All (Modern Web Browser)',
-        offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+        offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR' },
         author: { '@type': 'Person', name: 'mdsufidev', url: 'https://www.filewalatool.com/about' },
         description: 'High-speed in-browser image format converter powered by client-side WebAssembly codecs with zero server uploads.'
       },
@@ -197,9 +197,9 @@ export const FLAGSHIP_SEO_TOOLS: Record<string, FlagshipSeoConfig> = {
     toolName: 'AI Face Enhancer & Photo Retouch',
     slug: '/face-enhancer',
     title: 'AI Face Enhancer Online Free – Studio HD Photo Retouch & Clear Face | FileWala',
-    description: 'Enhance and unblur face photos online for free with 100% in-browser AI. Photorealistic eye, eyelid & smile reconstruction, skin smoothing, and 4x HD upscale with zero server uploads.',
+    description: 'Enhance and unblur group & portrait face photos free with 100% in-browser AI. Multi-face GFPGAN restoration, Studio Ultra 4K upscaling, and Dark Low-Light shadow fix with zero uploads.',
     canonicalUrl: 'https://www.filewalatool.com/face-enhancer',
-    intro: 'Restore your portraits, vintage photos, and selfies in seconds with client-side AI. FileWala AI Face Enhancer removes skin blemishes, refines skin tone, sharpens eyes and eyelashes, and upscales resolution up to 4x Ultra HD using WebGPU and WebAssembly. 100% in-browser RAM execution with zero cloud uploads for total privacy.',
+    intro: 'Restore portraits, group photos, and low-light shots in seconds with client-side AI. Supports Multi-Face GFPGAN restoration, Studio Ultra 4K super-resolution, and Dark / Low-Light AI shadow recovery using WebGPU and WebAssembly with zero cloud uploads.',
     category: 'image-tools',
     matchingSubToolIds: ['face-enhancer'],
     faqs: [
@@ -208,8 +208,8 @@ export const FLAGSHIP_SEO_TOOLS: Record<string, FlagshipSeoConfig> = {
         answer: 'Absolutely not. FileWala operates with a strict 100% zero-upload privacy architecture. All neural and canvas processing runs directly on your device CPU/GPU. No photos, facial biometric vectors, or metadata ever leave your computer or phone.',
       },
       {
-        question: 'Can I use this as a free, watermark-free alternative to apps like Remini?',
-        answer: 'Yes! FileWala AI Face Enhancer provides a 100% free, unlimited, watermark-free alternative to cloud subscription apps like Remini®. Unlike mobile apps that charge recurring subscriptions and upload your photos to remote cloud servers, FileWala executes advanced generative facial priors and bilateral frequency filters directly in your browser using WebGPU and WebAssembly with zero cost, zero queues, and zero watermarks.',
+        question: 'Can I use this as a free, watermark-free alternative to paid photo enhancer apps?',
+        answer: 'Yes! FileWala AI Face Enhancer provides a 100% free, unlimited, watermark-free alternative to cloud subscription photo enhancer apps. Unlike mobile apps that charge recurring subscriptions and upload your photos to remote cloud servers, FileWala executes advanced generative facial priors and bilateral frequency filters directly in your browser using WebGPU and WebAssembly with zero cost, zero queues, and zero watermarks.',
       },
       {
         question: 'What is the difference between standard photo filters and this AI Face Enhancer?',
@@ -246,7 +246,7 @@ export const FLAGSHIP_SEO_TOOLS: Record<string, FlagshipSeoConfig> = {
           url: 'https://www.filewalatool.com/face-enhancer',
           applicationCategory: 'MultimediaApplication',
           operatingSystem: 'All (Modern Web Browser, Chrome, Edge, Safari, Firefox, Android, iOS)',
-          offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+          offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR' },
           author: { '@type': 'Person', name: 'mdsufidev', url: 'https://www.filewalatool.com/about' },
           description: '100% private in-browser AI face enhancer, skin smoother, and portrait super-resolution upscaler with zero server uploads.',
           aggregateRating: {
@@ -316,10 +316,10 @@ export const FLAGSHIP_SEO_TOOLS: Record<string, FlagshipSeoConfig> = {
             },
             {
               '@type': 'Question',
-              name: 'Can I use this as a free, watermark-free alternative to apps like Remini?',
+              name: 'Can I use this as a free, watermark-free alternative to paid photo enhancer apps?',
               acceptedAnswer: {
                 '@type': 'Answer',
-                text: 'Yes! FileWala AI Face Enhancer provides a 100% free, unlimited, watermark-free alternative to cloud subscription apps like Remini®. Unlike mobile apps that charge recurring subscriptions and upload your photos to remote cloud servers, FileWala executes advanced generative facial priors and bilateral frequency filters directly in your browser using WebGPU and WebAssembly with zero cost, zero queues, and zero watermarks.',
+                text: 'Yes! FileWala AI Face Enhancer provides a 100% free, unlimited, watermark-free alternative to cloud subscription photo enhancer apps. Unlike mobile apps that charge recurring subscriptions and upload your photos to remote cloud servers, FileWala executes advanced generative facial priors and bilateral frequency filters directly in your browser using WebGPU and WebAssembly with zero cost, zero queues, and zero watermarks.',
               },
             },
             {
@@ -1456,7 +1456,7 @@ export const FLAGSHIP_SEO_TOOLS: Record<string, FlagshipSeoConfig> = {
           url: 'https://www.filewalatool.com/image-tools',
           applicationCategory: 'MultimediaApplication',
           operatingSystem: 'All (Modern Web Browser)',
-          offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+          offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR' },
           author: { '@type': 'Person', name: 'mdsufidev', url: 'https://www.filewalatool.com/about' },
           description: 'Client-side photo optimizer and creative utility suite running in browser RAM with zero server uploads.'
         },
@@ -1494,7 +1494,7 @@ export const FLAGSHIP_SEO_TOOLS: Record<string, FlagshipSeoConfig> = {
           url: 'https://www.filewalatool.com/pdf-tools',
           applicationCategory: 'UtilitiesApplication',
           operatingSystem: 'All (Modern Web Browser)',
-          offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+          offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR' },
           author: { '@type': 'Person', name: 'mdsufidev', url: 'https://www.filewalatool.com/about' },
           description: 'Client-side PDF suite executing in local browser memory with zero cloud transmission.'
         },
@@ -1536,20 +1536,24 @@ export const FLAGSHIP_SEO_TOOLS: Record<string, FlagshipSeoConfig> = {
 
   'crop-image': buildConciseToolSeo({
     id: 'crop-image',
-    toolName: 'Image Cropper & Rotate',
-    title: 'Crop Image Online Free - Trim, Rotate 90° & Aspect Ratios | FileWala',
-    description: 'Crop and rotate JPG, PNG & WebP images with 1:1, 16:9, 9:16, 4:3, and freeform presets locally in your browser with zero uploads.',
-    intro: 'Frame, crop, flip, and rotate photos directly in your browser using interactive handles and aspect ratio presets.',
+    toolName: 'Crop & Rotate Image',
+    title: 'Crop, Rotate & Straighten Image Free (Circle, 1:1, 16:9) | FileWala',
+    description: 'Crop, rotate 90°, straighten tilted photos, flip, and create circle PNG cutouts for JPG, PNG, WebP & HEIC images 100% locally in your browser.',
+    intro: 'Frame, crop, circle-cut, straighten, flip, and rotate photos cleanly inside your browser with 1:1, 4:5, 16:9, and Passport aspect presets.',
     category: 'image-tools',
     matchingSubToolIds: ['cropper'],
     faqs: [
       {
-        question: 'What aspect ratios can I crop images to?',
-        answer: 'You can crop freeform or snap to 1:1 Square, 16:9 Video, 9:16 Story, 4:3, 3:2, and 21:9 Cinema ratios.'
+        question: 'What aspect ratios and shapes can I crop images to?',
+        answer: 'You can crop freeform, snap to 1:1 Square, 4:5 Instagram Portrait, 16:9 Video, 9:16 Story, 4:3, 3:2, Passport 35×45, 21:9, or toggle Circle crop for transparent avatars.'
       },
       {
-        question: 'Does cropping reduce image quality?',
-        answer: 'You can export as lossless PNG or high-quality JPEG/WebP directly in browser RAM.'
+        question: 'Can I straighten tilted photos and rotate 90 degrees without uploading?',
+        answer: 'Yes. Use -90°/+90° lossless rotation, horizontal/vertical flip, and the -45° to +45° Straighten slider right inside your browser up to 50MB.'
+      },
+      {
+        question: 'Does cropping inflate JPG file size or lose quality?',
+        answer: 'Auto format preserves your original JPG/WebP/PNG type cleanly without bloated PNG files, and you can switch to PNG anytime for lossless or transparent Circle exports.'
       }
     ],
   }),
@@ -1558,14 +1562,14 @@ export const FLAGSHIP_SEO_TOOLS: Record<string, FlagshipSeoConfig> = {
     id: 'bg-remover',
     toolName: 'Background Remover',
     title: 'Remove Background From Image Free - Transparent PNG Maker | FileWala',
-    description: 'Remove photo background online free and replace with transparent PNG, white, or passport blue locally in your browser with zero uploads.',
-    intro: 'Remove or replace image backgrounds directly in your browser for transparent PNG stickers, product photos, and white/blue passport backgrounds.',
+    description: 'Remove photo background online free with WebGPU AI. Replace with transparent PNG, white, passport blue, or custom photo BG and export PNG, JPG, or WEBP with zero uploads.',
+    intro: 'Remove or replace image backgrounds directly in your browser using client-side AI. Supports Erase/Restore brush, Magic Wand, Drop Shadow, custom Photo BG, and PNG/JPG/WEBP export.',
     category: 'image-tools',
     matchingSubToolIds: ['bg-remover'],
     faqs: [
       {
-        question: 'Can I export a transparent PNG after removing background?',
-        answer: 'Yes. Download a clean alpha-transparent PNG or swap in a solid white or passport-blue background.'
+        question: 'Can I export transparent PNG, JPG, or WEBP with custom backgrounds?',
+        answer: 'Yes. Download a clean alpha-transparent PNG, or switch to White, Passport Blue, Bokeh Blur, or upload your own Photo BG and export as PNG, JPG, or WEBP.'
       },
       {
         question: 'Is background removal completely private?',
@@ -1577,7 +1581,7 @@ export const FLAGSHIP_SEO_TOOLS: Record<string, FlagshipSeoConfig> = {
   'pdf-to-image': buildConciseToolSeo({
     id: 'pdf-to-image',
     toolName: 'PDF to Image Converter',
-    title: 'PDF to JPG / PNG Converter Online Free - High DPI Pages | FileWala',
+    title: 'PDF to Image Converter Online Free (JPG, PNG, WebP) | FileWala',
     description: 'Convert PDF pages into high-resolution JPG, PNG, or WebP images and download all pages as ZIP directly in your browser with zero uploads.',
     intro: 'Extract every PDF page as crisp JPG, PNG, or WebP images locally in your browser with custom DPI quality and 1-click ZIP export.',
     category: 'pdf-tools',
@@ -1682,6 +1686,198 @@ export const FLAGSHIP_SEO_TOOLS: Record<string, FlagshipSeoConfig> = {
       {
         question: 'Why convert WebP to JPG?',
         answer: 'Many government portals, older apps, and editors only accept JPG/JPEG instead of WebP.'
+      }
+    ],
+  }),
+
+  'jpg-to-webp': buildConciseToolSeo({
+    id: 'jpg-to-webp',
+    toolName: 'JPG to WebP Converter',
+    title: 'JPG to WebP Converter Online Free - Faster Web Images | FileWala',
+    description: 'Convert heavy JPEG/JPG photos to lightweight Google WebP format instantly in-browser for faster Core Web Vitals and SEO.',
+    intro: 'Shrink JPG photos by converting them to modern WebP format directly inside your browser with zero uploads.',
+    category: 'convert',
+    matchingSubToolIds: ['jpg-to-webp'],
+    faqs: [
+      {
+        question: 'Does JPG to WebP improve website loading speed?',
+        answer: 'Yes. WebP files are typically 25-35% smaller than equivalent JPGs at matching visual clarity, improving LCP.'
+      }
+    ],
+  }),
+
+  'avif-to-jpg': buildConciseToolSeo({
+    id: 'avif-to-jpg',
+    toolName: 'AVIF to JPG Converter',
+    title: 'AVIF to JPG Converter Online Free - Instant Browser Decode | FileWala',
+    description: 'Convert AVIF images to universal JPEG/JPG files directly in your browser for portals, editors, and messaging apps.',
+    intro: 'Decode next-gen AVIF images into widely supported JPEG format right in browser RAM.',
+    category: 'convert',
+    matchingSubToolIds: ['avif-to-jpg'],
+    faqs: [
+      {
+        question: 'Why convert AVIF to JPG?',
+        answer: 'Many websites, government portals, and older software still require standard JPG files instead of AVIF.'
+      }
+    ],
+  }),
+
+  'svg-to-png': buildConciseToolSeo({
+    id: 'svg-to-png',
+    toolName: 'SVG to PNG Converter',
+    title: 'SVG to PNG Converter Online Free - Crisp High-Res Export | FileWala',
+    description: 'Convert scalable SVG vector graphics to transparent PNG raster images cleanly inside your browser.',
+    intro: 'Rasterize SVG vector icons and logos into sharp transparent PNG images locally with zero uploads.',
+    category: 'convert',
+    matchingSubToolIds: ['svg-to-png'],
+    faqs: [
+      {
+        question: 'Does SVG to PNG preserve transparent backgrounds?',
+        answer: 'Yes. SVG vector drawings render onto a transparent alpha canvas when exported as PNG.'
+      }
+    ],
+  }),
+
+  'pdf-to-text': buildConciseToolSeo({
+    id: 'pdf-to-text',
+    toolName: 'PDF OCR & Text Extractor',
+    title: 'PDF to Text & OCR Extractor Online Free - Zero Uploads | FileWala',
+    description: 'Extract selectable text or run client-side OCR on scanned PDFs in your browser with complete document privacy.',
+    intro: 'Extract clean copyable text from digital and scanned PDF files directly inside your browser.',
+    category: 'pdf-tools',
+    matchingSubToolIds: ['pdf-to-text'],
+    faqs: [
+      {
+        question: 'Can PDF to Text extract text from scanned PDFs?',
+        answer: 'Yes. Local OCR scans image-based PDF pages directly in your browser without uploading sensitive files.'
+      }
+    ],
+  }),
+
+  'watermark-image': buildConciseToolSeo({
+    id: 'watermark-image',
+    toolName: 'Add Watermark to Image',
+    title: 'Add Watermark to Image Online Free - Text & Logo Protect | FileWala',
+    description: 'Add custom text or logo watermarks with opacity, rotation, and tiling controls to protect your photos client-side.',
+    intro: 'Stamp custom brand text or copyright watermarks over photos in your browser without uploading files.',
+    category: 'image-tools',
+    matchingSubToolIds: ['watermark-image', 'watermark'],
+    faqs: [
+      {
+        question: 'Can I control watermark opacity and placement?',
+        answer: 'Yes. You can adjust text size, opacity, angle, and position live before downloading.'
+      }
+    ],
+  }),
+
+  'round-corners': buildConciseToolSeo({
+    id: 'round-corners',
+    toolName: 'Round Image Corners Tool',
+    title: 'Round Image Corners Online Free - Transparent PNG Radius | FileWala',
+    description: 'Create smooth rounded corners or circular avatars from any photo with transparent PNG export right in your browser.',
+    intro: 'Apply crisp border radius rounding to square or rectangular photos with alpha transparency intact.',
+    category: 'image-tools',
+    matchingSubToolIds: ['round-corners', 'rounded'],
+    faqs: [
+      {
+        question: 'Are rounded corners exported with a transparent background?',
+        answer: 'Yes. Export as PNG or WebP to keep the outer clipped corners completely transparent.'
+      }
+    ],
+  }),
+
+  'meme-generator': buildConciseToolSeo({
+    id: 'meme-generator',
+    toolName: 'Online Meme Generator',
+    title: 'Free Meme Generator Online - No Watermark & Instant Export | FileWala',
+    description: 'Create crisp memes with top and bottom captions, custom font sizes, and zero watermarks directly in your browser.',
+    intro: 'Add bold outlined top and bottom meme captions to any image locally with zero watermarks.',
+    category: 'image-tools',
+    matchingSubToolIds: ['meme-generator', 'meme'],
+    faqs: [
+      {
+        question: 'Does FileWala Meme Generator add a watermark?',
+        answer: 'No. Your exported memes are 100% watermark-free at full resolution.'
+      }
+    ],
+  }),
+
+  'color-palette': buildConciseToolSeo({
+    id: 'color-palette',
+    toolName: 'Image Color Palette Extractor',
+    title: 'Extract Color Palette & HEX Codes from Image Online | FileWala',
+    description: 'Extract dominant colors with instant HEX and RGB codes from any photo or brand logo locally in your browser.',
+    intro: 'Sample dominant color swatches and copy HEX/RGB values from any uploaded image in seconds.',
+    category: 'image-tools',
+    matchingSubToolIds: ['color-palette', 'palette'],
+    faqs: [
+      {
+        question: 'What color formats can I copy from the extractor?',
+        answer: 'You can inspect and copy crisp HEX and RGB color values extracted directly from the canvas.'
+      }
+    ],
+  }),
+
+  'image-to-text': buildConciseToolSeo({
+    id: 'image-to-text',
+    toolName: 'Image to Text Converter (OCR)',
+    title: 'Image to Text Online Free (OCR) - Photo & Screenshot to Text | FileWala',
+    description: 'Extract editable English and Hindi text from photos, screenshots, and scanned documents 100% locally in your browser. Export as TXT or DOCX.',
+    intro: 'Convert any photo, screenshot, or scanned page into editable text offline using client-side OCR.',
+    category: 'image-tools',
+    matchingSubToolIds: ['image-to-text'],
+    faqs: [
+      {
+        question: 'Can I extract both English and Hindi text from an image?',
+        answer: 'Yes. Select English, Hindi, or English + Hindi before running OCR, then copy or download as TXT or DOCX.'
+      }
+    ],
+  }),
+
+  'image-to-base64': buildConciseToolSeo({
+    id: 'image-to-base64',
+    toolName: 'Image to Base64 Encoder',
+    title: 'Image to Base64 Converter Online Free - Data URI & CSS | FileWala',
+    description: 'Convert PNG, JPG, WebP, or SVG images into clean Base64 strings, HTML img tags, and CSS background snippets offline.',
+    intro: 'Encode images to ready-to-paste Base64 Data URIs locally in your browser.',
+    category: 'image-tools',
+    matchingSubToolIds: ['image-to-base64', 'base64'],
+    faqs: [
+      {
+        question: 'Does Base64 encoding upload my asset anywhere?',
+        answer: 'No. FileReader converts your image locally inside browser memory.'
+      }
+    ],
+  }),
+
+  'batch-image-cropper': buildConciseToolSeo({
+    id: 'batch-image-cropper',
+    toolName: 'Batch Image Processor & ZIP Export',
+    title: 'Batch Resize, Compress & Convert Images to ZIP Online | FileWala',
+    description: 'Bulk resize, reformat, or compress multiple images simultaneously and download as a single ZIP archive in-browser.',
+    intro: 'Process dozens of photos together in local memory and export everything inside one clean ZIP.',
+    category: 'image-tools',
+    matchingSubToolIds: ['batch-image-cropper', 'batch'],
+    faqs: [
+      {
+        question: 'How many images can I batch process at once?',
+        answer: 'Because all work runs in browser RAM with zero upload limits, you can queue multiple photos and export as ZIP.'
+      }
+    ],
+  }),
+
+  'filter-adjust': buildConciseToolSeo({
+    id: 'filter-adjust',
+    toolName: 'Photo Filters & Color Adjuster',
+    title: 'Online Photo Filter, Brightness & Contrast Editor Free | FileWala',
+    description: 'Adjust image brightness, contrast, saturation, grayscale, sepia, and blur in real time directly in your browser.',
+    intro: 'Fine-tune photo brightness, contrast, color warmth, and filters locally without server uploads.',
+    category: 'image-tools',
+    matchingSubToolIds: ['filter-adjust', 'adjust'],
+    faqs: [
+      {
+        question: 'Are edits lossless until export?',
+        answer: 'Yes. Adjustments preview cleanly on HTML5 Canvas before encoding to your chosen format.'
       }
     ],
   }),

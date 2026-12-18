@@ -111,6 +111,9 @@ export const ROUTE_ALIASES: Record<string, string> = {
   'image-compressor': 'compressor',
   'image-resizer': 'resizer',
   'crop-image': 'cropper',
+  'crop-photo': 'cropper',
+  'rotate-photo': 'cropper',
+  'flip-photo': 'cropper',
   'bg-remover': 'bg-remover',
   'background-remover': 'bg-remover',
   'remove-bg': 'bg-remover',
@@ -160,6 +163,9 @@ export const ROUTE_ALIASES: Record<string, string> = {
   'meme': 'meme',
   'color-palette': 'palette',
   'palette': 'palette',
+  'image-to-text': 'image-to-text',
+  'img-to-text': 'image-to-text',
+  'ocr-image': 'image-to-text',
   'image-to-base64': 'base64',
   'base64': 'base64',
   'filter-adjust': 'adjust',
@@ -333,6 +339,8 @@ export function getToolRouteUrl(section: string, subToolId: string): string {
       return '/meme-generator';
     case 'palette':
       return '/color-palette';
+    case 'image-to-text':
+      return '/image-to-text';
     case 'base64':
       return '/image-to-base64';
     case 'batch':

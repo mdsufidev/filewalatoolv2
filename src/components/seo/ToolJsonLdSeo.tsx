@@ -195,9 +195,9 @@ export function computeSeoMetadata(
     canonical = pageUrl;
 
     if (activePage === 'about') {
-      title = 'About FileWala & Mohammad Sufiyan (@mdsufidev) | Privacy-First File Tools';
+      title = 'About FileWala & Muhamd Sufiyan (@mdsufidev) | Privacy-First File Tools';
       description =
-        'Discover the story behind FileWalaTool, built by Mohammad Sufiyan (@mdsufidev) from Kushinagar. 100% client-side privacy architecture with zero cloud storage.';
+        'Discover the story behind FileWalaTool, built by Muhamd Sufiyan (@mdsufidev) from Kushinagar. 100% client-side privacy architecture with zero cloud storage.';
     } else if (activePage === 'disclaimer') {
       title = 'Disclaimer | FileWala Tool - Indian Document Utility Suite';
       description =
@@ -207,7 +207,7 @@ export function computeSeoMetadata(
       description =
         'Terms of service, fair use, and client-side processing agreements for FileWala document tools.';
     } else if (activePage === 'contact') {
-      title = 'Contact Mohammad Sufiyan (@mdsufidev) | FileWala Support';
+      title = 'Contact Muhamd Sufiyan (@mdsufidev) | FileWala Support';
       description =
         'Get in touch with the creator of FileWalaTool for inquiries, feature requests, partnership, and feedback.';
     } else if (activePage === 'privacy') {
@@ -331,7 +331,7 @@ export function computeSeoMetadata(
       },
       author: {
         '@type': 'Person',
-        name: 'Mohammad Sufiyan (@mdsufidev)',
+        name: 'Muhamd Sufiyan (@mdsufidev)',
         url: `${BASE_URL}/about`,
       },
       description: toolDescription,
@@ -464,7 +464,7 @@ export function computeSeoMetadata(
           logo: `${BASE_URL}/logo.png`,
           founder: {
             '@type': 'Person',
-            name: 'Mohammad Sufiyan',
+            name: 'Muhamd Sufiyan',
             alternateName: 'mdsufidev',
             url: `${BASE_URL}/about`,
           },

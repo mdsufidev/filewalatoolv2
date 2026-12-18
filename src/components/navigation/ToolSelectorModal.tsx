@@ -291,17 +291,17 @@ export const ToolSelectorModal: React.FC<ToolSelectorModalProps> = ({
           target: {
             section: 'pdf-tools',
             subToolId: 'pdf-to-jpg',
-            name: 'PDF to Images',
-            tagline: 'Export each PDF page as high-resolution JPG or PNG',
+            name: 'PDF to Image',
+            tagline: 'Export each PDF page as high-resolution JPG, PNG, or WebP',
             iconType: 'image',
             badge: 'Export',
           },
-          title: language === 'hi' ? 'पीडीएफ से इमेज (PDF to JPG)' : 'PDF to Images',
+          title: language === 'hi' ? 'पीडीएफ से इमेज (PDF to Image)' : 'PDF to Image',
           tagline:
             language === 'hi'
-              ? 'पीडीएफ के पन्नों को फोटो में बदलें'
-              : 'Export every page as high-res JPG or PNG',
-          badge: 'JPG / PNG',
+              ? 'पीडीएफ के पन्नों को JPG, PNG या WebP फोटो में बदलें'
+              : 'Export every page as high-res JPG, PNG, or WebP',
+          badge: 'JPG · PNG · WebP',
           accentColor: 'from-violet-500 to-purple-600',
         },
         {

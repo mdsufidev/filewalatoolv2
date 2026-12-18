@@ -59,11 +59,13 @@ export type SscItemType = 'photo' | 'signature';
 
 interface SscResizerProps {
   initialType?: SscItemType;
+  initialFile?: File | null;
   onNotify: (title: string, desc?: string, type?: 'success' | 'error' | 'info') => void;
 }
 
 export const SscResizer: React.FC<SscResizerProps> = ({
   initialType = 'photo',
+  initialFile,
   onNotify,
 }) => {
   const { theme } = useTheme();
@@ -281,6 +283,14 @@ export const SscResizer: React.FC<SscResizerProps> = ({
     window.addEventListener('paste', handlePaste);
     return () => window.removeEventListener('paste', handlePaste);
   }, [handleFileSelected]);
+
+  const loadedInitialFileRef = useRef<File | null>(null);
+  useEffect(() => {
+    if (initialFile && initialFile !== loadedInitialFileRef.current) {
+      loadedInitialFileRef.current = initialFile;
+      handleFileSelected([initialFile]);
+    }
+  }, [initialFile, handleFileSelected]);
 
   const handleMouseDown = (e: React.MouseEvent) => {
     if (!imageElement) return;

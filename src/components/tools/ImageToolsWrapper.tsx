@@ -23,6 +23,7 @@ import { RoundedCornerTool } from './image/RoundedCornerTool';
 import { WatermarkerTool } from './image/WatermarkerTool';
 import { MemeGeneratorTool } from './image/MemeGeneratorTool';
 import { PaletteExtractorTool } from './image/PaletteExtractorTool';
+import { ImageToTextTool } from './image/ImageToTextTool';
 import { FilterWatermarkTool } from './FilterWatermarkTool';
 import { BatchTool } from './BatchTool';
 import { BackgroundRemoverTool } from './image/BackgroundRemoverTool';
@@ -40,6 +41,7 @@ export type OptimizerToolId =
   | 'watermark'
   | 'meme'
   | 'palette'
+  | 'image-to-text'
   | 'adjust'
   | 'batch';
 
@@ -145,6 +147,15 @@ export const IMAGE_TOOLS_LIST: ImageToolMeta[] = [
     category: 'developer',
   },
   {
+    id: 'image-to-text',
+    label: 'Image to Text (OCR)',
+    icon: <Type className="w-4 h-4 text-red-500" />,
+    targetKeyword: 'Extract text from image online free (OCR)',
+    description: 'Extract editable English & Hindi text from photos and screenshots locally',
+    badge: 'OCR',
+    category: 'developer',
+  },
+  {
     id: 'adjust',
     label: 'Filters & Adjust',
     icon: <Sliders className="w-4 h-4 text-teal-500" />,
@@ -205,16 +216,24 @@ export const ImageToolsWrapper: React.FC<{
             initialFiles={initialFiles}
           />
         )}
-        {activeTool === 'cropper' && <CropRotateTool onNotify={onNotify} initialFile={primaryFile} />}
+        {activeTool === 'cropper' && (
+          <CropRotateTool
+            onNotify={onNotify}
+            initialFile={primaryFile}
+            initialFiles={initialFiles}
+            customTitle={customTitle}
+          />
+        )}
         {activeTool === 'bg-remover' && <BackgroundRemoverTool onNotify={onNotify} initialFiles={initialFiles} />}
         {activeTool === 'face-enhancer' && <FaceEnhancerTool onNotify={onNotify} initialFiles={initialFiles} />}
-        {activeTool === 'base64' && <Base64ConverterTool onNotify={onNotify} />}
-        {activeTool === 'rounded' && <RoundedCornerTool onNotify={onNotify} />}
-        {activeTool === 'watermark' && <WatermarkerTool onNotify={onNotify} />}
-        {activeTool === 'meme' && <MemeGeneratorTool onNotify={onNotify} />}
-        {activeTool === 'palette' && <PaletteExtractorTool onNotify={onNotify} />}
-        {activeTool === 'adjust' && <FilterWatermarkTool onNotify={onNotify} />}
-        {activeTool === 'batch' && <BatchTool onNotify={onNotify} />}
+        {activeTool === 'base64' && <Base64ConverterTool onNotify={onNotify} initialFile={primaryFile} />}
+        {activeTool === 'rounded' && <RoundedCornerTool onNotify={onNotify} initialFile={primaryFile} />}
+        {activeTool === 'watermark' && <WatermarkerTool onNotify={onNotify} initialFile={primaryFile} />}
+        {activeTool === 'meme' && <MemeGeneratorTool onNotify={onNotify} initialFile={primaryFile} />}
+        {activeTool === 'palette' && <PaletteExtractorTool onNotify={onNotify} initialFile={primaryFile} />}
+        {activeTool === 'image-to-text' && <ImageToTextTool onNotify={onNotify} initialFile={primaryFile} />}
+        {activeTool === 'adjust' && <FilterWatermarkTool onNotify={onNotify} initialFile={primaryFile} />}
+        {activeTool === 'batch' && <BatchTool onNotify={onNotify} initialFiles={initialFiles} />}
       </div>
     </div>
   );

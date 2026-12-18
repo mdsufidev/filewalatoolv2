@@ -207,7 +207,7 @@ export const ContactUs: React.FC<ContactUsProps> = ({
                 <div className="w-10 h-10 rounded-full border border-zinc-200 dark:border-zinc-800 overflow-hidden bg-zinc-100 dark:bg-zinc-800 shrink-0">
                   <img
                     src="/founder-muhammad-sufiyan.webp"
-                    alt="Mohammad Sufiyan"
+                    alt="Muhamd Sufiyan"
                     className="w-full h-full object-cover"
                     onError={(e) => {
                       e.currentTarget.style.display = 'none';
@@ -216,9 +216,28 @@ export const ContactUs: React.FC<ContactUsProps> = ({
                 </div>
                 <div>
                   <div className="text-xs sm:text-sm font-semibold text-zinc-950 dark:text-zinc-50">
-                    Mohammad Sufiyan
+                    Muhamd Sufiyan
                   </div>
-                  <div className="flex items-center gap-1 text-xs text-zinc-500 dark:text-zinc-400 font-mono">
+                  <div className="text-[11px] text-zinc-600 dark:text-zinc-300 flex items-center gap-1 mt-0.5 flex-wrap">
+                    <span>Founder &amp; CEO of</span>
+                    <a
+                      href="https://naizon.in"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 font-semibold text-zinc-950 dark:text-white hover:text-red-600 transition-colors no-underline"
+                    >
+                      <img
+                        src="/naizon-logo.png"
+                        alt="Naizon.in"
+                        width={14}
+                        height={14}
+                        draggable={false}
+                        className="w-3.5 h-3.5 rounded-full object-cover shrink-0"
+                      />
+                      <span>Naizon.in</span>
+                    </a>
+                  </div>
+                  <div className="flex items-center gap-1 text-xs text-zinc-500 dark:text-zinc-400 font-mono mt-0.5">
                     <MapPin className="w-3 h-3 text-zinc-400" />
                     <span>Kushinagar, Uttar Pradesh, India</span>
                   </div>

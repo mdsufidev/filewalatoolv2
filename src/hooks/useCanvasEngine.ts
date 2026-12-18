@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import {
   CanvasEngine,
   ResizeOptions,
@@ -26,14 +26,31 @@ export function useCanvasEngine() {
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [result, setResult] = useState<ProcessedResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const taskSeqRef = useRef<number>(0);
+  const activeUrlRef = useRef<string | null>(null);
+
+  const commitResult = useCallback((seq: number, newResult: ProcessedResult): ProcessedResult | null => {
+    if (seq !== taskSeqRef.current) {
+      revokeSafeObjectURL(newResult.url);
+      return null;
+    }
+    if (activeUrlRef.current && activeUrlRef.current !== newResult.url) {
+      revokeSafeObjectURL(activeUrlRef.current);
+    }
+    activeUrlRef.current = newResult.url;
+    setResult(newResult);
+    return newResult;
+  }, []);
 
   const clearResult = useCallback(() => {
-    if (result?.url) {
-      revokeSafeObjectURL(result.url);
+    ++taskSeqRef.current;
+    if (activeUrlRef.current) {
+      revokeSafeObjectURL(activeUrlRef.current);
+      activeUrlRef.current = null;
     }
     setResult(null);
     setError(null);
-  }, [result]);
+  }, []);
 
   const processResize = useCallback(
     async (
@@ -41,6 +58,7 @@ export function useCanvasEngine() {
       options: ResizeOptions,
       originalSize?: number
     ): Promise<ProcessedResult | null> => {
+      const seq = ++taskSeqRef.current;
       setIsProcessing(true);
       setError(null);
       try {
@@ -52,31 +70,40 @@ export function useCanvasEngine() {
             ? Math.round(((originalSize - blob.size) / originalSize) * 100)
             : undefined;
 
-        const newResult: ProcessedResult = {
+        let outW = Math.max(1, Math.round(options.width));
+        let outH = Math.max(1, Math.round(options.height));
+        if (options.maintainAspectRatio !== false && (options.fitMode || 'stretch') === 'stretch' && img.naturalHeight > 0) {
+          const ratio = img.naturalWidth / img.naturalHeight;
+          if (outW / outH > ratio) {
+            outW = Math.round(outH * ratio);
+          } else {
+            outH = Math.round(outW / ratio);
+          }
+        }
+        const clamped = CanvasEngine.clampDimensions(outW, outH);
+
+        return commitResult(seq, {
           blob,
           url,
           sizeBytes: blob.size,
-          width: options.width,
-          height: options.height,
+          width: clamped.width,
+          height: clamped.height,
           format: options.format || 'image/jpeg',
           savedBytes,
           savedPercentage,
-        };
-
-        setResult((prev) => {
-          if (prev?.url) revokeSafeObjectURL(prev.url);
-          return newResult;
         });
-
-        return newResult;
       } catch (err: any) {
-        setError(err?.message || 'Resize operation failed');
+        if (seq === taskSeqRef.current) {
+          setError(err?.message || 'Resize operation failed');
+        }
         return null;
       } finally {
-        setIsProcessing(false);
+        if (seq === taskSeqRef.current) {
+          setIsProcessing(false);
+        }
       }
     },
-    []
+    [commitResult]
   );
 
   const processCompress = useCallback(
@@ -85,15 +112,16 @@ export function useCanvasEngine() {
       options: CompressOptions,
       originalSize: number
     ): Promise<ProcessedResult | null> => {
+      const seq = ++taskSeqRef.current;
       setIsProcessing(true);
       setError(null);
       try {
         const blob = await CanvasEngine.compress(img, options);
         const url = createSafeObjectURL(blob);
         const savedBytes = originalSize - blob.size;
-        const savedPercentage = Math.round((savedBytes / originalSize) * 100);
+        const savedPercentage = originalSize > 0 ? Math.round((savedBytes / originalSize) * 100) : 0;
 
-        const newResult: ProcessedResult = {
+        return commitResult(seq, {
           blob,
           url,
           sizeBytes: blob.size,
@@ -102,22 +130,19 @@ export function useCanvasEngine() {
           format: options.format || 'image/jpeg',
           savedBytes,
           savedPercentage,
-        };
-
-        setResult((prev) => {
-          if (prev?.url) revokeSafeObjectURL(prev.url);
-          return newResult;
         });
-
-        return newResult;
       } catch (err: any) {
-        setError(err?.message || 'Compression operation failed');
+        if (seq === taskSeqRef.current) {
+          setError(err?.message || 'Compression operation failed');
+        }
         return null;
       } finally {
-        setIsProcessing(false);
+        if (seq === taskSeqRef.current) {
+          setIsProcessing(false);
+        }
       }
     },
-    []
+    [commitResult]
   );
 
   const processConvert = useCallback(
@@ -127,6 +152,7 @@ export function useCanvasEngine() {
       quality: number,
       originalSize?: number
     ): Promise<ProcessedResult | null> => {
+      const seq = ++taskSeqRef.current;
       setIsProcessing(true);
       setError(null);
       try {
@@ -138,7 +164,7 @@ export function useCanvasEngine() {
             ? Math.round(((originalSize - blob.size) / originalSize) * 100)
             : undefined;
 
-        const newResult: ProcessedResult = {
+        return commitResult(seq, {
           blob,
           url,
           sizeBytes: blob.size,
@@ -147,22 +173,19 @@ export function useCanvasEngine() {
           format: targetFormat,
           savedBytes,
           savedPercentage,
-        };
-
-        setResult((prev) => {
-          if (prev?.url) revokeSafeObjectURL(prev.url);
-          return newResult;
         });
-
-        return newResult;
       } catch (err: any) {
-        setError(err?.message || 'Conversion failed');
+        if (seq === taskSeqRef.current) {
+          setError(err?.message || 'Conversion failed');
+        }
         return null;
       } finally {
-        setIsProcessing(false);
+        if (seq === taskSeqRef.current) {
+          setIsProcessing(false);
+        }
       }
     },
-    []
+    [commitResult]
   );
 
   const processCrop = useCallback(
@@ -171,35 +194,34 @@ export function useCanvasEngine() {
       cropRect: CropRect,
       format: ImageFormat = 'image/png'
     ): Promise<ProcessedResult | null> => {
+      const seq = ++taskSeqRef.current;
       setIsProcessing(true);
       setError(null);
       try {
         const blob = await CanvasEngine.crop(img, cropRect, format);
         const url = createSafeObjectURL(blob);
+        const clamped = CanvasEngine.clampDimensions(cropRect.width, cropRect.height);
 
-        const newResult: ProcessedResult = {
+        return commitResult(seq, {
           blob,
           url,
           sizeBytes: blob.size,
-          width: cropRect.width,
-          height: cropRect.height,
+          width: clamped.width,
+          height: clamped.height,
           format,
-        };
-
-        setResult((prev) => {
-          if (prev?.url) revokeSafeObjectURL(prev.url);
-          return newResult;
         });
-
-        return newResult;
       } catch (err: any) {
-        setError(err?.message || 'Cropping failed');
+        if (seq === taskSeqRef.current) {
+          setError(err?.message || 'Cropping failed');
+        }
         return null;
       } finally {
-        setIsProcessing(false);
+        if (seq === taskSeqRef.current) {
+          setIsProcessing(false);
+        }
       }
     },
-    []
+    [commitResult]
   );
 
   const processRotateFlip = useCallback(
@@ -208,6 +230,7 @@ export function useCanvasEngine() {
       options: RotateFlipOptions,
       format: ImageFormat = 'image/png'
     ): Promise<ProcessedResult | null> => {
+      const seq = ++taskSeqRef.current;
       setIsProcessing(true);
       setError(null);
       try {
@@ -215,29 +238,26 @@ export function useCanvasEngine() {
         const url = createSafeObjectURL(blob);
         const isQuarter = options.angle % 180 !== 0;
 
-        const newResult: ProcessedResult = {
+        return commitResult(seq, {
           blob,
           url,
           sizeBytes: blob.size,
           width: isQuarter ? img.naturalHeight : img.naturalWidth,
           height: isQuarter ? img.naturalWidth : img.naturalHeight,
           format,
-        };
-
-        setResult((prev) => {
-          if (prev?.url) revokeSafeObjectURL(prev.url);
-          return newResult;
         });
-
-        return newResult;
       } catch (err: any) {
-        setError(err?.message || 'Rotate/flip failed');
+        if (seq === taskSeqRef.current) {
+          setError(err?.message || 'Rotate/flip failed');
+        }
         return null;
       } finally {
-        setIsProcessing(false);
+        if (seq === taskSeqRef.current) {
+          setIsProcessing(false);
+        }
       }
     },
-    []
+    [commitResult]
   );
 
   const processFilters = useCallback(
@@ -246,35 +266,33 @@ export function useCanvasEngine() {
       filters: FilterOptions,
       format: ImageFormat = 'image/png'
     ): Promise<ProcessedResult | null> => {
+      const seq = ++taskSeqRef.current;
       setIsProcessing(true);
       setError(null);
       try {
         const blob = await CanvasEngine.applyFilters(img, filters, format);
         const url = createSafeObjectURL(blob);
 
-        const newResult: ProcessedResult = {
+        return commitResult(seq, {
           blob,
           url,
           sizeBytes: blob.size,
           width: img.naturalWidth,
           height: img.naturalHeight,
           format,
-        };
-
-        setResult((prev) => {
-          if (prev?.url) revokeSafeObjectURL(prev.url);
-          return newResult;
         });
-
-        return newResult;
       } catch (err: any) {
-        setError(err?.message || 'Filter application failed');
+        if (seq === taskSeqRef.current) {
+          setError(err?.message || 'Filter application failed');
+        }
         return null;
       } finally {
-        setIsProcessing(false);
+        if (seq === taskSeqRef.current) {
+          setIsProcessing(false);
+        }
       }
     },
-    []
+    [commitResult]
   );
 
   const processWatermark = useCallback(
@@ -283,45 +301,44 @@ export function useCanvasEngine() {
       watermark: WatermarkOptions,
       format: ImageFormat = 'image/png'
     ): Promise<ProcessedResult | null> => {
+      const seq = ++taskSeqRef.current;
       setIsProcessing(true);
       setError(null);
       try {
         const blob = await CanvasEngine.addWatermark(img, watermark, format);
         const url = createSafeObjectURL(blob);
 
-        const newResult: ProcessedResult = {
+        return commitResult(seq, {
           blob,
           url,
           sizeBytes: blob.size,
           width: img.naturalWidth,
           height: img.naturalHeight,
           format,
-        };
-
-        setResult((prev) => {
-          if (prev?.url) revokeSafeObjectURL(prev.url);
-          return newResult;
         });
-
-        return newResult;
       } catch (err: any) {
-        setError(err?.message || 'Watermark failed');
+        if (seq === taskSeqRef.current) {
+          setError(err?.message || 'Watermark failed');
+        }
         return null;
       } finally {
-        setIsProcessing(false);
+        if (seq === taskSeqRef.current) {
+          setIsProcessing(false);
+        }
       }
     },
-    []
+    [commitResult]
   );
 
-  // Clean up on unmount
+  // Clean up only on unmount
   useEffect(() => {
     return () => {
-      if (result?.url) {
-        revokeSafeObjectURL(result.url);
+      if (activeUrlRef.current) {
+        revokeSafeObjectURL(activeUrlRef.current);
+        activeUrlRef.current = null;
       }
     };
-  }, [result]);
+  }, []);
 
   return {
     isProcessing,

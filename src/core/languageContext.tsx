@@ -196,17 +196,17 @@ export const TOOL_TRANSLATIONS: Record<string, { name: { en: string; hi: string 
     },
   },
   'pdf-to-jpg': {
-    name: { en: 'PDF to JPG Converter', hi: 'PDF से JPG फ़ोटो निकालें' },
+    name: { en: 'PDF to Image Converter', hi: 'PDF से इमेज (JPG / PNG) निकालें' },
     desc: {
-      en: 'Extract high-resolution JPG images from every page of your PDF.',
-      hi: 'PDF के हर पेज को साफ और हाई-क्वालिटी JPG फ़ोटो में बदलें।',
+      en: 'Convert every PDF page into high-resolution JPG, PNG, or WebP images.',
+      hi: 'PDF के हर पेज को साफ और हाई-क्वालिटी JPG, PNG या WebP फ़ोटो में बदलें।',
     },
   },
   'image-to-pdf': {
-    name: { en: 'Photos to PDF Converter', hi: 'फ़ोटो से PDF बनाएं' },
+    name: { en: 'Image to PDF Converter', hi: 'इमेज से PDF बनाएं' },
     desc: {
-      en: 'Compile JPG & PNG photos or marksheets into a clean, shareable PDF.',
-      hi: 'अपने फोन से खींची तस्वीरों या मार्कशीट से 1 क्लिक में साफ PDF बनाएं।',
+      en: 'Convert JPG, PNG, and WebP images or marksheets into a clean, shareable PDF.',
+      hi: 'JPG, PNG या खींची हुई तस्वीरों से 1 क्लिक में साफ PDF बनाएं।',
     },
   },
   'split-pdf': {
@@ -274,36 +274,37 @@ interface LanguageContextType {
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
 
 export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [language, setLanguageState] = useState<Language>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        // 1. Check URL param ?lang=hi or ?lang=en
-        const urlParams = new URLSearchParams(window.location.search);
-        const urlLang = urlParams.get('lang');
-        if (urlLang === 'hi' || urlLang === 'en') {
-          return urlLang;
-        }
-
-        // 2. Check localStorage
-        const stored = localStorage.getItem('filewala_language');
-        if (stored === 'hi' || stored === 'en') {
-          return stored;
-        }
-      } catch (e) {
-        // ignore
-      }
-    }
-    return 'en';
-  });
+  const [language, setLanguageState] = useState<Language>('en');
+  const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
     try {
+      const urlParams = new URLSearchParams(window.location.search);
+      const urlLang = urlParams.get('lang');
+      if (urlLang === 'hi' || urlLang === 'en') {
+        setLanguageState(urlLang);
+      } else {
+        const stored = localStorage.getItem('filewala_language');
+        if (stored === 'hi' || stored === 'en') {
+          setLanguageState(stored);
+        }
+      }
+    } catch {
+      // ignore
+    } finally {
+      setHydrated(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
       localStorage.setItem('filewala_language', language);
       document.documentElement.lang = language === 'hi' ? 'hi-IN' : 'en-IN';
-    } catch (e) {
+    } catch {
       // ignore
     }
-  }, [language]);
+  }, [language, hydrated]);
 
   const setLanguage = (lang: Language) => {
     setLanguageState(lang);

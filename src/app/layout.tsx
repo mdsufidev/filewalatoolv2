@@ -1,7 +1,22 @@
 import type { Metadata } from 'next';
+import { Outfit, Sniglet } from 'next/font/google';
 import './globals.css';
 import { Providers } from './providers';
 import { AppShell } from '@/components/layout/AppShell';
+
+const outfit = Outfit({
+  subsets: ['latin'],
+  weight: ['800', '900'],
+  variable: '--font-outfit',
+  display: 'swap',
+});
+
+const sniglet = Sniglet({
+  subsets: ['latin'],
+  weight: ['800'],
+  variable: '--font-sniglet',
+  display: 'swap',
+});
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://www.filewalatool.com'),
@@ -21,23 +36,13 @@ export const metadata: Metadata = {
     'Protean UTIITSL photo resize',
     'Indian government photo resize',
   ],
-  alternates: {
-    canonical: 'https://www.filewalatool.com/',
-    languages: {
-      'en-IN': 'https://www.filewalatool.com/',
-      'hi-IN': 'https://www.filewalatool.com/?lang=hi',
-      'x-default': 'https://www.filewalatool.com/',
-    },
-  },
   openGraph: {
     type: 'website',
     title: 'FileWala Tool - Indian Government Document & Photo Resizer Suite',
     description:
       '100% Client-Side Indian Government Document Resizer. Precision photo and signature compliance for PAN, Passport Seva, UPSC & SSC.',
-    url: 'https://www.filewalatool.com/',
     siteName: 'FileWala Tool',
     locale: 'en_IN',
-    alternateLocale: 'hi_IN',
     images: [
       {
         url: '/og-image.png',
@@ -87,32 +92,49 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en-IN" className="light" suppressHydrationWarning>
+    <html lang="en-IN" className={`light ${outfit.variable} ${sniglet.variable}`} suppressHydrationWarning>
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Outfit:wght@800;900&family=Sniglet:wght@800&display=swap"
-          rel="stylesheet"
-        />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
             __html: JSON.stringify({
               '@context': 'https://schema.org',
-              '@type': 'WebApplication',
-              name: 'FileWala Tool - Indian Government Document & Photo Resizer Suite',
-              url: 'https://www.filewalatool.com/',
-              applicationCategory: 'UtilitiesApplication',
-              operatingSystem: 'All',
-              inLanguage: ['en-IN', 'hi-IN', 'en'],
-              description:
-                '100% Client-Side Indian Government Document Resizer. Precision photo and signature compliance for PAN (Protean/UTIITSL), Passport Seva (350x450px), UPSC & SSC (with Date Stamp), EPFO & Banking forms under 20KB-300KB.',
-              offers: {
-                '@type': 'Offer',
-                price: '0',
-                priceCurrency: 'INR',
-              },
+              '@graph': [
+                {
+                  '@type': 'Organization',
+                  '@id': 'https://www.filewalatool.com/#organization',
+                  name: 'FileWala Tool',
+                  url: 'https://www.filewalatool.com/',
+                  logo: {
+                    '@type': 'ImageObject',
+                    url: 'https://www.filewalatool.com/logo.png',
+                  },
+                },
+                {
+                  '@type': 'WebSite',
+                  '@id': 'https://www.filewalatool.com/#website',
+                  url: 'https://www.filewalatool.com/',
+                  name: 'FileWala Tool',
+                  publisher: { '@id': 'https://www.filewalatool.com/#organization' },
+                  inLanguage: ['en-IN', 'hi-IN'],
+                },
+                {
+                  '@type': 'WebApplication',
+                  '@id': 'https://www.filewalatool.com/#webapp',
+                  name: 'FileWala Tool - Indian Government Document & Photo Resizer Suite',
+                  url: 'https://www.filewalatool.com/',
+                  applicationCategory: 'UtilitiesApplication',
+                  operatingSystem: 'All',
+                  inLanguage: ['en-IN', 'hi-IN', 'en'],
+                  description:
+                    '100% Client-Side Indian Government Document Resizer. Precision photo and signature compliance for PAN (Protean/UTIITSL), Passport Seva (350x450px), UPSC & SSC (with Date Stamp), EPFO & Banking forms under 20KB-300KB.',
+                  offers: {
+                    '@type': 'Offer',
+                    price: '0',
+                    priceCurrency: 'INR',
+                  },
+                },
+              ],
             }),
           }}
         />

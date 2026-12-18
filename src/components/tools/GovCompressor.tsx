@@ -1,35 +1,26 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
-  FileArchive,
-  CheckCircle2,
   Download,
   Sparkles,
-  ShieldCheck,
-  FileCheck2,
-  HelpCircle,
-  ChevronDown,
-  Info,
-  Sliders,
-  Eye,
   FileText,
-  AlertCircle,
-  FileImage,
-  Copy,
-  Share2,
-  X,
   ZoomIn,
   Loader2,
-  Keyboard,
+  ExternalLink,
+  UploadCloud,
+  X,
+  FileArchive,
+  Eye,
   RefreshCw,
 } from 'lucide-react';
-import { Dropzone } from '../ui/Dropzone';
-import { Button } from '../ui/Button';
-import { Slider } from '../ui/Slider';
+import { openPdfInNewTab } from '../../utils/openPdfInNewTab';
+import { ImageDropzoneShell } from './common/ImageDropzoneShell';
+import { ImageWorkbenchFrame } from './common/ImageWorkbenchFrame';
+import { WorkbenchHeader } from './common/WorkbenchHeader';
+import { MobileStickyBar } from './common/MobileStickyBar';
+import { SendToToolBar } from './common/SendToToolBar';
 import { useTheme } from '../../core/themeContext';
-import { useLanguage } from '../../core/languageContext';
-import { ComplianceProgressBar } from './ComplianceProgressBar';
 import {
   createSafeObjectURL,
   revokeSafeObjectURL,
@@ -38,18 +29,18 @@ import {
 } from '../../utils/memory';
 import { compressCanvasToPortalSpecs } from '../../utils/jpegDpi';
 import { CanvasEngine } from '../../core/engine/CanvasEngine';
-import {
-  copyImageToClipboard,
-  shareFileOrBlob,
-  isShareSupported,
-} from '../../utils/clipboardAndShare';
+import { copyImageToClipboard, shareFileOrBlob } from '../../utils/clipboardAndShare';
 import { PDFDocument } from 'pdf-lib';
-import { pdfjsLib, ensurePdfWorkerInitialized } from '../../core/pdfWorker';
+import { pdfjsLib, PDFJS_VERSION, ensurePdfWorkerInitialized } from '../../core/pdfWorker';
+import {
+  inspectPdfSafely,
+  unlockPdfWithPassword,
+  PdfPasswordError,
+} from '../../utils/pdfUnlock';
 import { PdfPreviewModal } from './pdf/PdfPreviewModal';
+import { LockedPdfModal } from './pdf/LockedPdfModal';
 import { GovToolGuideSection } from './gov/GovToolGuideSection';
-import { MobileStickyBar } from './common/MobileStickyBar';
 
-// Initialize PDF.js worker safely
 ensurePdfWorkerInitialized();
 
 export type GovPortalPreset =
@@ -73,7 +64,7 @@ const GOV_PRESETS: Record<GovPortalPreset, GovPortalPresetConfig> = {
   'under-20kb': {
     id: 'under-20kb',
     name: 'Under 20 KB',
-    portalDescription: 'NSDL PAN Signature, SSC & UPSC Signature (10-20 KB)',
+    portalDescription: 'NSDL PAN Signature, SSC & UPSC Signature (10–20 KB)',
     targetMaxKb: 20,
     targetMinKb: 5,
   },
@@ -114,17 +105,37 @@ const GOV_PRESETS: Record<GovPortalPreset, GovPortalPresetConfig> = {
   },
   custom: {
     id: 'custom',
-    name: 'Custom KB Bound',
+    name: 'Custom KB',
     portalDescription: 'Manually specify upper and lower size bounds',
     targetMaxKb: 100,
     targetMinKb: 20,
   },
 };
 
+const PRESET_ORDER: GovPortalPreset[] = [
+  'under-20kb',
+  'under-50kb',
+  'under-100kb',
+  'under-200kb',
+  'under-300kb',
+  'under-500kb',
+  'custom',
+];
+
+const DOC_ACCEPT = 'image/*,.svg,.heic,.heif,.avif,.webp,.bmp,.ico,.gif,application/pdf,.pdf';
+
+function isPdfFile(file: File): boolean {
+  return file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+}
+
+function isImageFile(file: File): boolean {
+  if (file.type.startsWith('image/')) return true;
+  return /\.(jpe?g|png|webp|avif|bmp|heic|heif|svg|gif|ico)$/i.test(file.name);
+}
+
 /**
- * High-Clarity Document Text Sharpening & Background Cleaning Filter.
- * Converts paper noise/grain into pure white (which compresses to ~0 bytes in JPEG/PDF)
- * and deepens character strokes to keep candidate names, roll numbers, and marks razor-sharp.
+ * Gentle Document Text Sharpening & Background Cleaning Filter.
+ * Preserves anti-aliased font edges while lifting bright paper noise (> 228) to white.
  */
 function applyTextClarityFilter(ctx: CanvasRenderingContext2D, width: number, height: number): void {
   try {
@@ -136,20 +147,16 @@ function applyTextClarityFilter(ctx: CanvasRenderingContext2D, width: number, he
       const r = d[i];
       const g = d[i + 1];
       const b = d[i + 2];
-      // Perceptual luminance calculation
       const lum = 0.299 * r + 0.587 * g + 0.114 * b;
 
-      if (lum > 185) {
-        // Clean paper grain, yellowing, and scanner background to pure white
-        // In JPEG, solid white regions compress down to near zero bytes!
+      if (lum > 228) {
         d[i] = 255;
         d[i + 1] = 255;
         d[i + 2] = 255;
-      } else if (lum < 135) {
-        // Deepen and sharpen dark text characters (roll numbers, names, signatures)
-        d[i] = Math.max(0, Math.floor(r * 0.72));
-        d[i + 1] = Math.max(0, Math.floor(g * 0.72));
-        d[i + 2] = Math.max(0, Math.floor(b * 0.72));
+      } else if (lum < 120) {
+        d[i] = Math.max(0, Math.floor(r * 0.84));
+        d[i + 1] = Math.max(0, Math.floor(g * 0.84));
+        d[i + 2] = Math.max(0, Math.floor(b * 0.84));
       }
     }
 
@@ -184,19 +191,35 @@ export const GovCompressor: React.FC<GovCompressorProps> = ({
 }) => {
   const { theme } = useTheme();
   const isDark = theme === 'dark';
-  const { t, language } = useLanguage();
 
   const [selectedPreset, setSelectedPreset] = useState<GovPortalPreset>(
     resolveInitialGovPreset(initialTargetKb)
   );
   const [customMaxKb, setCustomMaxKb] = useState<number>(initialTargetKb || 100);
-  const [customMinKb, setCustomMinKb] = useState<number>(Math.max(5, Math.round((initialTargetKb || 100) * 0.2)));
-  const [textClarityBoost, setTextClarityBoost] = useState<boolean>(true);
+  const [customMinKb, setCustomMinKb] = useState<number>(
+    Math.max(5, Math.round((initialTargetKb || 100) * 0.2))
+  );
+  const [draftCustom, setDraftCustom] = useState({
+    minKb: String(Math.max(5, Math.round((initialTargetKb || 100) * 0.2))),
+    maxKb: String(initialTargetKb || 100),
+  });
+  const [textClarityBoost, setTextClarityBoost] = useState<boolean>(false);
 
-  // File state
+  // File & preview state
   const [sourceFile, setSourceFile] = useState<File | null>(null);
+  const [customFilename, setCustomFilename] = useState<string>('compressed-document');
   const [fileType, setFileType] = useState<'image' | 'pdf'>('image');
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [isLoadingFile, setIsLoadingFile] = useState<boolean>(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [isWorkspaceDragOver, setIsWorkspaceDragOver] = useState<boolean>(false);
+  const [isCopied, setIsCopied] = useState<boolean>(false);
+  const [showCompressedPreview, setShowCompressedPreview] = useState<boolean>(true);
+
+  // Password-protected PDF unlock modal state
+  const [pendingLockedFile, setPendingLockedFile] = useState<File | null>(null);
+  const [isUnlockingPdf, setIsUnlockingPdf] = useState<boolean>(false);
+  const [unlockModalError, setUnlockModalError] = useState<string | null>(null);
 
   // Processing & Result State
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
@@ -211,126 +234,250 @@ export const GovCompressor: React.FC<GovCompressorProps> = ({
   // Inspector modal state
   const [isPreviewModalOpen, setIsPreviewModalOpen] = useState<boolean>(false);
 
-  // FAQ state
-  const [openFaq, setOpenFaq] = useState<number | null>(null);
+  // Refs
+  const loadedInitialFileRef = useRef<File | null>(null);
+  const replaceInputRef = useRef<HTMLInputElement>(null);
+  const previewUrlRef = useRef<string | null>(null);
+  const resultUrlRef = useRef<string | null>(null);
+  const resultThumbUrlRef = useRef<string | null>(null);
+  const loadSeqRef = useRef<number>(0);
+  const compressSeqRef = useRef<number>(0);
+  const onNotifyRef = useRef(onNotify);
+  onNotifyRef.current = onNotify;
+
+  previewUrlRef.current = previewUrl;
+  resultUrlRef.current = resultUrl;
+  resultThumbUrlRef.current = resultThumbUrl;
 
   const activePreset = GOV_PRESETS[selectedPreset];
-  const maxKb = selectedPreset === 'custom' ? customMaxKb : activePreset.targetMaxKb;
-  const minKb = selectedPreset === 'custom' ? customMinKb : activePreset.targetMinKb;
+  const maxKb =
+    selectedPreset === 'custom' ? Math.max(10, Math.min(2500, customMaxKb || 100)) : activePreset.targetMaxKb;
+  const minKb =
+    selectedPreset === 'custom'
+      ? Math.max(2, Math.min(maxKb, customMinKb || 5))
+      : activePreset.targetMinKb;
 
   useEffect(() => {
     return () => {
-      if (previewUrl) revokeSafeObjectURL(previewUrl);
-      if (resultUrl) revokeSafeObjectURL(resultUrl);
-      if (resultThumbUrl) revokeSafeObjectURL(resultThumbUrl);
+      ++loadSeqRef.current;
+      ++compressSeqRef.current;
+      if (previewUrlRef.current) revokeSafeObjectURL(previewUrlRef.current);
+      if (resultUrlRef.current) revokeSafeObjectURL(resultUrlRef.current);
+      if (
+        resultThumbUrlRef.current &&
+        resultThumbUrlRef.current !== previewUrlRef.current &&
+        resultThumbUrlRef.current !== resultUrlRef.current
+      ) {
+        revokeSafeObjectURL(resultThumbUrlRef.current);
+      }
     };
-  }, [previewUrl, resultUrl, resultThumbUrl]);
+  }, []);
 
-  const handleResetFile = useCallback(() => {
-    if (resultUrl) revokeSafeObjectURL(resultUrl);
-    if (resultThumbUrl) revokeSafeObjectURL(resultThumbUrl);
-    if (previewUrl) revokeSafeObjectURL(previewUrl);
+  const clearObjectUrls = useCallback(() => {
+    if (resultUrlRef.current) {
+      revokeSafeObjectURL(resultUrlRef.current);
+      resultUrlRef.current = null;
+    }
+    if (
+      resultThumbUrlRef.current &&
+      resultThumbUrlRef.current !== previewUrlRef.current &&
+      resultThumbUrlRef.current !== resultUrlRef.current
+    ) {
+      revokeSafeObjectURL(resultThumbUrlRef.current);
+      resultThumbUrlRef.current = null;
+    }
+    if (previewUrlRef.current) {
+      revokeSafeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = null;
+    }
     setResultUrl(null);
     setResultThumbUrl(null);
     setResultBlob(null);
-    setSourceFile(null);
+    setResultSizeBytes(0);
     setPreviewUrl(null);
-  }, [previewUrl, resultThumbUrl, resultUrl]);
+  }, []);
 
-  const handleReAdjust = useCallback(() => {
-    if (resultUrl) revokeSafeObjectURL(resultUrl);
-    if (resultThumbUrl) revokeSafeObjectURL(resultThumbUrl);
-    setResultUrl(null);
-    setResultThumbUrl(null);
-    setResultBlob(null);
-  }, [resultThumbUrl, resultUrl]);
+  const renderPdfFirstPagePreview = useCallback(async (pdfFile: File): Promise<{ url: string | null; pages: number }> => {
+    let loadingTask: any = null;
+    let pdfDoc: any = null;
+    try {
+      const arrayBuf = await pdfFile.arrayBuffer();
+      loadingTask = pdfjsLib.getDocument({
+        data: new Uint8Array(arrayBuf),
+        cMapUrl: `https://unpkg.com/pdfjs-dist@${PDFJS_VERSION}/cmaps/`,
+        cMapPacked: true,
+      });
+      pdfDoc = await loadingTask.promise;
+      const pages = pdfDoc.numPages || 1;
 
-  const handleFileSelected = useCallback(async (files: File[]) => {
-    const file = files[0];
-    if (!file) return;
-
-    if (resultUrl) {
-      revokeSafeObjectURL(resultUrl);
-      setResultUrl(null);
-      setResultBlob(null);
-    }
-    if (resultThumbUrl) {
-      revokeSafeObjectURL(resultThumbUrl);
-      setResultThumbUrl(null);
-    }
-    if (previewUrl) {
-      revokeSafeObjectURL(previewUrl);
-      setPreviewUrl(null);
-    }
-
-    setSourceFile(file);
-
-    if (file.type === 'application/pdf') {
-      setFileType('pdf');
-      let loadingTask: any = null;
-      let pdfDoc: any = null;
+      const firstPage = await pdfDoc.getPage(1);
       try {
-        const arrayBuf = await file.arrayBuffer();
-        loadingTask = pdfjsLib.getDocument({
-          data: new Uint8Array(arrayBuf),
-          cMapUrl: `https://unpkg.com/pdfjs-dist@${pdfjsLib.version || '6.4.299'}/cmaps/`,
-          cMapPacked: true,
-        });
-        pdfDoc = await loadingTask.promise;
-        setPdfPageCount(pdfDoc.numPages);
-
-        // Generate immediate high-clarity preview of Page 1
-        const firstPage = await pdfDoc.getPage(1);
-        try {
-          const viewport = firstPage.getViewport({ scale: 1.0 });
-          const canvas = document.createElement('canvas');
-          canvas.width = Math.round(viewport.width);
-          canvas.height = Math.round(viewport.height);
-          const ctx = canvas.getContext('2d');
-          if (ctx) {
-            ctx.fillStyle = '#FFFFFF';
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-            await firstPage.render({ canvasContext: ctx, viewport, canvas } as any).promise;
-            canvas.toBlob((blob) => {
-              canvas.width = 0;
-              canvas.height = 0;
-              if (blob) {
-                const url = createSafeObjectURL(blob);
-                setPreviewUrl(url);
-              }
-            }, 'image/jpeg', 0.85);
-          }
-        } finally {
-          try {
-            firstPage.cleanup?.();
-          } catch {
-            // ignore
-          }
+        const viewport = firstPage.getViewport({ scale: 1.1 });
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(viewport.width));
+        canvas.height = Math.max(1, Math.round(viewport.height));
+        const ctx = canvas.getContext('2d');
+        let previewBlob: Blob | null = null;
+        if (ctx) {
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          await firstPage.render({ canvasContext: ctx, viewport, canvas } as any).promise;
+          previewBlob = await new Promise<Blob | null>((resolve) =>
+            canvas.toBlob(resolve, 'image/jpeg', 0.85)
+          );
         }
-      } catch {
-        setPdfPageCount(1);
+        canvas.width = 0;
+        canvas.height = 0;
+        return { url: previewBlob ? createSafeObjectURL(previewBlob) : null, pages };
       } finally {
-        if (pdfDoc) {
-          try {
-            await pdfDoc.destroy?.();
-            await loadingTask?.destroy?.();
-          } catch {
-            // ignore
-          }
+        try {
+          firstPage.cleanup?.();
+        } catch {
+          // ignore
         }
       }
-      onNotify('PDF Document Loaded', `${file.name} (${formatBytes(file.size)}) ready for compression.`, 'info');
-    } else if (file.type.startsWith('image/')) {
-      setFileType('image');
-      const tempUrl = createSafeObjectURL(file);
-      setPreviewUrl(tempUrl);
-      onNotify('Image Loaded', `${file.name} (${formatBytes(file.size)}) ready for compression.`, 'info');
-    } else {
-      onNotify('Invalid File', 'Please select a PDF document or JPG/PNG image.', 'error');
+    } finally {
+      if (pdfDoc) {
+        try {
+          await pdfDoc.destroy?.();
+          await loadingTask?.destroy?.();
+        } catch {
+          // ignore
+        }
+      }
     }
-  }, [onNotify, previewUrl, resultThumbUrl, resultUrl]);
+  }, []);
 
-  // Global paste listener to paste screenshot / document directly (Ctrl+V)
+  const applyReadyPdfFile = useCallback(
+    async (readyFile: File, seq: number, notifyUnlocked = false) => {
+      const { url, pages } = await renderPdfFirstPagePreview(readyFile);
+      if (seq !== loadSeqRef.current) {
+        if (url) revokeSafeObjectURL(url);
+        return;
+      }
+      clearObjectUrls();
+      setSourceFile(readyFile);
+      setFileType('pdf');
+      setPdfPageCount(pages);
+      setPreviewUrl(url);
+      setCustomFilename(`${readyFile.name.replace(/\.[^/.]+$/, '') || 'document'}-under-${maxKb}kb`);
+      setShowCompressedPreview(true);
+      onNotifyRef.current(
+        notifyUnlocked ? 'PDF Unlocked Permanently' : 'PDF Document Loaded',
+        `${readyFile.name} (${formatBytes(readyFile.size)}) · ${pages} page(s) ready to compress.`,
+        notifyUnlocked ? 'success' : 'info'
+      );
+    },
+    [clearObjectUrls, maxKb, renderPdfFirstPagePreview]
+  );
+
+  const handleFileSelected = useCallback(
+    async (files: File[]) => {
+      const file = files[0];
+      if (!file) return;
+
+      const pdf = isPdfFile(file);
+      const image = !pdf && isImageFile(file);
+      if (!pdf && !image) {
+        const msg = 'Please select a valid PDF document or JPG/PNG/WebP/HEIC image.';
+        setUploadError(msg);
+        onNotifyRef.current('Invalid File', msg, 'error');
+        return;
+      }
+
+      const seq = ++loadSeqRef.current;
+      ++compressSeqRef.current;
+      setUploadError(null);
+      setIsLoadingFile(true);
+      setUnlockModalError(null);
+
+      try {
+        if (pdf) {
+          const inspectRes = await inspectPdfSafely(file);
+          if (seq !== loadSeqRef.current) return;
+
+          if (inspectRes.status === 'locked') {
+            setPendingLockedFile(file);
+            setIsLoadingFile(false);
+            return;
+          }
+
+          if (inspectRes.status === 'error') {
+            const msg = inspectRes.errorMessage || 'Could not read this PDF file.';
+            setUploadError(msg);
+            onNotifyRef.current('Invalid PDF', msg, 'error');
+            return;
+          }
+
+          await applyReadyPdfFile(inspectRes.file, seq, inspectRes.file !== file);
+        } else {
+          const img = await CanvasEngine.loadImage(file, { maxDimension: 1800 });
+          if (seq !== loadSeqRef.current) {
+            if (img.src.startsWith('blob:')) revokeSafeObjectURL(img.src);
+            return;
+          }
+          clearObjectUrls();
+          setSourceFile(file);
+          setFileType('image');
+          setPdfPageCount(1);
+          setPreviewUrl(img.src);
+          setCustomFilename(`${file.name.replace(/\.[^/.]+$/, '') || 'document'}-under-${maxKb}kb`);
+          setShowCompressedPreview(true);
+          onNotifyRef.current(
+            'Image Loaded',
+            `${file.name} (${formatBytes(file.size)}) ready for compression.`,
+            'info'
+          );
+        }
+      } catch (err: unknown) {
+        if (seq !== loadSeqRef.current) return;
+        const msg = err instanceof Error ? err.message : 'Could not load the selected file.';
+        setUploadError(msg);
+        onNotifyRef.current('Load Error', msg, 'error');
+      } finally {
+        if (seq === loadSeqRef.current) {
+          setIsLoadingFile(false);
+        }
+      }
+    },
+    [applyReadyPdfFile, clearObjectUrls, maxKb]
+  );
+
+  const handleUnlockLockedPdf = useCallback(
+    async (password: string) => {
+      if (!pendingLockedFile || isUnlockingPdf) return;
+      const seq = ++loadSeqRef.current;
+      setIsUnlockingPdf(true);
+      setUnlockModalError(null);
+
+      try {
+        const unlocked = await unlockPdfWithPassword(pendingLockedFile, password);
+        if (seq !== loadSeqRef.current) return;
+        setPendingLockedFile(null);
+        await applyReadyPdfFile(unlocked.file, seq, true);
+      } catch (err: unknown) {
+        if (seq !== loadSeqRef.current) return;
+        if (err instanceof PdfPasswordError) {
+          setUnlockModalError(err.message);
+        } else {
+          setUnlockModalError(err instanceof Error ? err.message : 'Could not unlock PDF.');
+        }
+      } finally {
+        if (seq === loadSeqRef.current) {
+          setIsUnlockingPdf(false);
+        }
+      }
+    },
+    [applyReadyPdfFile, isUnlockingPdf, pendingLockedFile]
+  );
+
+  const handleCancelLockedPdf = useCallback(() => {
+    setPendingLockedFile(null);
+    setUnlockModalError(null);
+    setIsUnlockingPdf(false);
+  }, []);
+
+  // Global paste listener (Ctrl+V)
   useEffect(() => {
     const handlePaste = (e: ClipboardEvent) => {
       const items = e.clipboardData?.items;
@@ -340,7 +487,7 @@ export const GovCompressor: React.FC<GovCompressorProps> = ({
         if (item.type.indexOf('image') !== -1 || item.type === 'application/pdf') {
           const file = item.getAsFile();
           if (file) {
-            handleFileSelected([file]);
+            void handleFileSelected([file]);
             break;
           }
         }
@@ -350,16 +497,16 @@ export const GovCompressor: React.FC<GovCompressorProps> = ({
     return () => window.removeEventListener('paste', handlePaste);
   }, [handleFileSelected]);
 
-  // Load initial file if passed from drag-and-drop or parent workspace
   useEffect(() => {
-    if (initialFile) {
-      handleFileSelected([initialFile]);
+    if (initialFile && initialFile !== loadedInitialFileRef.current) {
+      loadedInitialFileRef.current = initialFile;
+      void handleFileSelected([initialFile]);
     }
   }, [initialFile, handleFileSelected]);
 
-  // Compress Document
   const handleCompress = useCallback(async () => {
     if (!sourceFile) return;
+    const seq = ++compressSeqRef.current;
     setIsProcessing(true);
     setProgressPercent(10);
     setProgressStage('Initializing document engine...');
@@ -368,20 +515,12 @@ export const GovCompressor: React.FC<GovCompressorProps> = ({
       if (fileType === 'image') {
         setProgressPercent(30);
         setProgressStage('Loading and analyzing image pixels...');
-        const img = await CanvasEngine.loadImage(sourceFile);
+        const imgMaxDim = maxKb >= 250 ? 2600 : maxKb >= 120 ? 2200 : 1800;
+        const img = await CanvasEngine.loadImage(sourceFile, { maxDimension: imgMaxDim });
+        if (seq !== compressSeqRef.current) return;
 
-        let targetW = img.naturalWidth;
-        let targetH = img.naturalHeight;
-        const maxDimension = 1800; // max crisp size for gov proofs
-        if (targetW > maxDimension || targetH > maxDimension) {
-          if (targetW > targetH) {
-            targetH = Math.round((targetH * maxDimension) / targetW);
-            targetW = maxDimension;
-          } else {
-            targetW = Math.round((targetW * maxDimension) / targetH);
-            targetH = maxDimension;
-          }
-        }
+        const targetW = img.naturalWidth || img.width;
+        const targetH = img.naturalHeight || img.height;
 
         const canvas = document.createElement('canvas');
         canvas.width = targetW;
@@ -389,11 +528,12 @@ export const GovCompressor: React.FC<GovCompressorProps> = ({
         const ctx = canvas.getContext('2d', { willReadFrequently: true });
         if (!ctx) throw new Error('Canvas initialization failed');
 
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
         ctx.fillStyle = '#FFFFFF';
         ctx.fillRect(0, 0, targetW, targetH);
         ctx.drawImage(img, 0, 0, targetW, targetH);
 
-        // Apply text clarity boost if enabled
         if (textClarityBoost) {
           setProgressPercent(50);
           setProgressStage('Enhancing text contrast & cleaning paper background...');
@@ -409,55 +549,75 @@ export const GovCompressor: React.FC<GovCompressorProps> = ({
         });
         canvas.width = 0;
         canvas.height = 0;
+        if (seq !== compressSeqRef.current) return;
 
-        if (resultUrl) revokeSafeObjectURL(resultUrl);
-        if (resultThumbUrl) revokeSafeObjectURL(resultThumbUrl);
+        if (resultUrlRef.current) revokeSafeObjectURL(resultUrlRef.current);
+        if (
+          resultThumbUrlRef.current &&
+          resultThumbUrlRef.current !== previewUrlRef.current &&
+          resultThumbUrlRef.current !== resultUrlRef.current
+        ) {
+          revokeSafeObjectURL(resultThumbUrlRef.current);
+        }
 
         const outUrl = createSafeObjectURL(compressionResult.blob);
+        resultUrlRef.current = outUrl;
+        resultThumbUrlRef.current = outUrl;
 
         setResultBlob(compressionResult.blob);
         setResultUrl(outUrl);
         setResultThumbUrl(outUrl);
         setResultSizeBytes(compressionResult.sizeBytes);
-
+        setShowCompressedPreview(true);
         setProgressPercent(100);
         setProgressStage('Document compression complete!');
 
-        onNotify(
-          'Document Compressed Successfully!',
-          `Original: ${formatBytes(sourceFile.size)} ➔ Optimized: ${formatBytes(compressionResult.sizeBytes)} (Under ${maxKb} KB)`,
+        onNotifyRef.current(
+          'Document Compressed!',
+          `Original: ${formatBytes(sourceFile.size)} → Optimized: ${formatBytes(compressionResult.sizeBytes)}`,
           'success'
         );
       } else {
-        // High-Clarity PDF Compression Pipeline
         const arrayBuf = await sourceFile.arrayBuffer();
+        if (seq !== compressSeqRef.current) return;
+
         const maxBytes = maxKb * 1024;
         const minBytes = minKb * 1024;
 
-        // Step 1: Check if pure structural deflation via pdf-lib is already enough
         try {
           const directDoc = await PDFDocument.load(arrayBuf, { ignoreEncryption: true });
           const directBytes = await directDoc.save({ useObjectStreams: true });
+          if (seq !== compressSeqRef.current) return;
+
           if (directBytes.length <= maxBytes && (minBytes === 0 || directBytes.length >= minBytes)) {
-            const directBlob = new Blob([new Uint8Array(directBytes).buffer as ArrayBuffer], { type: 'application/pdf' });
-            if (resultUrl) revokeSafeObjectURL(resultUrl);
+            const directBlob = new Blob([new Uint8Array(directBytes).buffer as ArrayBuffer], {
+              type: 'application/pdf',
+            });
+            if (resultUrlRef.current) revokeSafeObjectURL(resultUrlRef.current);
             const directUrl = createSafeObjectURL(directBlob);
+            resultUrlRef.current = directUrl;
             setResultBlob(directBlob);
             setResultUrl(directUrl);
             setResultSizeBytes(directBlob.size);
-            if (previewUrl) setResultThumbUrl(previewUrl);
-            onNotify(
-              'PDF Optimized with Pure Vector Text!',
-              `Preserved 100% original vector text: ${formatBytes(directBlob.size)} (Under ${maxKb} KB)`,
+            if (previewUrlRef.current) {
+              if (resultThumbUrlRef.current && resultThumbUrlRef.current !== previewUrlRef.current) {
+                revokeSafeObjectURL(resultThumbUrlRef.current);
+              }
+              resultThumbUrlRef.current = previewUrlRef.current;
+              setResultThumbUrl(previewUrlRef.current);
+            }
+            setProgressPercent(100);
+            onNotifyRef.current(
+              'PDF Optimized (Vector Text)!',
+              `Preserved vector text: ${formatBytes(directBlob.size)} (Under ${maxKb} KB)`,
               'success'
             );
             return;
           }
         } catch {
-          // Proceed to page raster & text enhancement pipeline
+          // Proceed to rasterization + clarity pass
         }
 
-        // Step 2: Parse PDF with pdfjs for high-fidelity page rendering
         setProgressPercent(20);
         setProgressStage('Parsing document pages & fonts...');
         let procTask: any = null;
@@ -465,13 +625,13 @@ export const GovCompressor: React.FC<GovCompressorProps> = ({
         try {
           procTask = pdfjsLib.getDocument({
             data: new Uint8Array(arrayBuf),
-            cMapUrl: `https://unpkg.com/pdfjs-dist@${pdfjsLib.version || '6.4.299'}/cmaps/`,
+            cMapUrl: `https://unpkg.com/pdfjs-dist@${PDFJS_VERSION}/cmaps/`,
             cMapPacked: true,
           });
           procDoc = await procTask.promise;
-          const numPages = procDoc.numPages;
+          if (seq !== compressSeqRef.current) return;
 
-          // Calculate available byte budget per page
+          const numPages = procDoc.numPages;
           const structuralOverhead = 4096;
           const netBudget = Math.max(12 * 1024, maxBytes - structuralOverhead);
           const targetPerPageBytes = Math.floor(netBudget / numPages);
@@ -480,25 +640,21 @@ export const GovCompressor: React.FC<GovCompressorProps> = ({
           let firstPageThumbBlob: Blob | null = null;
 
           for (let pageNum = 1; pageNum <= numPages; pageNum++) {
+            if (seq !== compressSeqRef.current) return;
             const pageProg = Math.round(20 + ((pageNum - 1) / numPages) * 70);
             setProgressPercent(pageProg);
-            setProgressStage(
-              `Optimizing page ${pageNum} of ${numPages} (Keeping text sharp & readable)...`
-            );
+            setProgressStage(`Optimizing page ${pageNum} of ${numPages}...`);
 
             const page = await procDoc.getPage(pageNum);
             try {
               const originalViewport = page.getViewport({ scale: 1.0 });
-
-              // Scale resolution: 1.5 - 1.75 ensures small text and roll numbers remain razor-sharp
-              let scale = 1.6;
-              if (targetPerPageBytes < 35 * 1024) {
-                scale = 1.35;
-              } else if (targetPerPageBytes < 65 * 1024) {
-                scale = 1.5;
-              } else {
-                scale = 1.75;
-              }
+              const maxPageSide = Math.max(originalViewport.width, originalViewport.height, 1);
+              let desiredScale = 1.85;
+              if (targetPerPageBytes < 35 * 1024) desiredScale = 1.45;
+              else if (targetPerPageBytes < 75 * 1024) desiredScale = 1.75;
+              else if (targetPerPageBytes < 140 * 1024) desiredScale = 2.15;
+              else desiredScale = 2.5;
+              const scale = Math.min(desiredScale, 2500 / maxPageSide);
 
               const viewport = page.getViewport({ scale });
               const canvas = document.createElement('canvas');
@@ -507,42 +663,45 @@ export const GovCompressor: React.FC<GovCompressorProps> = ({
               const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: true });
               if (!ctx) throw new Error('Canvas 2D context unavailable');
 
+              ctx.imageSmoothingEnabled = true;
+              ctx.imageSmoothingQuality = 'high';
               ctx.fillStyle = '#FFFFFF';
               ctx.fillRect(0, 0, canvas.width, canvas.height);
-
               await page.render({ canvasContext: ctx, viewport, canvas } as any).promise;
 
-              // Apply Text Clarity & Background Cleaner filter
               if (textClarityBoost) {
                 applyTextClarityFilter(ctx, canvas.width, canvas.height);
               }
 
-              // Binary search for highest possible JPEG quality within targetPerPageBytes
-              let lowQ = 0.35;
-              let highQ = 0.94;
-              let bestPageBlob: Blob | null = null;
+              let bestPageBlob: Blob | null = await new Promise((resolve) => {
+                canvas.toBlob((b) => resolve(b || new Blob()), 'image/jpeg', 0.94);
+              });
 
-              for (let iter = 0; iter < 5; iter++) {
-                const midQ = (lowQ + highQ) / 2;
-                const testBlob: Blob = await new Promise((resolve) => {
-                  canvas.toBlob((b) => resolve(b || new Blob()), 'image/jpeg', midQ);
-                });
+              if (!bestPageBlob || bestPageBlob.size > targetPerPageBytes) {
+                let lowQ = 0.35;
+                let highQ = 0.92;
+                bestPageBlob = null;
 
-                if (testBlob.size <= targetPerPageBytes) {
-                  bestPageBlob = testBlob;
-                  lowQ = midQ;
-                } else {
-                  highQ = midQ;
+                for (let iter = 0; iter < 6; iter++) {
+                  const midQ = (lowQ + highQ) / 2;
+                  const testBlob: Blob = await new Promise((resolve) => {
+                    canvas.toBlob((b) => resolve(b || new Blob()), 'image/jpeg', midQ);
+                  });
+                  if (testBlob.size <= targetPerPageBytes) {
+                    bestPageBlob = testBlob;
+                    lowQ = midQ;
+                  } else {
+                    highQ = midQ;
+                  }
+                }
+
+                if (!bestPageBlob) {
+                  bestPageBlob = await new Promise((resolve) => {
+                    canvas.toBlob((b) => resolve(b || new Blob()), 'image/jpeg', 0.32);
+                  });
                 }
               }
 
-              if (!bestPageBlob) {
-                bestPageBlob = await new Promise((resolve) => {
-                  canvas.toBlob((b) => resolve(b || new Blob()), 'image/jpeg', 0.32);
-                });
-              }
-
-              // Adaptive dimension downscaling for multi-page PDF pages if quota exceeded even at quality floor
               let currentCanvas = canvas;
               let downscaleLoops = 0;
               while (
@@ -583,13 +742,10 @@ export const GovCompressor: React.FC<GovCompressorProps> = ({
                 currentCanvas.height = 0;
               }
 
-              if (pageNum === 1) {
-                firstPageThumbBlob = bestPageBlob;
-              }
+              if (pageNum === 1) firstPageThumbBlob = bestPageBlob;
 
               const pageJpgBytes = await bestPageBlob!.arrayBuffer();
               const embeddedImg = await newDoc.embedJpg(pageJpgBytes);
-
               const pdfPage = newDoc.addPage([originalViewport.width, originalViewport.height]);
               pdfPage.drawImage(embeddedImg, {
                 x: 0,
@@ -598,7 +754,6 @@ export const GovCompressor: React.FC<GovCompressorProps> = ({
                 height: originalViewport.height,
               });
 
-              // Free canvas memory immediately
               canvas.width = 0;
               canvas.height = 0;
             } finally {
@@ -610,42 +765,58 @@ export const GovCompressor: React.FC<GovCompressorProps> = ({
             }
           }
 
+          if (seq !== compressSeqRef.current) return;
+
           setProgressPercent(92);
-          setProgressStage('Finalizing optimized PDF streams...');
+          setProgressStage('Finalizing optimized PDF...');
 
           const optimizedBytes = await newDoc.save({ useObjectStreams: true });
-          let outBlob = new Blob([new Uint8Array(optimizedBytes).buffer as ArrayBuffer], { type: 'application/pdf' });
+          let outBlob = new Blob([new Uint8Array(optimizedBytes).buffer as ArrayBuffer], {
+            type: 'application/pdf',
+          });
 
-          // Safe padding if file is below required portal minimum
           if (minBytes > 0 && outBlob.size < minBytes) {
-            const needed = minBytes - outBlob.size + 1024;
+            const needed = minBytes - outBlob.size + 512;
             if (needed > 0 && needed < 200 * 1024) {
               newDoc.setTitle('Government Document - Form Compliant');
               newDoc.setProducer(`FileWala-GovSafe-${'0'.repeat(needed)}`);
-              const paddedBytes = await newDoc.save({ useObjectStreams: true });
-              outBlob = new Blob([new Uint8Array(paddedBytes).buffer as ArrayBuffer], { type: 'application/pdf' });
+              const paddedBytes = await newDoc.save({ useObjectStreams: false });
+              outBlob = new Blob([new Uint8Array(paddedBytes).buffer as ArrayBuffer], {
+                type: 'application/pdf',
+              });
             }
           }
 
-          if (resultUrl) revokeSafeObjectURL(resultUrl);
-          if (resultThumbUrl) revokeSafeObjectURL(resultThumbUrl);
+          if (seq !== compressSeqRef.current) return;
+
+          if (resultUrlRef.current) revokeSafeObjectURL(resultUrlRef.current);
+          if (
+            resultThumbUrlRef.current &&
+            resultThumbUrlRef.current !== previewUrlRef.current &&
+            resultThumbUrlRef.current !== resultUrlRef.current
+          ) {
+            revokeSafeObjectURL(resultThumbUrlRef.current);
+          }
 
           const outUrl = createSafeObjectURL(outBlob);
+          resultUrlRef.current = outUrl;
           setResultBlob(outBlob);
           setResultUrl(outUrl);
           setResultSizeBytes(outBlob.size);
 
           if (firstPageThumbBlob) {
             const thumbUrl = createSafeObjectURL(firstPageThumbBlob);
+            resultThumbUrlRef.current = thumbUrl;
             setResultThumbUrl(thumbUrl);
           }
 
+          setShowCompressedPreview(true);
           setProgressPercent(100);
           setProgressStage('PDF Compression complete!');
 
-          onNotify(
-            'PDF Document Compressed Successfully!',
-            `Original: ${formatBytes(sourceFile.size)} ➔ Optimized: ${formatBytes(outBlob.size)} (Under ${maxKb} KB with Sharp Text)`,
+          onNotifyRef.current(
+            'PDF Compressed!',
+            `Original: ${formatBytes(sourceFile.size)} → Optimized: ${formatBytes(outBlob.size)}`,
             'success'
           );
         } finally {
@@ -660,140 +831,121 @@ export const GovCompressor: React.FC<GovCompressorProps> = ({
         }
       }
     } catch (err: any) {
+      if (seq !== compressSeqRef.current) return;
+      if (err?.name === 'PasswordException' && sourceFile) {
+        setPendingLockedFile(sourceFile);
+        setUnlockModalError(null);
+        return;
+      }
       console.error(err);
-      onNotify('Compression Error', err?.message || 'Failed to compress document', 'error');
+      onNotifyRef.current('Compression Error', err?.message || 'Failed to compress document', 'error');
     } finally {
-      setIsProcessing(false);
+      if (seq === compressSeqRef.current) {
+        setIsProcessing(false);
+      }
     }
-  }, [sourceFile, fileType, textClarityBoost, maxKb, minKb, resultUrl, resultThumbUrl, previewUrl, onNotify]);
+  }, [sourceFile, fileType, textClarityBoost, maxKb, minKb]);
 
   const handleDownload = useCallback(() => {
     if (!resultBlob || !sourceFile) return;
     const extension = fileType === 'pdf' ? '.pdf' : '.jpg';
-    const cleanName = sourceFile.name.replace(/\.[^/.]+$/, '');
-    const filename = `${cleanName}-compressed-under-${maxKb}kb${extension}`;
+    const base =
+      customFilename.trim() || `${sourceFile.name.replace(/\.[^/.]+$/, '')}-compressed-under-${maxKb}kb`;
+    const filename = base.toLowerCase().endsWith(extension) ? base : `${base}${extension}`;
     triggerFileDownload(resultBlob, filename);
-    onNotify('Download Started', `Saved ${filename}`, 'success');
-  }, [fileType, maxKb, onNotify, resultBlob, sourceFile]);
+    onNotifyRef.current('Download Started', `Saved ${filename}`, 'success');
+  }, [customFilename, fileType, maxKb, resultBlob, sourceFile]);
 
   const handleCopy = useCallback(async () => {
     if (!resultBlob) return;
     const ok = await copyImageToClipboard(resultBlob);
     if (ok.success) {
-      onNotify('Copied to Clipboard', 'Compressed image copied. You can now paste (Ctrl+V) it anywhere.', 'success');
+      setIsCopied(true);
+      window.setTimeout(() => setIsCopied(false), 1500);
+      onNotifyRef.current('Copied to Clipboard', 'Compressed image copied.', 'success');
     } else {
-      onNotify('Copy Failed', ok.error || 'Your browser could not copy image directly to clipboard.', 'error');
+      onNotifyRef.current('Copy Failed', ok.error || 'Clipboard copy unsupported.', 'error');
     }
-  }, [onNotify, resultBlob]);
+  }, [resultBlob]);
 
   const handleShare = useCallback(async () => {
     if (!resultBlob || !sourceFile) return;
     const extension = fileType === 'pdf' ? '.pdf' : '.jpg';
-    const cleanName = sourceFile.name.replace(/\.[^/.]+$/, '');
-    const filename = `${cleanName}-compressed-under-${maxKb}kb${extension}`;
+    const base = customFilename.trim() || `${sourceFile.name.replace(/\.[^/.]+$/, '')}-under-${maxKb}kb`;
+    const filename = base.toLowerCase().endsWith(extension) ? base : `${base}${extension}`;
     const shared = await shareFileOrBlob({
       blob: resultBlob,
       filename,
       title: 'Compressed Document',
-      text: `Compressed ${fileType.toUpperCase()} file via FileWala.`,
+      text: `Compressed ${fileType.toUpperCase()} (${formatBytes(resultSizeBytes)}) via FileWala.`,
     });
     if (shared.shared) {
-      onNotify('Shared', 'File shared successfully.', 'success');
+      onNotifyRef.current('Shared', 'File shared successfully.', 'success');
     }
-  }, [fileType, maxKb, onNotify, resultBlob, sourceFile]);
+  }, [customFilename, fileType, maxKb, resultBlob, resultSizeBytes, sourceFile]);
 
-  // Global window keydown listener for zero mouse latency navigation
+  const handleResetFile = useCallback(() => {
+    ++loadSeqRef.current;
+    ++compressSeqRef.current;
+    clearObjectUrls();
+    setSourceFile(null);
+    setPendingLockedFile(null);
+    setUnlockModalError(null);
+    setUploadError(null);
+    setIsProcessing(false);
+    if (replaceInputRef.current) replaceInputRef.current.value = '';
+  }, [clearObjectUrls]);
+
+  // Global keyboard shortcuts
   useEffect(() => {
     const onWindowKeyDown = (e: KeyboardEvent) => {
-      const targetTag = (e.target as HTMLElement)?.tagName?.toLowerCase();
-      if (targetTag === 'input' || targetTag === 'textarea' || targetTag === 'select') return;
-      if ((e.target as HTMLElement)?.isContentEditable) return;
+      const el = e.target as HTMLElement | null;
+      const tag = el?.tagName?.toLowerCase();
+      if (
+        tag === 'input' ||
+        tag === 'textarea' ||
+        tag === 'select' ||
+        tag === 'button' ||
+        tag === 'a' ||
+        el?.isContentEditable
+      ) {
+        return;
+      }
 
-      if (e.key === '1') {
-        e.preventDefault();
-        setSelectedPreset('under-50kb');
-        return;
-      }
-      if (e.key === '2') {
-        e.preventDefault();
-        setSelectedPreset('under-100kb');
-        return;
-      }
-      if (e.key === '3') {
-        e.preventDefault();
-        setSelectedPreset('under-200kb');
-        return;
-      }
-      if (e.key === '4') {
-        e.preventDefault();
-        setSelectedPreset('under-300kb');
-        return;
-      }
-      if (e.key === '5') {
-        e.preventDefault();
-        setSelectedPreset('under-500kb');
+      if (e.key >= '1' && e.key <= '6') {
+        const idx = parseInt(e.key, 10) - 1;
+        const preset = PRESET_ORDER[idx];
+        if (preset) {
+          e.preventDefault();
+          setSelectedPreset(preset);
+        }
         return;
       }
 
       if (!sourceFile) return;
 
-      // Download
-      if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
+      if (e.key === 'd' || e.key === 'D' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's')) {
         e.preventDefault();
         if (resultBlob) handleDownload();
         return;
       }
-      if (e.key === 'd' || e.key === 'D') {
+      if ((e.key === 'c' || e.key === 'C') && !e.ctrlKey && !e.metaKey && fileType === 'image' && resultBlob) {
         e.preventDefault();
-        if (resultBlob) handleDownload();
+        void handleCopy();
         return;
       }
-
-      // Copy
-      if ((e.ctrlKey || e.metaKey) && (e.key === 'c' || e.key === 'C')) {
-        if (resultBlob && fileType === 'image') {
-          e.preventDefault();
-          handleCopy();
-          return;
-        }
-      }
-
-      // Compress
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        handleCompress();
-        return;
-      }
-
-      // Reset / New
-      if (e.key === 'n' || e.key === 'N' || e.key === 'Escape') {
-        e.preventDefault();
-        handleResetFile();
-        return;
-      }
-
-      // Toggle Text Clarity
       if (e.key === 't' || e.key === 'T') {
         e.preventDefault();
         setTextClarityBoost((prev) => !prev);
-        return;
       }
     };
 
     window.addEventListener('keydown', onWindowKeyDown);
     return () => window.removeEventListener('keydown', onWindowKeyDown);
-  }, [
-    sourceFile,
-    resultBlob,
-    fileType,
-    handleCompress,
-    handleDownload,
-    handleCopy,
-    handleResetFile,
-  ]);
+  }, [sourceFile, resultBlob, fileType, handleDownload, handleCopy]);
 
   const isCompliant =
-    resultBlob &&
+    Boolean(resultBlob) &&
     resultSizeBytes <= maxKb * 1024 &&
     resultSizeBytes >= minKb * 1024;
 
@@ -802,372 +954,475 @@ export const GovCompressor: React.FC<GovCompressorProps> = ({
       ? Math.round(((sourceFile.size - resultSizeBytes) / sourceFile.size) * 100)
       : 0;
 
-  const currentStep = !sourceFile ? 1 : !resultBlob ? 2 : 3;
+  const activeCanvasPreview = showCompressedPreview ? resultThumbUrl || previewUrl : previewUrl;
 
-  /* -------------------------------------------------------------
-     RENDER: EMPTY STATE (CLEAN, DIRECT DROPZONE, NO BOX-IN-BOX)
-  ------------------------------------------------------------- */
-  if (!sourceFile) {
-    return (
-      <div className="w-full max-w-6xl mx-auto space-y-3 sm:space-y-3.5 animate-in fade-in duration-200 select-none">
-        <div className="text-center">
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
-            {customTitle || 'General Gov Form Document Compressor'}
-          </h1>
-          <p className="sr-only">
-            Compress PDF, JPG, or PNG documents under exact KB limits 100% locally in browser RAM.
-          </p>
-        </div>
-
-        {/* Clamped Direct Dropzone */}
-        <div className="max-w-[700px] mx-auto">
-          <Dropzone
-            onFilesSelected={handleFileSelected}
-            accept="image/*,application/pdf"
-            multiple={false}
-            title={`Drop PDF, JPG, or PNG here or browse`}
-            description="Drag & drop PDF, JPG, or PNG. Processed 100% locally in browser RAM."
-          />
-        </div>
-
-        <GovToolGuideSection toolId="kb-resizer" />
-      </div>
-    );
-  }
-
-  /* -------------------------------------------------------------
-     RENDER: ACTIVE WORKSPACE (DOCUMENT LOADED & READY)
-  ------------------------------------------------------------- */
   return (
-    <div className="w-full max-w-6xl mx-auto space-y-2 sm:space-y-2.5 animate-in fade-in duration-200 select-none pb-16 lg:pb-0">
-      {/* Top Inline Hero Row */}
-      <div className="flex items-center justify-between gap-2 px-1 py-0.5">
-        <div className="flex items-center gap-2 min-w-0">
-          <h1 className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-zinc-100 truncate flex items-center gap-1.5">
-            <FileArchive className="w-3.5 h-3.5 text-zinc-500" />
-            {customTitle || 'General Gov Form Document Compressor'}
-          </h1>
-          {/* Preset switch pills */}
-          <div className="hidden sm:flex items-center gap-1">
-            {(Object.keys(GOV_PRESETS) as GovPortalPreset[]).map((presetKey, idx) => {
-              const isSelected = selectedPreset === presetKey;
-              const config = GOV_PRESETS[presetKey];
-              const shortcutKey = idx < 5 ? idx + 1 : null;
-              return (
-                <button
-                  key={presetKey}
-                  type="button"
-                  onClick={() => setSelectedPreset(presetKey)}
-                  className={`px-2 py-0.5 rounded text-[10px] font-mono transition-colors cursor-pointer flex items-center gap-1 ${
-                    isSelected
-                      ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 font-semibold'
-                      : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 hover:text-zinc-900 dark:hover:text-white'
-                  }`}
-                >
-                  {shortcutKey && <kbd className="opacity-70">{shortcutKey}</kbd>}
-                  <span>{config.name}</span>
-                </button>
-              );
-            })}
-          </div>
-          <span className="text-[10px] font-mono text-zinc-400 hidden md:inline-block truncate max-w-[120px]">
-            {sourceFile.name}
-          </span>
-        </div>
+    <div
+      className="relative w-full max-w-6xl mx-auto space-y-2 sm:space-y-2.5 animate-in fade-in duration-200 select-none pb-20 lg:pb-0"
+      onDragOver={(e) => {
+        if (!sourceFile) return;
+        if (!e.dataTransfer.types || !e.dataTransfer.types.includes('Files')) return;
+        e.preventDefault();
+        e.stopPropagation();
+        setIsWorkspaceDragOver(true);
+      }}
+      onDragLeave={(e) => {
+        if (!sourceFile) return;
+        e.preventDefault();
+        if (e.currentTarget === e.target) setIsWorkspaceDragOver(false);
+      }}
+      onDrop={(e) => {
+        if (!sourceFile) return;
+        e.preventDefault();
+        e.stopPropagation();
+        setIsWorkspaceDragOver(false);
+        if (e.dataTransfer.files?.length) {
+          void handleFileSelected(Array.from(e.dataTransfer.files));
+        }
+      }}
+    >
+      <input
+        ref={replaceInputRef}
+        type="file"
+        accept={DOC_ACCEPT}
+        className="hidden"
+        onChange={(e) => {
+          if (e.target.files?.length) {
+            void handleFileSelected(Array.from(e.target.files));
+          }
+          e.target.value = '';
+        }}
+      />
 
-        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-          {/* Live Compliance Pill */}
-          <div className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-medium border bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400">
-            <CheckCircle2 className="w-3 h-3" />
-            <span>
-              {resultBlob
-                ? `✓ ${formatBytes(resultSizeBytes)} (${reductionPercent > 0 ? `-${reductionPercent}%` : 'Compliant'})`
-                : `Target: < ${maxKb} KB`}
+      {isWorkspaceDragOver && sourceFile && (
+        <div className="fixed inset-0 z-50 bg-zinc-950/60 backdrop-blur-xs flex items-center justify-center pointer-events-none">
+          <div className="px-6 py-4 rounded-2xl bg-white dark:bg-zinc-900 border-2 border-dashed border-red-500 shadow-xl flex items-center gap-3">
+            <UploadCloud className="w-6 h-6 text-red-500" />
+            <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+              Drop PDF or image to replace
             </span>
           </div>
-
-          <button
-            onClick={handleResetFile}
-            className="inline-flex items-center gap-1 py-1 px-2 rounded-lg text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
-          >
-            <RefreshCw className="w-3 h-3" />
-            <span>New</span>
-          </button>
         </div>
-      </div>
+      )}
 
-      {/* Viewport & Controls Grid - Equal Height */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4 items-stretch">
-        {/* Left Column: Preview Canvas & Tuning (lg:col-span-7 xl:col-span-8) */}
-        <div className="lg:col-span-7 xl:col-span-8 flex flex-col h-full space-y-2">
-          {/* Studio Canvas / Preview Card */}
-          <div
-            className="relative overflow-hidden rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-100/70 dark:bg-zinc-950/70 flex items-center justify-center select-none transition-colors h-[380px] sm:h-[430px] lg:h-[480px] xl:h-[510px] flex-1 min-h-[360px] sm:min-h-[400px] lg:min-h-[460px] xl:min-h-[490px]"
-            style={{
-              backgroundImage: isDark
-                ? 'radial-gradient(circle, rgba(255,255,255,0.06) 1px, transparent 1px)'
-                : 'radial-gradient(circle, rgba(0,0,0,0.07) 1px, transparent 1px)',
-              backgroundSize: '16px 16px',
-            }}
-          >
-            {resultThumbUrl || previewUrl ? (
-              <div className="relative group max-h-[90%] max-w-[90%] flex items-center justify-center">
-                <img
-                  src={resultThumbUrl || previewUrl || ''}
-                  alt="Document Preview"
-                  className="max-h-[340px] sm:max-h-[390px] lg:max-h-[440px] xl:max-h-[470px] w-auto object-contain rounded-md shadow-xs border border-zinc-200 dark:border-zinc-700 bg-white"
-                />
+      {!sourceFile ? (
+        <div className="space-y-4">
+          <ImageDropzoneShell
+            title={customTitle || 'General Gov Form Document Compressor'}
+            srSubtitle="Compress PDF, JPG, or PNG documents under exact KB limits (20 KB – 500 KB) 100% locally in browser RAM."
+            ariaLabel="Drop PDF, JPG, or PNG document or click to browse"
+            accept={DOC_ACCEPT}
+            isBusy={isLoadingFile}
+            errorMessage={uploadError}
+            isDark={isDark}
+            onFilesSelected={(files) => void handleFileSelected(files)}
+          />
+          <GovToolGuideSection toolId="kb-resizer" />
+        </div>
+      ) : (
+        <>
+          <WorkbenchHeader
+            title={customTitle || 'General Gov Form Document Compressor'}
+            onReset={handleResetFile}
+            onReplace={() => replaceInputRef.current?.click()}
+            replaceLabel="Change file"
+          />
+
+          <ImageWorkbenchFrame
+            isDark={isDark}
+            thumbnailSrc={fileType === 'image' ? activeCanvasPreview : null}
+            iconFallback={<FileArchive className="w-3.5 h-3.5" />}
+            filename={customFilename}
+            onFilenameChange={setCustomFilename}
+            metaText={
+              <>
+                <span>{fileType === 'pdf' ? `PDF · ${pdfPageCount} page(s)` : 'IMAGE'}</span>
+                <span>·</span>
+                <span className="font-semibold">{formatBytes(sourceFile.size)}</span>
+              </>
+            }
+            headerAction={
+              <div className="flex items-center gap-1.5">
+                {fileType === 'pdf' && (
+                  <button
+                    type="button"
+                    onClick={() => openPdfInNewTab(resultBlob || sourceFile)}
+                    className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer border ${
+                      isDark
+                        ? 'border-zinc-700 bg-zinc-800 text-zinc-300 hover:text-white'
+                        : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100'
+                    }`}
+                    title="Open PDF full-size in new tab"
+                  >
+                    <ExternalLink className="w-3 h-3 text-zinc-500" />
+                    <span className="hidden sm:inline">New Tab</span>
+                  </button>
+                )}
+                {(resultThumbUrl || previewUrl) && (
+                  <button
+                    type="button"
+                    onClick={() => setIsPreviewModalOpen(true)}
+                    className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer border ${
+                      isDark
+                        ? 'border-zinc-700 bg-zinc-800 text-zinc-300 hover:text-white'
+                        : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100'
+                    }`}
+                    title="Inspect text clarity"
+                  >
+                    <ZoomIn className="w-3 h-3 text-zinc-500" />
+                    <span>Inspect</span>
+                  </button>
+                )}
+              </div>
+            }
+            canvasContent={
+              <div className="relative w-full h-full flex items-center justify-center">
+                {activeCanvasPreview ? (
+                  <img
+                    src={activeCanvasPreview}
+                    alt="Document Preview"
+                    className="max-h-full max-w-full object-contain rounded-lg shadow-md border border-zinc-200 dark:border-zinc-800 bg-white"
+                  />
+                ) : (
+                  <div className="text-center p-4">
+                    <FileText className="w-12 h-12 mx-auto text-zinc-400 mb-2 opacity-50" />
+                    <p className="text-xs text-zinc-500">
+                      {fileType === 'pdf' ? `${pdfPageCount} Page(s) PDF Document` : 'Document Ready'}
+                    </p>
+                  </div>
+                )}
+
+                {isProcessing && (
+                  <div className="absolute inset-0 bg-zinc-950/65 backdrop-blur-xs rounded-xl flex items-center justify-center p-4 z-10">
+                    <div className="w-full max-w-xs p-4 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-xl space-y-2">
+                      <div className="flex items-center justify-between text-xs font-medium text-zinc-800 dark:text-zinc-100">
+                        <span className="flex items-center gap-1.5 truncate">
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-red-600 shrink-0" />
+                          <span className="truncate">{progressStage || 'Compressing...'}</span>
+                        </span>
+                        <span className="font-mono font-semibold shrink-0">{progressPercent}%</span>
+                      </div>
+                      <div className="w-full h-1.5 rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
+                        <div
+                          className="h-full bg-red-600 transition-all duration-200"
+                          style={{ width: `${progressPercent}%` }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            }
+            footerLeft={
+              <div className="flex items-center gap-1.5">
+                {resultThumbUrl && previewUrl && resultThumbUrl !== previewUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setShowCompressedPreview((v) => !v)}
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                      showCompressedPreview
+                        ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                        : isDark
+                          ? 'bg-zinc-800 text-zinc-300 hover:text-white'
+                          : 'bg-zinc-100 text-zinc-700 hover:text-zinc-900'
+                    }`}
+                  >
+                    <Eye className="w-3 h-3" />
+                    <span>{showCompressedPreview ? 'Compressed' : 'Original'}</span>
+                  </button>
+                )}
+                <span className="text-[11px] font-mono text-zinc-500">
+                  {textClarityBoost ? 'Clarity Boost ON' : 'Standard Mode'}
+                </span>
+              </div>
+            }
+            onCopy={fileType === 'image' ? () => void handleCopy() : undefined}
+            isCopied={isCopied}
+            copyDisabled={!resultBlob || isProcessing}
+            onShare={() => void handleShare()}
+            shareDisabled={!resultBlob || isProcessing}
+            rightSummaryCard={
+              <>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-baseline gap-1.5 min-w-0 font-mono text-xs tabular-nums">
+                    <span className="text-zinc-500 dark:text-zinc-400">
+                      {formatBytes(sourceFile.size)}
+                    </span>
+                    <span className="text-zinc-400">→</span>
+                    <span
+                      className={`text-sm font-bold ${
+                        isCompliant
+                          ? 'text-emerald-600 dark:text-emerald-400'
+                          : isDark
+                            ? 'text-zinc-100'
+                            : 'text-zinc-900'
+                      }`}
+                    >
+                      {resultBlob ? formatBytes(resultSizeBytes) : `Target < ${maxKb} KB`}
+                    </span>
+                  </div>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold shrink-0 ${
+                      !resultBlob
+                        ? isDark
+                          ? 'bg-zinc-800 text-zinc-400'
+                          : 'bg-zinc-100 text-zinc-500'
+                        : isCompliant
+                          ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                          : 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
+                    }`}
+                  >
+                    {!resultBlob
+                      ? 'Ready'
+                      : isCompliant
+                        ? reductionPercent > 0
+                          ? `PASS -${reductionPercent}%`
+                          : 'PASS'
+                        : 'Over/Under'}
+                  </span>
+                </div>
+                <div className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400 truncate">
+                  {activePreset.portalDescription}
+                </div>
+              </>
+            }
+            rightControls={
+              <div className="space-y-3">
+                <div>
+                  <div className="flex items-center justify-between text-[11px] mb-1.5">
+                    <span className="font-semibold text-zinc-700 dark:text-zinc-300">
+                      Portal Size Limit
+                    </span>
+                    <span className="font-mono text-zinc-500">
+                      {minKb}–{maxKb} KB
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {PRESET_ORDER.map((presetKey, idx) => {
+                      const preset = GOV_PRESETS[presetKey];
+                      const active = selectedPreset === presetKey;
+                      return (
+                        <button
+                          key={presetKey}
+                          type="button"
+                          onClick={() => setSelectedPreset(presetKey)}
+                          className={`py-1.5 px-2 rounded-xl border text-left transition-colors cursor-pointer ${
+                            presetKey === 'custom' ? 'col-span-3 flex items-center justify-between' : ''
+                          } ${
+                            active
+                              ? 'bg-zinc-900 text-white border-zinc-900 dark:bg-zinc-100 dark:text-zinc-900 dark:border-zinc-100 shadow-2xs'
+                              : isDark
+                                ? 'bg-zinc-950 border-zinc-800 text-zinc-300 hover:border-zinc-700'
+                                : 'bg-zinc-50 border-zinc-200 text-zinc-700 hover:border-zinc-300'
+                          }`}
+                        >
+                          <div className="text-[11px] font-semibold truncate">{preset.name}</div>
+                          <div className={`text-[9px] font-mono ${active ? 'opacity-75' : 'text-zinc-500'}`}>
+                            {idx < 6 ? `Key ${idx + 1}` : `${minKb}–${maxKb} KB`}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {selectedPreset === 'custom' && (
+                  <div
+                    className={`p-2.5 rounded-xl border grid grid-cols-2 gap-2 text-[11px] ${
+                      isDark ? 'bg-zinc-950 border-zinc-800' : 'bg-zinc-50 border-zinc-200'
+                    }`}
+                  >
+                    <label className="space-y-0.5">
+                      <span className="text-[10px] text-zinc-500">Min KB</span>
+                      <input
+                        type="number"
+                        min={2}
+                        max={2000}
+                        value={draftCustom.minKb}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setDraftCustom((d) => ({ ...d, minKb: val }));
+                          const num = Number(val);
+                          if (val !== '' && Number.isFinite(num) && num >= 2) {
+                            setCustomMinKb(Math.min(2000, Math.round(num)));
+                          }
+                        }}
+                        onBlur={() => {
+                          const clamped = Math.max(2, Math.min(2000, Math.round(Number(draftCustom.minKb) || 10)));
+                          setCustomMinKb(clamped);
+                          setDraftCustom((d) => ({ ...d, minKb: String(clamped) }));
+                        }}
+                        className={`w-full px-2 py-1 rounded border font-mono text-xs ${
+                          isDark ? 'bg-zinc-900 border-zinc-700 text-white' : 'bg-white border-zinc-300 text-zinc-900'
+                        }`}
+                      />
+                    </label>
+                    <label className="space-y-0.5">
+                      <span className="text-[10px] text-zinc-500">Max KB</span>
+                      <input
+                        type="number"
+                        min={10}
+                        max={2500}
+                        value={draftCustom.maxKb}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setDraftCustom((d) => ({ ...d, maxKb: val }));
+                          const num = Number(val);
+                          if (val !== '' && Number.isFinite(num) && num >= 10) {
+                            setCustomMaxKb(Math.min(2500, Math.round(num)));
+                          }
+                        }}
+                        onBlur={() => {
+                          const clamped = Math.max(
+                            customMinKb,
+                            Math.min(2500, Math.round(Number(draftCustom.maxKb) || 100))
+                          );
+                          setCustomMaxKb(clamped);
+                          setDraftCustom((d) => ({ ...d, maxKb: String(clamped) }));
+                        }}
+                        className={`w-full px-2 py-1 rounded border font-mono text-xs ${
+                          isDark ? 'bg-zinc-900 border-zinc-700 text-white' : 'bg-white border-zinc-300 text-zinc-900'
+                        }`}
+                      />
+                    </label>
+                  </div>
+                )}
+
+                {/* Text Clarity Boost */}
+                <label
+                  className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border cursor-pointer transition-colors ${
+                    isDark ? 'bg-zinc-950 border-zinc-800' : 'bg-zinc-50 border-zinc-200'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-semibold text-zinc-800 dark:text-zinc-200 flex items-center gap-1">
+                      <Sparkles className="w-3 h-3 text-red-600 shrink-0" />
+                      <span>Text Clarity Boost [T]</span>
+                    </div>
+                    <div className="text-[10px] text-zinc-500 truncate">
+                      Whitens paper grain &amp; sharpens printed text
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={textClarityBoost}
+                    onChange={(e) => setTextClarityBoost(e.target.checked)}
+                    className="rounded accent-red-600 cursor-pointer w-4 h-4 shrink-0"
+                  />
+                </label>
+
+                {resultBlob && (
+                  <button
+                    type="button"
+                    disabled={isProcessing}
+                    onClick={() => void handleCompress()}
+                    className={`w-full py-1.5 px-3 rounded-xl border text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors disabled:opacity-50 ${
+                      isDark
+                        ? 'border-zinc-800 bg-zinc-950 text-zinc-200 hover:bg-zinc-800'
+                        : 'border-zinc-200 bg-zinc-50 text-zinc-800 hover:bg-zinc-100'
+                    }`}
+                  >
+                    <RefreshCw className="w-3 h-3" />
+                    <span>Re-compress with Current Settings</span>
+                  </button>
+                )}
+              </div>
+            }
+            rightActions={
+              <>
                 <button
                   type="button"
-                  onClick={() => setIsPreviewModalOpen(true)}
-                  className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity rounded-md flex items-center justify-center text-white text-xs font-medium gap-1.5 cursor-pointer backdrop-blur-xs"
+                  onClick={resultBlob ? handleDownload : () => void handleCompress()}
+                  disabled={isProcessing}
+                  className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold bg-red-600 hover:bg-red-700 active:scale-[0.99] text-white flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  <ZoomIn className="w-4 h-4" />
-                  <span>Inspect Clarity</span>
-                </button>
-              </div>
-            ) : (
-              <div className="text-center p-4">
-                <FileText className="w-12 h-12 mx-auto text-zinc-400 mb-2 opacity-50" />
-                <p className="text-xs text-zinc-500">
-                  {fileType === 'pdf' ? `${pdfPageCount} Page(s) Document` : 'Digital Image'}
-                </p>
-              </div>
-            )}
-
-            {/* Top-Left Live Metadata Pill */}
-            <div className="absolute top-2 left-2 flex items-center gap-1 pointer-events-none z-10">
-              <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-zinc-900/80 text-white border border-zinc-700/50 backdrop-blur-xs flex items-center gap-1">
-                {fileType.toUpperCase()} · Original {formatBytes(sourceFile.size)}
-              </span>
-              {resultBlob && (
-                <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-emerald-950/80 text-emerald-300 border border-emerald-700/50 backdrop-blur-xs font-semibold">
-                  {formatBytes(resultSizeBytes)}
-                </span>
-              )}
-            </div>
-
-            {/* Inspect Button Top-Right if preview available */}
-            {(resultThumbUrl || previewUrl) && (
-              <button
-                type="button"
-                onClick={() => setIsPreviewModalOpen(true)}
-                className="absolute top-2 right-2 p-1.5 rounded-lg bg-zinc-900/80 hover:bg-zinc-900 text-white border border-zinc-700/50 backdrop-blur-xs text-[10px] font-medium flex items-center gap-1 cursor-pointer transition-colors z-10"
-                title="Inspect Text Clarity"
-              >
-                <ZoomIn className="w-3 h-3" />
-                <span className="hidden sm:inline">Inspect</span>
-              </button>
-            )}
-          </div>
-
-          {/* Docked Precision Controls Strip */}
-          <div className="p-2 sm:p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 flex items-center justify-between flex-wrap gap-2 shrink-0">
-            {/* Text Clarity Toggle */}
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setTextClarityBoost(!textClarityBoost)}
-                className={`px-2 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer flex items-center gap-1.5 ${
-                  textClarityBoost
-                    ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 font-semibold'
-                    : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 border border-transparent'
-                }`}
-                title="Sharpen characters and clean background grain"
-              >
-                <Sparkles className="w-3 h-3 text-emerald-500" />
-                <span>Text Clarity Boost</span>
-                <span className="text-[9px] font-mono opacity-70">
-                  {textClarityBoost ? 'ON' : 'OFF'}
-                </span>
-              </button>
-
-              {selectedPreset === 'custom' && (
-                <div className="flex items-center gap-1.5 text-[10px] font-mono text-zinc-500">
-                  <span>Max:</span>
-                  <input
-                    type="range"
-                    min={20}
-                    max={1000}
-                    step={10}
-                    value={customMaxKb}
-                    onChange={(e) => setCustomMaxKb(parseInt(e.target.value))}
-                    className="w-20 h-1 bg-zinc-200 dark:bg-zinc-700 rounded-lg appearance-none cursor-pointer accent-zinc-900 dark:accent-zinc-100"
-                  />
-                  <span>{customMaxKb} KB</span>
-                </div>
-              )}
-            </div>
-
-            {/* Compress Re-trigger Button */}
-            <div className="flex items-center gap-1.5 shrink-0">
-              <Button
-                variant="primary"
-                onClick={handleCompress}
-                isLoading={isProcessing}
-                className="py-1 px-3 text-xs font-semibold bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-zinc-200 dark:text-zinc-900 rounded-md cursor-pointer flex items-center gap-1"
-              >
-                <Sparkles className="w-3 h-3 mr-1" />
-                <span>Re-compress</span>
-              </Button>
-            </div>
-          </div>
-        </div>
-
-        {/* Right Column: Portal Compliance & Download (lg:col-span-5 xl:col-span-4) - Equal Height */}
-        <div className="lg:col-span-5 xl:col-span-4 flex flex-col gap-3 h-full">
-          <div
-            className={`p-3 sm:p-3.5 rounded-2xl border flex flex-col justify-between flex-1 space-y-3 transition-colors ${
-              isDark ? 'bg-zinc-900/90 border-zinc-800 shadow-xs' : 'bg-white border-zinc-200 shadow-xs'
-            }`}
-          >
-            <div className="space-y-2.5">
-              {/* Header / Requirements Summary */}
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-1">
-                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-                  Gov Portal Compliance
-                </span>
-                <span className="text-[10px] font-mono text-zinc-400">
-                  &lt; {maxKb} KB
-                </span>
-              </div>
-
-              {/* Compact Requirements Check Rows */}
-              <div className="space-y-1 text-xs">
-                <div className="px-2 py-1 rounded border border-zinc-100 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-850/60 flex items-center justify-between">
-                  <span className="text-[11px] text-zinc-600 dark:text-zinc-400">
-                    Target Size: &lt; {maxKb} KB
-                  </span>
-                  <span className="font-mono text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                  {resultBlob ? (
+                    <Download className="w-4 h-4 stroke-[2.5]" />
+                  ) : (
+                    <Sparkles className="w-4 h-4 stroke-[2.5]" />
+                  )}
+                  <span>
                     {resultBlob
-                      ? `${formatBytes(resultSizeBytes)} (${isCompliant ? 'PASS ✓' : 'OPTIMIZED'})`
-                      : 'Auto-compress'}
+                      ? `Download ${fileType.toUpperCase()} (${formatBytes(resultSizeBytes)})`
+                      : `Compress Under ${maxKb} KB`}
                   </span>
-                </div>
-                <div className="px-2 py-1 rounded border border-zinc-100 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-850/60 flex items-center justify-between">
-                  <span className="text-[11px] text-zinc-600 dark:text-zinc-400">
-                    Text Clarity
-                  </span>
-                  <span className="font-mono text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
-                    {textClarityBoost ? '100% SHARP ✓' : 'Standard'}
-                  </span>
-                </div>
-                <div className="px-2 py-1 rounded border border-zinc-100 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-850/60 flex items-center justify-between">
-                  <span className="text-[11px] text-zinc-600 dark:text-zinc-400">
-                    Reduction
-                  </span>
-                  <span className="font-mono text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
-                    {reductionPercent > 0 ? `-${reductionPercent}% Saved` : 'Original Size'}
-                  </span>
-                </div>
-              </div>
+                </button>
 
-              {/* Progress Bar during compression */}
-              {isProcessing && (
-                <div className="p-2 rounded-lg bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200 dark:border-zinc-800 space-y-1">
-                  <div className="flex items-center justify-between text-[11px]">
-                    <span className="flex items-center gap-1 text-zinc-600 dark:text-zinc-400 truncate">
-                      <Loader2 className="w-3 h-3 animate-spin text-zinc-500" />
-                      <span>{progressStage || 'Compressing...'}</span>
-                    </span>
-                    <span className="font-mono font-semibold">{progressPercent}%</span>
-                  </div>
-                  <div className="w-full h-1 rounded-full bg-zinc-200 dark:bg-zinc-700 overflow-hidden">
-                    <div
-                      className="h-full bg-emerald-500 transition-all duration-200"
-                      style={{ width: `${progressPercent}%` }}
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
+                {resultBlob && (
+                  <SendToToolBar
+                    currentToolId="kb-resizer"
+                    targets={
+                      fileType === 'pdf'
+                        ? ['compress-pdf', 'merge-pdf', 'split-pdf', 'pdf-to-jpg']
+                        : ['resizer', 'image-to-pdf', 'compressor']
+                    }
+                    getFiles={() => {
+                      const ext = fileType === 'pdf' ? '.pdf' : '.jpg';
+                      const mime = fileType === 'pdf' ? 'application/pdf' : 'image/jpeg';
+                      const base = customFilename.trim() || 'compressed-document';
+                      const name = base.toLowerCase().endsWith(ext) ? base : `${base}${ext}`;
+                      return [new File([resultBlob], name, { type: mime })];
+                    }}
+                  />
+                )}
+              </>
+            }
+          />
 
-            {/* Download CTA Button (Red Brand CTA) */}
-            <div className="pt-2 shrink-0">
-              <button
-                type="button"
-                onClick={handleDownload}
-                disabled={!resultBlob || isProcessing}
-                className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold bg-red-600 hover:bg-red-700 active:scale-[0.99] text-white flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <Download className="w-4 h-4 stroke-[2.5]" />
-                <span>
-                  {resultBlob
-                    ? `Download Compressed ${fileType.toUpperCase()} (${formatBytes(resultSizeBytes)})`
-                    : `Compress Under ${maxKb} KB`}
-                </span>
-              </button>
+          <MobileStickyBar
+            onDownload={resultBlob ? handleDownload : () => void handleCompress()}
+            disabled={isProcessing}
+            isProcessing={isProcessing}
+            statsLabel={resultBlob ? formatBytes(resultSizeBytes) : `Target < ${maxKb} KB`}
+            statsSubLabel={`${activePreset.name} · ${fileType.toUpperCase()}`}
+            badge={resultBlob && reductionPercent > 0 ? `-${reductionPercent}%` : undefined}
+            downloadLabel={
+              resultBlob ? `Download (${formatBytes(resultSizeBytes)})` : `Compress < ${maxKb}KB`
+            }
+          />
 
-              {resultBlob && (
-                <div className={`grid ${fileType === 'image' && isShareSupported() ? 'grid-cols-2' : 'grid-cols-1'} gap-1.5 pt-1.5`}>
-                  {fileType === 'image' && (
-                    <button
-                      type="button"
-                      onClick={handleCopy}
-                      className="py-1 px-2 rounded-lg text-[11px] font-medium flex items-center justify-center gap-1 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-750 text-zinc-700 dark:text-zinc-300 transition cursor-pointer"
-                    >
-                      <Copy className="w-3 h-3 text-zinc-400" />
-                      <span>Copy</span>
-                    </button>
-                  )}
-                  {isShareSupported() && (
-                    <button
-                      type="button"
-                      onClick={handleShare}
-                      className="py-1 px-2 rounded-lg text-[11px] font-medium flex items-center justify-center gap-1 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-750 text-zinc-700 dark:text-zinc-300 transition cursor-pointer"
-                    >
-                      <Share2 className="w-3 h-3 text-zinc-400" />
-                      <span>Share</span>
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
+          <div className="pt-2">
+            <GovToolGuideSection toolId="kb-resizer" />
           </div>
-        </div>
-      </div>
+        </>
+      )}
 
-      {/* Keyboard Shortcuts Strip */}
-      <div className={`p-3 rounded-xl border text-xs flex flex-wrap items-center justify-between gap-3 ${
-        isDark ? 'bg-zinc-900/60 border-zinc-800 text-zinc-400' : 'bg-zinc-50 border-zinc-200 text-zinc-600'
-      }`}>
-        <div className="flex items-center gap-2">
-          <Keyboard className="w-4 h-4 text-zinc-500" />
-          <span className="font-semibold text-zinc-800 dark:text-zinc-200">Pro Keyboard Controls:</span>
-        </div>
-        <div className="flex flex-wrap items-center gap-3 font-mono text-[11px]">
-          <span><kbd className="px-1.5 py-0.5 rounded bg-zinc-200 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-zinc-300 dark:border-zinc-700">1</kbd> &lt;50KB</span>
-          <span><kbd className="px-1.5 py-0.5 rounded bg-zinc-200 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-zinc-300 dark:border-zinc-700">2</kbd> &lt;100KB</span>
-          <span><kbd className="px-1.5 py-0.5 rounded bg-zinc-200 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-zinc-300 dark:border-zinc-700">3</kbd> &lt;200KB</span>
-          <span><kbd className="px-1.5 py-0.5 rounded bg-zinc-200 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-zinc-300 dark:border-zinc-700">4</kbd> &lt;300KB</span>
-          <span><kbd className="px-1.5 py-0.5 rounded bg-zinc-200 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-zinc-300 dark:border-zinc-700">5</kbd> &lt;500KB</span>
-          <span><kbd className="px-1.5 py-0.5 rounded bg-zinc-200 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-zinc-300 dark:border-zinc-700">T</kbd> Text Clarity</span>
-          <span><kbd className="px-1.5 py-0.5 rounded bg-zinc-200 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-zinc-300 dark:border-zinc-700">↵</kbd> Compress</span>
-          <span><kbd className="px-1.5 py-0.5 rounded bg-zinc-200 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-zinc-300 dark:border-zinc-700">D</kbd> Save</span>
-          <span><kbd className="px-1.5 py-0.5 rounded bg-zinc-200 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-zinc-300 dark:border-zinc-700">N</kbd> New</span>
-        </div>
-      </div>
+      {/* Password Unlock Modal (permanently unlocks locked PDFs on submit) */}
+      <LockedPdfModal
+        isOpen={Boolean(pendingLockedFile)}
+        fileName={pendingLockedFile?.name || 'Locked Document.pdf'}
+        fileSize={pendingLockedFile?.size}
+        isDark={isDark}
+        isUnlocking={isUnlockingPdf}
+        errorMessage={unlockModalError}
+        description="Yeh PDF password-protected hai. Password daalte hi PDF permanently unlock ho jayega aur preview/compression ke liye open ho jayega."
+        onUnlock={(pw) => void handleUnlockLockedPdf(pw)}
+        onRemove={handleCancelLockedPdf}
+        onClose={handleCancelLockedPdf}
+      />
 
       {/* PDF Document Preview & Comparison Modal */}
-      {isPreviewModalOpen && fileType === 'pdf' && (
+      {isPreviewModalOpen && fileType === 'pdf' && sourceFile && (
         <PdfPreviewModal
           isOpen={isPreviewModalOpen}
           onClose={() => setIsPreviewModalOpen(false)}
           title="Document Clarity & Quality Inspector"
           isDark={isDark}
+          file={sourceFile}
+          fileName={sourceFile.name}
+          fileSize={sourceFile.size}
           originalFile={sourceFile}
-          originalFileName={sourceFile?.name}
-          originalFileSize={sourceFile?.size}
+          originalFileName={sourceFile.name}
+          originalFileSize={sourceFile.size}
           processedFile={resultBlob}
-          processedFileName={`compressed-${sourceFile?.name || 'doc.pdf'}`}
+          processedFileName={`compressed-${sourceFile.name}`}
           processedFileSize={resultSizeBytes}
           onDownload={handleDownload}
         />
       )}
 
       {/* High-Resolution Image Clarity Inspection Modal */}
-      {isPreviewModalOpen && fileType === 'image' && resultThumbUrl && (
+      {isPreviewModalOpen && fileType === 'image' && (resultThumbUrl || previewUrl) && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
           <div className="bg-white dark:bg-zinc-900 rounded-lg border border-zinc-200 dark:border-zinc-800 max-w-2xl w-full max-h-[85vh] flex flex-col shadow-xl overflow-hidden">
             <div className="p-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
@@ -1190,13 +1445,15 @@ export const GovCompressor: React.FC<GovCompressorProps> = ({
             </div>
             <div className="p-4 overflow-auto max-h-[60vh] flex items-center justify-center bg-zinc-100 dark:bg-zinc-950">
               <img
-                src={resultThumbUrl}
+                src={resultThumbUrl || previewUrl || ''}
                 alt="High resolution text preview"
                 className="max-w-full h-auto object-contain rounded border border-zinc-200 dark:border-zinc-800 bg-white shadow-sm"
               />
             </div>
             <div className="p-3 border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50 flex items-center justify-between text-xs text-zinc-500">
-              <span>Optimized file size: {formatBytes(resultSizeBytes)}</span>
+              <span>
+                {resultBlob ? `Optimized size: ${formatBytes(resultSizeBytes)}` : 'Original preview'}
+              </span>
               <button
                 type="button"
                 onClick={() => setIsPreviewModalOpen(false)}
@@ -1208,22 +1465,6 @@ export const GovCompressor: React.FC<GovCompressorProps> = ({
           </div>
         </div>
       )}
-
-      {/* Floating Mobile Sticky Action Bar */}
-      {resultBlob && (
-        <MobileStickyBar
-          onDownload={handleDownload}
-          disabled={!resultBlob || isProcessing}
-          isProcessing={isProcessing}
-          statsLabel={formatBytes(resultSizeBytes)}
-          statsSubLabel={`${GOV_PRESETS[selectedPreset]?.name || 'Optimized'} · ${fileType === 'pdf' ? 'PDF' : 'JPG'}`}
-          badge={reductionPercent > 0 ? `-${reductionPercent}%` : undefined}
-          downloadLabel={`Download (${formatBytes(resultSizeBytes)})`}
-        />
-      )}
-
-      {/* Authoritative Verified Guide, Official Specifications & FAQs */}
-      <GovToolGuideSection toolId="kb-resizer" />
     </div>
   );
 };

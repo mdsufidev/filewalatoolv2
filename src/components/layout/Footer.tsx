@@ -30,10 +30,10 @@ export const Footer: React.FC<FooterProps> = ({
   };
 
   return (
-    <footer className="relative z-20 bg-zinc-950 text-zinc-400 border-t border-zinc-800/80 pt-20 pb-16 sm:pt-28 sm:pb-24 mt-28 sm:mt-36 select-none">
+    <footer className="relative z-20 bg-zinc-950 text-zinc-400 border-t border-zinc-800/80 pt-14 pb-10 sm:pt-16 sm:pb-12 mt-16 sm:mt-20 select-none">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Main Grid: Generous column layout with ample breathing distance */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-12 sm:gap-14 lg:gap-20 mb-20">
+        {/* Main Grid: Balanced 4-Column Layout */}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-10 lg:gap-14 mb-12">
           
           {/* COLUMN 1: Brand & Identity (Exact Navbar Logo, Chota Text, Generous Spacing) */}
           <div className="md:col-span-5 lg:col-span-5 space-y-6">
@@ -57,12 +57,12 @@ export const Footer: React.FC<FooterProps> = ({
                 />
               </picture>
 
-              {/* Typography: FileWala TOOL */}
+              {/* Typography: FileWala TOOL (Matches Navbar) */}
               <div className="flex items-baseline gap-1 select-none leading-none">
-                <span className="font-brand-filewala text-[#7ED957] font-extrabold text-2xl sm:text-3xl tracking-tight">
+                <span className="font-brand-filewala text-white font-extrabold text-2xl sm:text-3xl tracking-tight">
                   FileWala
                 </span>
-                <span className="font-brand-tool text-[#FF3131] font-black text-2xl sm:text-3xl tracking-normal">
+                <span className="font-brand-tool text-red-600 font-black text-2xl sm:text-3xl tracking-normal">
                   TOOL
                 </span>
               </div>
@@ -72,22 +72,9 @@ export const Footer: React.FC<FooterProps> = ({
               Private, fast, and 100% in-browser file utilities. Your sensitive documents and photos are processed locally and never touch any server.
             </p>
 
-            <div className="flex flex-wrap items-center gap-2.5">
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-zinc-800 bg-zinc-900/60 text-[11px] font-mono text-zinc-400">
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                <span>100% Client-Side Private Engine</span>
-              </div>
-
-              <a
-                href="https://www.reddit.com/r/filewalatool/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-orange-500/30 bg-orange-500/10 text-[11px] font-mono text-orange-400 hover:bg-orange-500/15 hover:border-orange-500/60 transition-colors"
-                title="Join our Reddit community: r/filewalatool"
-              >
-                <RedditIcon className="w-3.5 h-3.5 text-orange-500 shrink-0" />
-                <span>r/filewalatool</span>
-              </a>
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-zinc-800 bg-zinc-900/60 text-[11px] font-mono text-zinc-400">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              <span>100% Client-Side · Zero Server Uploads</span>
             </div>
           </div>
 
@@ -196,45 +183,74 @@ export const Footer: React.FC<FooterProps> = ({
                   <ArrowUpRight className="w-3.5 h-3.5 text-zinc-600 group-hover:text-zinc-300 transition-colors" />
                 </a>
               </li>
-              <li>
-                <a
-                  href="https://www.reddit.com/r/filewalatool/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="transition-colors duration-150 cursor-pointer flex items-center justify-between group text-zinc-400 hover:text-orange-400"
-                  title="Official Reddit Community: r/filewalatool"
-                >
-                  <span className="group-hover:translate-x-0.5 transition-transform duration-150 flex items-center gap-1.5">
-                    <RedditIcon className="w-3.5 h-3.5 text-orange-500 shrink-0" />
-                    <span>Reddit Community</span>
-                  </span>
-                  <ArrowUpRight className="w-3.5 h-3.5 text-zinc-600 group-hover:text-orange-400 transition-colors" />
-                </a>
-              </li>
             </ul>
           </div>
 
-          {/* COLUMN 4: Security Guarantees (Chota Text, Distanced Items) */}
+          {/* COLUMN 4: Popular Direct Tools */}
           <div className="md:col-span-2 lg:col-span-2 space-y-5">
             <h4 className="font-semibold uppercase tracking-widest text-[11px] font-mono text-zinc-300">
-              Security
+              Popular
             </h4>
-            <ul className="space-y-4 text-xs text-zinc-400">
-              <li className="flex items-center gap-2.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
-                <span>Zero Cloud Uploads</span>
+            <ul className="space-y-4 text-xs">
+              <li>
+                <a
+                  href="/upsc-photo-maker"
+                  onClick={(e) => handleLinkClick(e, () => onSelectSection('document-tools', 'upsc-photo-maker'))}
+                  className="transition-colors duration-150 cursor-pointer flex items-center justify-between group text-zinc-400 hover:text-white"
+                >
+                  <span className="group-hover:translate-x-0.5 transition-transform duration-150">UPSC Photo</span>
+                  <ArrowUpRight className="w-3.5 h-3.5 text-zinc-600 group-hover:text-zinc-300 transition-colors" />
+                </a>
               </li>
-              <li className="flex items-center gap-2.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-blue-500 shrink-0"></span>
-                <span>Local WebAssembly</span>
+              <li>
+                <a
+                  href="/pan-photo-resize"
+                  onClick={(e) => handleLinkClick(e, () => onSelectSection('document-tools', 'pan-photo-resize'))}
+                  className="transition-colors duration-150 cursor-pointer flex items-center justify-between group text-zinc-400 hover:text-white"
+                >
+                  <span className="group-hover:translate-x-0.5 transition-transform duration-150">PAN Resizer</span>
+                  <ArrowUpRight className="w-3.5 h-3.5 text-zinc-600 group-hover:text-zinc-300 transition-colors" />
+                </a>
               </li>
-              <li className="flex items-center gap-2.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0"></span>
-                <span>In-Memory Clean</span>
+              <li>
+                <a
+                  href="/bg-remover"
+                  onClick={(e) => handleLinkClick(e, () => onSelectSection('image-tools', 'bg-remover'))}
+                  className="transition-colors duration-150 cursor-pointer flex items-center justify-between group text-zinc-400 hover:text-white"
+                >
+                  <span className="group-hover:translate-x-0.5 transition-transform duration-150">BG Remover</span>
+                  <ArrowUpRight className="w-3.5 h-3.5 text-zinc-600 group-hover:text-zinc-300 transition-colors" />
+                </a>
               </li>
-              <li className="flex items-center gap-2.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-purple-500 shrink-0"></span>
-                <span>Offline Capable</span>
+              <li>
+                <a
+                  href="/face-enhancer"
+                  onClick={(e) => handleLinkClick(e, () => onSelectSection('image-tools', 'face-enhancer'))}
+                  className="transition-colors duration-150 cursor-pointer flex items-center justify-between group text-zinc-400 hover:text-white"
+                >
+                  <span className="group-hover:translate-x-0.5 transition-transform duration-150">Face Enhancer</span>
+                  <ArrowUpRight className="w-3.5 h-3.5 text-zinc-600 group-hover:text-zinc-300 transition-colors" />
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/image-to-text"
+                  onClick={(e) => handleLinkClick(e, () => onSelectSection('image-tools', 'image-to-text'))}
+                  className="transition-colors duration-150 cursor-pointer flex items-center justify-between group text-zinc-400 hover:text-white"
+                >
+                  <span className="group-hover:translate-x-0.5 transition-transform duration-150">Image to Text</span>
+                  <ArrowUpRight className="w-3.5 h-3.5 text-zinc-600 group-hover:text-zinc-300 transition-colors" />
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/pdf-to-text"
+                  onClick={(e) => handleLinkClick(e, () => onSelectSection('pdf-tools', 'pdf-to-text'))}
+                  className="transition-colors duration-150 cursor-pointer flex items-center justify-between group text-zinc-400 hover:text-white"
+                >
+                  <span className="group-hover:translate-x-0.5 transition-transform duration-150">PDF to Text</span>
+                  <ArrowUpRight className="w-3.5 h-3.5 text-zinc-600 group-hover:text-zinc-300 transition-colors" />
+                </a>
               </li>
             </ul>
           </div>
@@ -242,12 +258,27 @@ export const Footer: React.FC<FooterProps> = ({
         </div>
 
         {/* BOTTOM BAR: Distanced, Chota Text, High Contrast */}
-        <div className="pt-10 sm:pt-12 border-t border-zinc-800/80 flex flex-col sm:flex-row items-center justify-between gap-6 sm:gap-8 text-xs text-zinc-500">
-          <p>© 2025 FileWala TOOL. All rights reserved.</p>
+        <div className="pt-8 border-t border-zinc-800/80 flex flex-col sm:flex-row items-center justify-between gap-4 sm:gap-8 text-xs text-zinc-500">
+          <p>© {new Date().getFullYear()} FileWala TOOL. All rights reserved.</p>
 
-          <p className="text-xs text-zinc-400">
-            Crafted with precision by <span className="text-zinc-200 font-medium">Mohammad Sufiyan</span> (@mdsufidev)
-          </p>
+          <a
+            href="https://naizon.in"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 text-xs text-zinc-400 hover:text-zinc-200 transition-colors no-underline"
+            title="Naizon.in"
+          >
+            <span>A product by</span>
+            <img
+              src="/naizon-logo.png"
+              alt="Naizon Logo"
+              width={18}
+              height={18}
+              draggable={false}
+              className="w-4.5 h-4.5 rounded-full object-cover shrink-0"
+            />
+            <span className="text-zinc-100 font-semibold tracking-wide">Naizon</span>
+          </a>
 
           <div className="flex items-center gap-3">
             {onOpenShortcutsHelp && (
