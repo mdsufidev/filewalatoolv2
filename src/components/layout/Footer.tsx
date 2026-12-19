@@ -3,10 +3,13 @@
 import React from 'react';
 import {
   ArrowUpRight,
+  Cpu,
   Github,
+  Globe,
   Instagram,
   Keyboard,
   Linkedin,
+  Lock,
   ShieldCheck,
 } from 'lucide-react';
 import { RedditIcon } from '../ui/RedditIcon';
@@ -39,7 +42,95 @@ export const Footer: React.FC<FooterProps> = ({
   };
 
   return (
-    <footer className="relative z-20 bg-[#141413] text-[#9D9B95] border-t border-[#2A2A27] pt-12 pb-8 sm:pt-14 sm:pb-10 select-none">
+    <>
+      {/* Minimalist Monochrome Trust Band (Anchored above dark footer) */}
+      <section
+        aria-label="Security and privacy architecture"
+        className="relative z-20 bg-[#F5F4F0] border-t border-[#E2E0D8] py-14 sm:py-16 select-none dark:bg-[#161615] dark:border-[#2A2A27]"
+      >
+        <div className="max-w-6xl mx-auto px-4 sm:px-6">
+          {/* Detailed Editorial Trust Copy */}
+          <div className="max-w-4xl mx-auto text-center space-y-3">
+            <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-[-0.025em] text-[#171717] dark:text-[#F5F4F0]">
+              Built for Privacy. Engineered for Browser Speed.
+            </h2>
+            <p className="text-base sm:text-lg leading-[1.75] text-[#5E5D59] dark:text-[#9D9B95]">
+              Every image compression, PDF merge, exam-form resize, and neural AI
+              enhancement runs inside your own browser&apos;s RAM over
+              encrypted TLS 1.3 HTTPS. Your personal photos, signatures, and
+              identity documents are never uploaded to any remote server.
+            </p>
+          </div>
+
+          {/* Monochrome Seals Centered Below */}
+          <div className="mt-11 grid grid-cols-2 md:grid-cols-4 gap-8 sm:gap-12 items-center justify-items-center">
+            {/* Seal 1: SSL / TLS 1.3 */}
+            <div className="w-full max-w-[185px] md:w-auto md:max-w-none flex items-center gap-3 text-[#5E5D59] hover:text-[#171717] transition-colors dark:text-[#9D9B95] dark:hover:text-[#F5F4F0]">
+              <Lock className="h-10 w-10 sm:h-11 sm:w-11 shrink-0 stroke-[1.6]" aria-hidden="true" />
+              <div className="leading-none">
+                <div className="text-lg sm:text-xl font-extrabold tracking-tight uppercase">
+                  SECURE
+                </div>
+                <div className="mt-1 text-[10.5px] sm:text-xs font-semibold tracking-wider uppercase opacity-80">
+                  SSL ENCRYPTION
+                </div>
+              </div>
+            </div>
+
+            {/* Seal 2: Zero Server Upload */}
+            <div className="w-full max-w-[185px] md:w-auto md:max-w-none flex items-center gap-3 text-[#5E5D59] hover:text-[#171717] transition-colors dark:text-[#9D9B95] dark:hover:text-[#F5F4F0]">
+              <Globe className="h-10 w-10 sm:h-11 sm:w-11 shrink-0 stroke-[1.6]" aria-hidden="true" />
+              <div className="leading-none">
+                <div className="text-lg sm:text-xl font-extrabold tracking-tight uppercase">
+                  0 UPLOAD
+                </div>
+                <div className="mt-1 text-[10.5px] sm:text-xs font-semibold tracking-wider uppercase opacity-80">
+                  CLIENT-SIDE RAM
+                </div>
+              </div>
+            </div>
+
+            {/* Seal 3: DPDP Act 2023 */}
+            <div className="w-full max-w-[185px] md:w-auto md:max-w-none flex items-center gap-3 text-[#5E5D59] hover:text-[#171717] transition-colors dark:text-[#9D9B95] dark:hover:text-[#F5F4F0]">
+              <ShieldCheck className="h-10 w-10 sm:h-11 sm:w-11 shrink-0 stroke-[1.6]" aria-hidden="true" />
+              <div className="leading-none">
+                <div className="text-lg sm:text-xl font-extrabold tracking-tight uppercase">
+                  DPDP 2023
+                </div>
+                <div className="mt-1 text-[10.5px] sm:text-xs font-semibold tracking-wider uppercase opacity-80">
+                  PRIVACY BY DESIGN
+                </div>
+              </div>
+            </div>
+
+            {/* Seal 4: Local WASM & ONNX */}
+            <div className="w-full max-w-[185px] md:w-auto md:max-w-none flex items-center gap-3 text-[#5E5D59] hover:text-[#171717] transition-colors dark:text-[#9D9B95] dark:hover:text-[#F5F4F0]">
+              <Cpu className="h-10 w-10 sm:h-11 sm:w-11 shrink-0 stroke-[1.6]" aria-hidden="true" />
+              <div className="leading-none">
+                <div className="text-lg sm:text-xl font-extrabold tracking-tight uppercase">
+                  LOCAL AI
+                </div>
+                <div className="mt-1 text-[10.5px] sm:text-xs font-semibold tracking-wider uppercase opacity-80">
+                  WASM · ONNX ENGINE
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-9 text-center">
+            <a
+              href="/privacy"
+              onClick={(e) => handleLinkClick(e, () => onNavigatePage?.('privacy'))}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5E5D59] underline decoration-[#D6D3C9] underline-offset-4 hover:text-[#C84B31] hover:decoration-[#C84B31] transition-colors dark:text-[#9D9B95] dark:decoration-[#2E2E2B]"
+            >
+              <span>How zero-upload processing works</span>
+              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <footer className="relative z-20 bg-[#141413] text-[#9D9B95] border-t border-[#2A2A27] pt-12 pb-8 sm:pt-14 sm:pb-10 select-none">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Main Grid: Balanced 4-Column Layout */}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-10 lg:gap-14 mb-10">
@@ -398,5 +489,6 @@ export const Footer: React.FC<FooterProps> = ({
         </div>
       </div>
     </footer>
+    </>
   );
 };
