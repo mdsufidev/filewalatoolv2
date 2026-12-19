@@ -45,7 +45,7 @@ export const STUDIO_COLOR_PRESETS: StudioColorPresetMeta[] = [
   { id: 'none', label: 'Raw AI' },
 ];
 
-export type NeuralModelKey = 'gfpgan-v14' | 'realesrgan-x4v3' | 'zerodce-lowlight';
+export type NeuralModelKey = 'gfpgan-v14' | 'realesrgan-x4v3' | 'zerodce-lowlight' | 'nafnet-deblur';
 
 export interface AIModelConfig {
   id: NeuralModelKey;
@@ -81,6 +81,14 @@ export const AI_MODEL_CONFIGS: Record<NeuralModelKey, AIModelConfig> = {
     sizeBytes: 51927,
     inputDim: 768,
   },
+  'nafnet-deblur': {
+    id: 'nafnet-deblur',
+    name: 'OpenCV NAFNet Deblur',
+    tagline: 'Tiled full-scene motion & focus deblurring (Apache-2.0)',
+    url: 'https://huggingface.co/opencv/deblurring_nafnet/resolve/main/deblurring_nafnet_2025may.onnx',
+    sizeBytes: 91736251,
+    inputDim: 256,
+  },
 };
 
 export const MODEL_CACHE_NAME = 'filewala-neural-models-v1';
@@ -111,7 +119,7 @@ export class NeuralFaceEnhancer {
 
   public static getWorkerClient(): NeuralWorkerClient | null {
     if (typeof window === 'undefined') return null;
-    if (!this.workerClient) {
+    if (!this.workerClient || !this.workerClient.isAvailable()) {
       this.workerClient = new NeuralWorkerClient();
     }
     return this.workerClient.isAvailable() ? this.workerClient : null;
@@ -655,6 +663,7 @@ export class NeuralFaceEnhancer {
     }
 
     const res = await fetch(modelUrl);
+    if (!res.ok) throw new Error(`HTTP ${res.status} fetching model ${modelUrl}`);
     return await res.arrayBuffer();
   }
 
@@ -1131,15 +1140,15 @@ export class NeuralFaceEnhancer {
 
       let minVal = 999999;
       let maxVal = -999999;
-      const testCount = Math.min(500, outData.length);
-      for (let m = 0; m < testCount; m++) {
+      const sampleStep = Math.max(1, Math.floor(outData.length / 4096));
+      for (let m = 0; m < outData.length; m += sampleStep) {
         const val = outData[m];
         if (val < minVal) minVal = val;
         if (val > maxVal) maxVal = val;
       }
 
-      const isMinusOne = minVal < -0.1;
-      const isZeroOne = !isMinusOne && maxVal <= 1.5;
+      const isMinusOne = minVal < -0.15;
+      const isZeroOne = !isMinusOne && maxVal <= 2.0;
 
       const toU8 = (v: number): number => {
         let px: number;
@@ -1273,6 +1282,7 @@ export class NeuralFaceEnhancer {
       const mctx = maskCanvas.getContext('2d');
       if (mctx) {
         mctx.save();
+        mctx.scale(outPatchW / 512, outPatchH / 512);
         // The face in FFHQ 512x512 is centered at (256, 285)
         mctx.translate(targetEyeX, targetEyeY + 45); // (256, 285)
         mctx.scale(1.0, 1.15); // Elliptical human face shape
@@ -1606,31 +1616,44 @@ export class NeuralFaceEnhancer {
   }
 
   /**
-   * Tiled Real-ESRGAN x4v3 super-resolution with cooperative main-thread yields and zero Float32Array bloat.
+   * Shared cooperative tiled inference engine for full-scene models (NAFNet Deblur 1x & Real-ESRGAN 4x).
    */
-  public static async upscaleWithRealEsrgan(
+  private static async runTiledSceneModel(
     source: HTMLImageElement | HTMLCanvasElement,
     options: {
+      modelKey: 'nafnet-deblur' | 'realesrgan-x4v3';
+      scale: 1 | 4;
+      tileSize: number;
+      overlap?: number;
+      antiPlasticAlpha?: number;
       hasWebGPU?: boolean;
       maxInputDim?: number;
       signal?: AbortSignal;
+      stageLabel: string;
       onProgress?: (percent: number, status: string) => void;
-    } = {}
+    }
   ): Promise<HTMLCanvasElement> {
-    const { hasWebGPU = false, signal, onProgress } = options;
+    const {
+      modelKey,
+      scale,
+      tileSize,
+      overlap = 16,
+      antiPlasticAlpha = 0,
+      hasWebGPU = false,
+      signal,
+      stageLabel,
+      onProgress,
+    } = options;
     const isMobileDevice =
       typeof navigator !== 'undefined' &&
       /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
     const maxInputDim = options.maxInputDim ?? (isMobileDevice ? 768 : 1024);
 
     this.throwIfAborted(signal);
-    const config = AI_MODEL_CONFIGS['realesrgan-x4v3'];
-    const tileSize = config.inputDim; // 192
-    const overlap = 16;
-    const stride = tileSize - overlap; // 176
-    const scale = 4;
-    const outTileSize = tileSize * scale; // 768
-    const outOverlap = overlap * scale; // 64
+    const config = AI_MODEL_CONFIGS[modelKey];
+    const stride = tileSize - overlap;
+    const outTileSize = tileSize * scale;
+    const outOverlap = overlap * scale;
 
     const srcW = 'naturalWidth' in source ? source.naturalWidth || source.width : source.width;
     const srcH = 'naturalHeight' in source ? source.naturalHeight || source.height : source.height;
@@ -1642,7 +1665,7 @@ export class NeuralFaceEnhancer {
     workCanvas.width = workW;
     workCanvas.height = workH;
     const wctx = workCanvas.getContext('2d');
-    if (!wctx) throw new Error('Failed to create Real-ESRGAN work canvas');
+    if (!wctx) throw new Error(`Failed to create ${stageLabel} work canvas`);
     wctx.imageSmoothingEnabled = true;
     wctx.imageSmoothingQuality = 'high';
     wctx.drawImage(source, 0, 0, workW, workH);
@@ -1653,7 +1676,7 @@ export class NeuralFaceEnhancer {
     outputCanvas.width = outW;
     outputCanvas.height = outH;
     const octx = outputCanvas.getContext('2d');
-    if (!octx) throw new Error('Failed to create Real-ESRGAN output canvas');
+    if (!octx) throw new Error(`Failed to create ${stageLabel} output canvas`);
 
     const tileInCanvas = document.createElement('canvas');
     tileInCanvas.width = tileSize;
@@ -1671,10 +1694,16 @@ export class NeuralFaceEnhancer {
 
     const workerClient = this.getWorkerClient();
     if (!workerClient) {
-      throw new Error('Neural Web Worker is unavailable for Real-ESRGAN tiling.');
+      throw new Error(`Neural Web Worker is unavailable for ${stageLabel}.`);
     }
 
     let completedTiles = 0;
+    let maxReportedPct = 0;
+    const emitProgress = (pct: number, msg: string) => {
+      if (!onProgress) return;
+      if (pct > maxReportedPct) maxReportedPct = pct;
+      onProgress(maxReportedPct, msg);
+    };
 
     try {
       for (let r = 0; r < rows; r++) {
@@ -1701,8 +1730,8 @@ export class NeuralFaceEnhancer {
             hasWebGPU,
             inputRange: 'zero_1',
             onProgress: (pct, msg) => {
-              if (onProgress && completedTiles === 0 && pct < 90) {
-                onProgress(Math.max(2, Math.round(pct * 0.2)), msg);
+              if (completedTiles === 0 && pct < 90) {
+                emitProgress(Math.max(2, Math.round(pct * 0.2)), msg);
               }
             },
           });
@@ -1755,7 +1784,7 @@ export class NeuralFaceEnhancer {
           if (onProgress) {
             onProgress(
               Math.min(98, Math.max(tilePctBase, Math.round((completedTiles / totalTiles) * 98))),
-              `Upscaling scene tile ${completedTiles}/${totalTiles} (Real-ESRGAN x4v3)...`
+              `${stageLabel} tile ${completedTiles}/${totalTiles}...`
             );
           }
 
@@ -1763,15 +1792,16 @@ export class NeuralFaceEnhancer {
         }
       }
 
-      // Blend 38% clean bicubic original back in to prevent Real-ESRGAN watercolor/oil-paint artifacts on compressed JPEGs
-      octx.save();
-      octx.imageSmoothingEnabled = true;
-      octx.imageSmoothingQuality = 'high';
-      octx.globalAlpha = 0.38;
-      octx.drawImage(workCanvas, 0, 0, outW, outH);
-      octx.restore();
+      if (antiPlasticAlpha > 0) {
+        octx.save();
+        octx.imageSmoothingEnabled = true;
+        octx.imageSmoothingQuality = 'high';
+        octx.globalAlpha = antiPlasticAlpha;
+        octx.drawImage(workCanvas, 0, 0, outW, outH);
+        octx.restore();
+      }
 
-      if (onProgress) onProgress(100, 'Scene 4x Super-Resolution Complete!');
+      if (onProgress) onProgress(100, `${stageLabel} Complete!`);
       return outputCanvas;
     } catch (err) {
       outputCanvas.width = 0;
@@ -1789,7 +1819,57 @@ export class NeuralFaceEnhancer {
   }
 
   /**
-   * Studio Ultra Pipeline: Stage 1 (Tiled Real-ESRGAN x4v3) -> Stage 2 (Multi-Face GFPGAN v1.4)
+   * Full-scene motion & focus deblurring via OpenCV NAFNet (tiled, cooperative yields).
+   */
+  public static async deblurWithNafnet(
+    source: HTMLImageElement | HTMLCanvasElement,
+    options: {
+      hasWebGPU?: boolean;
+      maxInputDim?: number;
+      signal?: AbortSignal;
+      onProgress?: (percent: number, status: string) => void;
+    } = {}
+  ): Promise<HTMLCanvasElement> {
+    const isMobile =
+      typeof navigator !== 'undefined' &&
+      /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+    return this.runTiledSceneModel(source, {
+      ...options,
+      modelKey: 'nafnet-deblur',
+      scale: 1,
+      tileSize: isMobile ? 192 : 256,
+      overlap: 16,
+      antiPlasticAlpha: 0.12,
+      stageLabel: 'Full-Scene Deblur (NAFNet)',
+    });
+  }
+
+  /**
+   * Tiled Real-ESRGAN x4v3 super-resolution with cooperative main-thread yields.
+   */
+  public static async upscaleWithRealEsrgan(
+    source: HTMLImageElement | HTMLCanvasElement,
+    options: {
+      hasWebGPU?: boolean;
+      maxInputDim?: number;
+      signal?: AbortSignal;
+      onProgress?: (percent: number, status: string) => void;
+    } = {}
+  ): Promise<HTMLCanvasElement> {
+    return this.runTiledSceneModel(source, {
+      ...options,
+      modelKey: 'realesrgan-x4v3',
+      scale: 4,
+      tileSize: 192,
+      overlap: 16,
+      antiPlasticAlpha: 0.38,
+      stageLabel: 'Scene 4x Upscale (Real-ESRGAN)',
+    });
+  }
+
+  /**
+   * Studio Ultra Pipeline:
+   * Optional Stage 0 (Zero-DCE++ Low-Light) -> Stage 1 (NAFNet Full-Scene Deblur) -> Stage 2 (Real-ESRGAN 4x) -> Stage 3 (Multi-Face GFPGAN v1.4)
    */
   public static async enhanceStudioUltra(
     source: HTMLImageElement | HTMLCanvasElement,
@@ -1812,45 +1892,75 @@ export class NeuralFaceEnhancer {
     } = options;
 
     this.throwIfAborted(signal);
-    let stage1Input: HTMLImageElement | HTMLCanvasElement = source;
+    let currentInput: HTMLImageElement | HTMLCanvasElement = source;
     let lowLightCanvas: HTMLCanvasElement | null = null;
+    let deblurredCanvas: HTMLCanvasElement | null = null;
 
     if (lowLightBoost) {
-      if (onProgress) onProgress(2, 'Stage 0/2: Recovering dark shadows (Zero-DCE++ Low-Light AI)...');
+      if (onProgress) onProgress(2, 'Recovering dark shadows (Zero-DCE++ Low-Light AI)...');
       lowLightCanvas = await this.enhanceLowLight(source, {
         hasWebGPU,
         signal,
         onProgress: (pct, msg) => {
-          if (onProgress) onProgress(Math.round(pct * 0.14), `Stage 0/2: ${msg}`);
+          if (onProgress) onProgress(Math.round(pct * 0.1), msg);
         },
       });
-      stage1Input = lowLightCanvas;
+      currentInput = lowLightCanvas;
     }
 
-    const s1Start = lowLightBoost ? 14 : 0;
-    const s1Span = lowLightBoost ? 0.5 : 0.62;
-    if (onProgress) onProgress(s1Start + 2, 'Stage 1/2: Starting Real-ESRGAN 4x scene upscale...');
-
-    let upscaledCanvas: HTMLCanvasElement;
+    // Stage 1: Full-Scene Deblur (NAFNet)
+    const dStart = lowLightBoost ? 10 : 0;
+    const dSpan = 0.28;
     try {
-      upscaledCanvas = await this.upscaleWithRealEsrgan(stage1Input, {
+      this.throwIfAborted(signal);
+      if (onProgress) onProgress(dStart + 2, 'Stage 1/3: Unblurring full picture (OpenCV NAFNet)...');
+      deblurredCanvas = await this.deblurWithNafnet(currentInput, {
         hasWebGPU,
         signal,
         onProgress: (pct, msg) => {
-          if (onProgress) onProgress(s1Start + Math.round(pct * s1Span), `Stage 1/2: ${msg}`);
+          if (onProgress) onProgress(dStart + Math.round(pct * dSpan), `Stage 1/3: ${msg}`);
         },
       });
+      currentInput = deblurredCanvas;
+    } catch (deblurErr: any) {
+      if (deblurErr?.name === 'AbortError') throw deblurErr;
+      console.warn('[NeuralFaceEnhancer] NAFNet deblur skipped, continuing with Real-ESRGAN:', deblurErr);
     } finally {
       if (lowLightCanvas) {
         lowLightCanvas.width = 0;
         lowLightCanvas.height = 0;
+        lowLightCanvas = null;
       }
     }
 
+    // Stage 2: Tiled Real-ESRGAN 4x Upscale
+    const uStart = dStart + 28;
+    const uSpan = 0.36;
+    if (onProgress) onProgress(uStart + 1, 'Stage 2/3: Upscaling full scene 4x (Real-ESRGAN)...');
+
+    let upscaledCanvas: HTMLCanvasElement;
+    try {
+      upscaledCanvas = await this.upscaleWithRealEsrgan(currentInput, {
+        hasWebGPU,
+        signal,
+        onProgress: (pct, msg) => {
+          if (onProgress) onProgress(uStart + Math.round(pct * uSpan), `Stage 2/3: ${msg}`);
+        },
+      });
+    } finally {
+      if (deblurredCanvas) {
+        deblurredCanvas.width = 0;
+        deblurredCanvas.height = 0;
+        deblurredCanvas = null;
+      }
+    }
+
+    // Stage 3: Multi-Face GFPGAN v1.4
+    const fStart = uStart + 36;
     try {
       this.throwIfAborted(signal);
       await this.yieldToMainThread(16);
-      if (onProgress) onProgress(64, 'Stage 2/2: Restoring all faces with GFPGAN v1.4...');
+      if (onProgress) onProgress(fStart, 'Stage 3/3: Restoring all faces with GFPGAN v1.4...');
 
       const finalCanvas = await this.restoreAllFaces(upscaledCanvas, {
         modelKey: 'gfpgan-v14',
@@ -1860,7 +1970,7 @@ export class NeuralFaceEnhancer {
         disableUpscale: true,
         signal,
         onProgress: (pct, msg) => {
-          if (onProgress) onProgress(64 + Math.round(pct * 0.36), `Stage 2/2: ${msg}`);
+          if (onProgress) onProgress(fStart + Math.round(pct * ((100 - fStart) / 100)), `Stage 3/3: ${msg}`);
         },
       });
 

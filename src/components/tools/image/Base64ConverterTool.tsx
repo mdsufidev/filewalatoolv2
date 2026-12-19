@@ -182,9 +182,7 @@ export const Base64ConverterTool: React.FC<{
             }
             rightSummaryCard={
               <div
-                className={`p-3 rounded-2xl border shrink-0 transition-colors ${
-                  isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-white border-zinc-200'
-                }`}
+                className="p-3 rounded-[6px] border border-[#E2E0D8] bg-[#FAF9F6] shrink-0 transition-colors dark:border-[#2A2A27] dark:bg-[#1B1B19]"
               >
                 <div className="grid grid-cols-3 gap-2 text-xs">
                   <div>
@@ -253,7 +251,7 @@ export const Base64ConverterTool: React.FC<{
                 type="button"
                 onClick={handleCopy}
                 disabled={!outputText}
-                className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold bg-red-600 hover:bg-red-700 active:scale-[0.99] text-white flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer disabled:opacity-50"
+                className="w-full py-2.5 px-4 rounded-[6px] text-xs sm:text-sm font-semibold bg-[#C84B31] hover:bg-[#b03e26] text-white flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
               >
                 {copied ? <Check className="w-4 h-4 stroke-[2.5]" /> : <Copy className="w-4 h-4 stroke-[2.5]" />}
                 <span>{copied ? 'Copied to Clipboard!' : 'Copy Snippet Code'}</span>

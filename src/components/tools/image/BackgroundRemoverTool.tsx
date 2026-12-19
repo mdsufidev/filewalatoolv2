@@ -1749,7 +1749,7 @@ export const BackgroundRemoverTool: React.FC<BackgroundRemoverToolProps> = ({
                     type="button"
                     onClick={() => setActiveToolMode(tool.id)}
                     className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-medium transition-colors cursor-pointer ${
-                      active ? 'bg-red-600 text-white font-semibold' : 'text-zinc-300 hover:text-white hover:bg-white/10'
+                      active ? 'bg-[#C84B31] text-white font-semibold' : 'text-zinc-300 hover:text-white hover:bg-white/10'
                     }`}
                   >
                     <Icon className="w-3 h-3" />
@@ -2062,7 +2062,7 @@ export const BackgroundRemoverTool: React.FC<BackgroundRemoverToolProps> = ({
               type="button"
               disabled={!resultBlob}
               onClick={handleDownload}
-              className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold bg-red-600 hover:bg-red-700 active:scale-[0.99] text-white flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full py-2.5 px-4 rounded-[6px] text-xs sm:text-sm font-semibold bg-[#C84B31] hover:bg-[#b03e26] text-white flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Download className="w-4 h-4 stroke-[2.5]" />
               <span>

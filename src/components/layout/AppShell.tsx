@@ -141,7 +141,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   });
 
   return (
-    <div className="min-h-screen flex flex-col bg-white text-zinc-900 dark:bg-[#09090b] dark:text-zinc-100">
+    <div className="min-h-screen flex flex-col bg-[#F5F4F0] text-[#171717] dark:bg-[#161615] dark:text-[#F5F4F0]">
       <Navbar
         activeSection={activeSection}
         onSelectSection={handleSelectSection}

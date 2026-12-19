@@ -62,6 +62,7 @@ export const FaceEnhancerTool: React.FC<FaceEnhancerToolProps> = ({ onNotify, in
   const [neuralModelKey, setNeuralModelKey] = useState<NeuralModelKey>('gfpgan-v14');
   const [neuralBlendStrength, setNeuralBlendStrength] = useState<number>(78);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const enhanceRunIdRef = useRef<number>(0);
   // Settings & Presets
   const [settings, setSettings] = useState<FaceEnhanceSettings>(DEFAULT_ENHANCE_SETTINGS);
   const [activePresetId, setActivePresetId] = useState<string>('original');
@@ -170,6 +171,8 @@ export const FaceEnhancerTool: React.FC<FaceEnhancerToolProps> = ({ onNotify, in
         return;
       }
 
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+
       if (e.key === '=' || e.key === '+' || e.code === 'NumpadAdd' || e.code === 'Equal') {
         e.preventDefault();
         setZoomLevel((prev) => Math.min(3, +(prev + 0.25).toFixed(2)));
@@ -222,15 +225,34 @@ export const FaceEnhancerTool: React.FC<FaceEnhancerToolProps> = ({ onNotify, in
     return () => window.removeEventListener('paste', onPaste);
   }, [loadFile, onNotify]);
 
-  // When a new image is loaded, set up initial sources and trigger initial smart enhance
+  // When a new image is loaded or cleared, abort stale runs and free previous canvases
   useEffect(() => {
+    enhanceRunIdRef.current += 1;
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+    if (neuralRestoredCanvasRef.current) {
+      neuralRestoredCanvasRef.current.width = 0;
+      neuralRestoredCanvasRef.current.height = 0;
+      neuralRestoredCanvasRef.current = null;
+    }
+    if (lastProcessedCanvasRef.current) {
+      lastProcessedCanvasRef.current.width = 0;
+      lastProcessedCanvasRef.current.height = 0;
+      lastProcessedCanvasRef.current = null;
+    }
+    setHasNeuralRestoration(false);
+
     if (!currentImage) {
       setPreviewSrc(null);
       setOriginalSrc(null);
       setProcessedBlob(null);
       setEnhancedDimensions(null);
-      neuralRestoredCanvasRef.current = null;
-      setHasNeuralRestoration(false);
       setHasEnhancedOutput(false);
       isInitialLoadRef.current = true;
       return;
@@ -260,6 +282,7 @@ export const FaceEnhancerTool: React.FC<FaceEnhancerToolProps> = ({ onNotify, in
       overrideSourceCanvas?: HTMLCanvasElement | null
     ) => {
       if (!currentImage) return;
+      const runId = ++enhanceRunIdRef.current;
 
       setIsProcessing(true);
       setProgressPercent(5);
@@ -346,31 +369,64 @@ export const FaceEnhancerTool: React.FC<FaceEnhancerToolProps> = ({ onNotify, in
 
         let finalImageData: ImageData;
 
-        // If worker is available, run off-main-thread
-        if (workerClientRef.current) {
-          canvas.width = 0;
-          canvas.height = 0;
-          finalImageData = await workerClientRef.current.process(
-            sourceImageData,
-            sanitizedSettings,
-            effectiveScale,
-            (pct, stage) => {
-              setProgressPercent(pct);
-              setProgressStage(stage);
-            }
-          );
-        } else {
-          // Main-thread synchronous fallback
+        const runMainThreadFallback = (srcCanvas: HTMLCanvasElement): ImageData => {
           setProgressStage('Processing on main thread...');
-          const enhancedCanvas = FaceEnhancerEngine.processImage(canvas, sanitizedSettings);
-          canvas.width = 0;
-          canvas.height = 0;
+          const enhancedCanvas = FaceEnhancerEngine.processImage(srcCanvas, sanitizedSettings);
+          let outW = enhancedCanvas.width;
+          let outH = enhancedCanvas.height;
+          if (effectiveScale > 1) {
+            const upCanvas = document.createElement('canvas');
+            upCanvas.width = outW * effectiveScale;
+            upCanvas.height = outH * effectiveScale;
+            const uctx = upCanvas.getContext('2d');
+            if (uctx) {
+              uctx.imageSmoothingEnabled = true;
+              uctx.imageSmoothingQuality = 'high';
+              uctx.drawImage(enhancedCanvas, 0, 0, upCanvas.width, upCanvas.height);
+              outW = upCanvas.width;
+              outH = upCanvas.height;
+              const data = uctx.getImageData(0, 0, outW, outH);
+              upCanvas.width = 0;
+              upCanvas.height = 0;
+              enhancedCanvas.width = 0;
+              enhancedCanvas.height = 0;
+              return data;
+            }
+            upCanvas.width = 0;
+            upCanvas.height = 0;
+          }
           const ectx = enhancedCanvas.getContext('2d');
-          finalImageData = ectx!.getImageData(0, 0, enhancedCanvas.width, enhancedCanvas.height);
+          const data = ectx!.getImageData(0, 0, outW, outH);
           enhancedCanvas.width = 0;
           enhancedCanvas.height = 0;
-          setProgressPercent(100);
+          return data;
+        };
+
+        // If worker is available, run off-main-thread; otherwise fall back to main thread
+        if (workerClientRef.current?.isAvailable()) {
+          try {
+            finalImageData = await workerClientRef.current.process(
+              sourceImageData,
+              sanitizedSettings,
+              effectiveScale,
+              (pct, stage) => {
+                if (enhanceRunIdRef.current === runId) {
+                  setProgressPercent(pct);
+                  setProgressStage(stage);
+                }
+              }
+            );
+          } catch {
+            finalImageData = runMainThreadFallback(canvas);
+          }
+        } else {
+          finalImageData = runMainThreadFallback(canvas);
         }
+
+        canvas.width = 0;
+        canvas.height = 0;
+
+        if (enhanceRunIdRef.current !== runId) return;
 
         // Render final result to canvas
         const outputCanvas = document.createElement('canvas');
@@ -381,12 +437,20 @@ export const FaceEnhancerTool: React.FC<FaceEnhancerToolProps> = ({ onNotify, in
           outCtx.putImageData(finalImageData, 0, 0);
         }
 
+        if (
+          lastProcessedCanvasRef.current &&
+          lastProcessedCanvasRef.current !== neuralRestoredCanvasRef.current
+        ) {
+          lastProcessedCanvasRef.current.width = 0;
+          lastProcessedCanvasRef.current.height = 0;
+        }
         lastProcessedCanvasRef.current = outputCanvas;
         setEnhancedDimensions({ width: finalImageData.width, height: finalImageData.height });
 
         // Convert to Blob
         outputCanvas.toBlob(
           (blob) => {
+            if (enhanceRunIdRef.current !== runId) return;
             if (blob) {
               if (activeBlobUrlRef.current) {
                 URL.revokeObjectURL(activeBlobUrlRef.current);
@@ -396,6 +460,8 @@ export const FaceEnhancerTool: React.FC<FaceEnhancerToolProps> = ({ onNotify, in
               setPreviewSrc(url);
               setProcessedBlob(blob);
               setHasEnhancedOutput(true);
+            } else {
+              onNotify('Export Error', 'Could not encode enhanced image.', 'error');
             }
             setIsProcessing(false);
           },
@@ -403,9 +469,10 @@ export const FaceEnhancerTool: React.FC<FaceEnhancerToolProps> = ({ onNotify, in
           exportQuality / 100
         );
       } catch (err: any) {
+        if (enhanceRunIdRef.current !== runId) return;
         console.error('Enhancement pipeline error:', err);
         setIsProcessing(false);
-        onNotify('Processing Warning', 'Enhanced with standard engine: ' + (err.message || ''), 'info');
+        onNotify('Enhancement Error', err?.message || 'Failed to enhance image.', 'error');
       }
     },
     [currentImage, exportFormat, exportQuality, onNotify]
@@ -414,10 +481,35 @@ export const FaceEnhancerTool: React.FC<FaceEnhancerToolProps> = ({ onNotify, in
   // Instant re-encode when changing format or quality without re-running heavy filters
   const reencodeExportBlob = useCallback(
     (targetFormat: OutputFormat, targetQuality: number) => {
-      const canvas = lastProcessedCanvasRef.current;
-      if (!canvas) return;
-      canvas.toBlob(
+      const existingCanvas = lastProcessedCanvasRef.current;
+      let tempCanvas: HTMLCanvasElement | null = null;
+      let targetCanvas = existingCanvas;
+
+      if (!targetCanvas && currentImage?.imageElement) {
+        const img = currentImage.imageElement;
+        const w = img.naturalWidth || img.width;
+        const h = img.naturalHeight || img.height;
+        tempCanvas = document.createElement('canvas');
+        tempCanvas.width = w;
+        tempCanvas.height = h;
+        const tctx = tempCanvas.getContext('2d');
+        if (tctx) {
+          if (targetFormat === 'image/jpeg') {
+            tctx.fillStyle = '#ffffff';
+            tctx.fillRect(0, 0, w, h);
+          }
+          tctx.drawImage(img, 0, 0, w, h);
+        }
+        targetCanvas = tempCanvas;
+      }
+
+      if (!targetCanvas) return;
+      targetCanvas.toBlob(
         (blob) => {
+          if (tempCanvas) {
+            tempCanvas.width = 0;
+            tempCanvas.height = 0;
+          }
           if (blob) {
             if (activeBlobUrlRef.current) {
               URL.revokeObjectURL(activeBlobUrlRef.current);
@@ -432,7 +524,7 @@ export const FaceEnhancerTool: React.FC<FaceEnhancerToolProps> = ({ onNotify, in
         targetQuality / 100
       );
     },
-    []
+    [currentImage]
   );
 
   const handleCancelNeuralRestoration = useCallback(() => {
@@ -619,12 +711,12 @@ export const FaceEnhancerTool: React.FC<FaceEnhancerToolProps> = ({ onNotify, in
   };
 
   // Handle preset selection
-  const applyPreset = (presetId: string) => {
+  const applyPreset = (presetId: string, overrideScale?: 1 | 2 | 4) => {
     const preset = FACE_ENHANCER_PRESETS.find((p) => p.id === presetId);
     if (!preset) return;
     setActivePresetId(presetId);
     setSettings(preset.settings);
-    scheduleEnhancement(preset.settings, upscaleFactor);
+    scheduleEnhancement(preset.settings, overrideScale ?? upscaleFactor);
   };
 
   // Reset sliders to default
@@ -676,6 +768,10 @@ export const FaceEnhancerTool: React.FC<FaceEnhancerToolProps> = ({ onNotify, in
 
   // Handle upscale factor change
   const handleUpscaleChange = (factor: 1 | 2 | 4) => {
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
     setUpscaleFactor(factor);
     runEnhancement(settings, factor);
   };
@@ -726,9 +822,9 @@ export const FaceEnhancerTool: React.FC<FaceEnhancerToolProps> = ({ onNotify, in
 
   // Reset to original settings
   const handleReset = () => {
-    applyPreset('samsung-ai');
     setUpscaleFactor(2);
     setZoomLevel(1);
+    applyPreset('samsung-ai', 2);
     onNotify('Settings Reset', 'Restored to Studio Vivid AI defaults', 'info');
   };
 
@@ -1030,7 +1126,7 @@ export const FaceEnhancerTool: React.FC<FaceEnhancerToolProps> = ({ onNotify, in
                   <span>Neural AI Engine</span>
                 </span>
                 <span className="text-[10px] font-mono text-zinc-400">
-                  {aiPipelineMode === 'studio-ultra' ? 'Real-ESRGAN + GFPGAN' : 'Multi-Face GFPGAN'}
+                  {aiPipelineMode === 'studio-ultra' ? 'NAFNet + Real-ESRGAN + GFPGAN' : 'Multi-Face GFPGAN'}
                 </span>
               </div>
               <div className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-zinc-200/70 dark:bg-zinc-900">
@@ -1233,7 +1329,7 @@ export const FaceEnhancerTool: React.FC<FaceEnhancerToolProps> = ({ onNotify, in
               type="button"
               onClick={handleDownload}
               disabled={!processedBlob || isProcessing}
-              className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold bg-red-600 hover:bg-red-700 active:scale-[0.99] text-white flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full py-2.5 px-4 rounded-[6px] text-xs sm:text-sm font-semibold bg-[#C84B31] hover:bg-[#b03e26] text-white flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Download className="w-4 h-4 stroke-[2.5]" />
               <span>

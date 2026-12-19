@@ -65,7 +65,7 @@ export const HomePage: React.FC<HomePageProps> = ({
     try {
       const newUrl = cat === 'all' ? '/' : getCategoryRouteUrl(cat);
       window.history.replaceState(null, '', newUrl);
-    } catch {}
+    } catch { }
     onSelectCategory?.(cat);
   };
 
@@ -223,37 +223,37 @@ export const HomePage: React.FC<HomePageProps> = ({
   }, [activeCategory]);
 
   return (
-    <div className="w-full flex flex-col items-center">
+    <div className="w-full flex flex-col items-center bg-[#F5F4F0] dark:bg-[#161615] text-[#171717] dark:text-[#F5F4F0]">
       {/* =========================================================================
-          HERO SECTION (Compact, Practical, Human-Crafted Utility Hero)
+          HERO SECTION (Editorial Index Utility Hero)
       ========================================================================= */}
-      <section className="relative w-full bg-transparent h-[290px] sm:h-[300px] flex items-center overflow-hidden">
+      <section className="relative w-full border-b border-[#E2E0D8] dark:border-[#2A2A27] h-[308px] sm:h-[320px] flex items-center overflow-hidden">
         <div className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 text-center w-full">
-          
-          {/* Status Label (Preserved in sr-only for SEO, zero layout jump) */}
-          <span className="sr-only">{heroContent.tag}</span>
+          {/* Mono Spec Eyebrow */}
+          <p className="font-mono text-[11px] uppercase tracking-wider text-[#5E5D59] dark:text-[#9D9B95] mb-3 truncate">
+            {heroContent.tag}
+          </p>
 
           {/* Fixed-height Headline & Subtitle container so switching categories never shifts tools below */}
           <div className="h-[136px] sm:h-[144px] flex flex-col items-center justify-center overflow-hidden">
-            <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100 leading-tight">
+            <h1 className="text-2xl sm:text-4xl font-bold tracking-[-0.025em] text-[#171717] dark:text-[#F5F4F0] leading-tight">
               {heroContent.title}
             </h1>
 
-            <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400 max-w-2xl mx-auto leading-relaxed">
+            <p className="mt-2.5 text-sm sm:text-[15px] text-[#5E5D59] dark:text-[#9D9B95] max-w-2xl mx-auto leading-relaxed">
               {heroContent.desc}
             </p>
           </div>
 
-          {/* Clean & Professional 2D Search Bar */}
+          {/* Clean & Crisp 6px Editorial Search Bar */}
           <div className="max-w-xl mx-auto mt-5">
             <div
-              className={`relative flex items-center h-11 rounded-xl px-3.5 border transition-all ${
-                isDark
-                  ? 'bg-zinc-900 border-zinc-800 focus-within:border-zinc-600 focus-within:bg-zinc-900'
-                  : 'bg-zinc-50 border-zinc-200 focus-within:border-zinc-400 focus-within:bg-white'
-              }`}
+              className={`relative flex items-center h-11 rounded-[6px] px-3.5 border transition-colors ${isDark
+                ? 'bg-[#1E1E1C] border-[#2E2E2B] focus-within:border-[#9D9B95]'
+                : 'bg-[#FAF9F6] border-[#E2E0D8] focus-within:border-[#171717]'
+                }`}
             >
-              <Search className="w-4 h-4 shrink-0 mr-2.5 text-zinc-400" />
+              <Search className="w-4 h-4 shrink-0 mr-2.5 text-[#5E5D59]" />
               <input
                 type="text"
                 value={searchQuery}
@@ -266,13 +266,13 @@ export const HomePage: React.FC<HomePageProps> = ({
                     ? 'टूल्स खोजें...'
                     : 'Search tools...'
                 }
-                className="w-full bg-transparent text-sm focus:outline-none text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 dark:placeholder-zinc-500 font-normal"
+                className="w-full bg-transparent text-sm focus:outline-none text-[#171717] dark:text-[#F5F4F0] placeholder-[#5E5D59] dark:placeholder-[#9D9B95] font-normal"
               />
               {searchQuery ? (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  className="p-1 rounded text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors cursor-pointer"
+                  className="p-1 rounded-[4px] text-[#5E5D59] hover:text-[#171717] dark:hover:text-[#F5F4F0] transition-colors cursor-pointer"
                   title="Clear search"
                 >
                   <X className="w-4 h-4" />
@@ -280,7 +280,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               ) : (
                 <kbd
                   onClick={() => onOpenCommandPalette?.()}
-                  className="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono font-medium text-zinc-400 dark:text-zinc-500 bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded select-none cursor-pointer hover:text-zinc-700 dark:hover:text-zinc-300 hover:border-zinc-300 dark:hover:border-zinc-600 transition-colors shrink-0"
+                  className="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono font-medium text-[#5E5D59] dark:text-[#9D9B95] bg-[#F5F4F0] dark:bg-[#161615] border border-[#E2E0D8] dark:border-[#32322E] rounded-[4px] select-none cursor-pointer hover:text-[#171717] dark:hover:text-[#F5F4F0] hover:border-[#C9C6BC] transition-colors shrink-0"
                   title={`Quick Command Palette (${isMac ? '⌘K' : 'Ctrl + K'})`}
                 >
                   {isMac ? '⌘K' : 'Ctrl K'}
@@ -289,7 +289,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             </div>
 
             {searchQuery && (
-              <div className="flex items-center justify-between text-xs mt-2 px-1 text-zinc-500 font-mono">
+              <div className="flex items-center justify-between text-xs mt-2 px-1 text-[#5E5D59] font-mono">
                 <span>
                   {filteredTools.length} tools matching "{searchQuery}"
                   {selectedCategory !== 'all' && ' (across all categories)'}
@@ -297,7 +297,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  className="underline hover:text-zinc-900 dark:hover:text-white cursor-pointer"
+                  className="underline hover:text-[#171717] dark:hover:text-[#F5F4F0] cursor-pointer"
                 >
                   Clear search
                 </button>
@@ -305,24 +305,23 @@ export const HomePage: React.FC<HomePageProps> = ({
             )}
           </div>
 
-          {/* Calm, Integrated Trust Metadata (No floating pill clutter) */}
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-xs text-zinc-500 dark:text-zinc-400">
+          {/* Calm, Integrated Trust Metadata */}
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-1 font-mono text-[11px] uppercase tracking-wider text-[#5E5D59] dark:text-[#9D9B95]">
             <span className="inline-flex items-center gap-1.5">
-              <ShieldCheck className="w-3.5 h-3.5 text-zinc-600 dark:text-zinc-400" />
+              <ShieldCheck className="w-3.5 h-3.5 text-[#C84B31]" />
               <span>{language === 'hi' ? '100% ऑन-डिवाइस (नो क्लाउड)' : 'Zero Cloud Uploads'}</span>
             </span>
-            <span className="text-zinc-300 dark:text-zinc-700 hidden sm:inline">•</span>
+            <span className="text-[#E2E0D8] dark:text-[#2A2A27] hidden sm:inline">·</span>
             <span className="inline-flex items-center gap-1.5">
-              <Clock className="w-3.5 h-3.5 text-zinc-600 dark:text-zinc-400" />
+              <Clock className="w-3.5 h-3.5 text-[#5E5D59] dark:text-[#9D9B95]" />
               <span>{language === 'hi' ? 'सिर्फ 2 सेकंड में तैयार' : '2-Second Execution'}</span>
             </span>
-            <span className="text-zinc-300 dark:text-zinc-700 hidden sm:inline">•</span>
+            <span className="text-[#E2E0D8] dark:text-[#2A2A27] hidden sm:inline">·</span>
             <span className="inline-flex items-center gap-1.5">
-              <CheckCircle2 className="w-3.5 h-3.5 text-zinc-600 dark:text-zinc-400" />
+              <CheckCircle2 className="w-3.5 h-3.5 text-[#5E5D59] dark:text-[#9D9B95]" />
               <span>{language === 'hi' ? '100% फॉर्म मंज़ूर' : 'Portal Compliant'}</span>
             </span>
           </div>
-
         </div>
       </section>
 
@@ -345,17 +344,16 @@ export const HomePage: React.FC<HomePageProps> = ({
           <div>
             {filteredTools.length === 0 ? (
               <div
-                className={`text-center py-16 px-4 rounded-md max-w-md mx-auto border ${
-                  isDark
-                    ? 'bg-zinc-900/40 border-zinc-800'
-                    : 'bg-white border-zinc-200'
-                }`}
+                className={`text-center py-16 px-4 rounded-[6px] max-w-md mx-auto border ${isDark
+                  ? 'bg-[#1B1B19] border-[#2A2A27]'
+                  : 'bg-[#FAF9F6] border-[#E2E0D8]'
+                  }`}
               >
-                <Filter className="w-8 h-8 mx-auto mb-3 text-zinc-400" />
-                <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                <Filter className="w-8 h-8 mx-auto mb-3 text-[#5E5D59]" />
+                <h3 className="text-sm font-semibold text-[#171717] dark:text-[#F5F4F0]">
                   {language === 'hi' ? `"${searchQuery}" के लिए कोई टूल नहीं मिला` : `No tools found for "${searchQuery}"`}
                 </h3>
-                <p className="text-xs mt-1 text-zinc-500">
+                <p className="text-xs mt-1 text-[#5E5D59] dark:text-[#9D9B95]">
                   {language === 'hi'
                     ? 'जैसे: "UPSC", "SSC", "compress", "PDF merge", या "20kb" खोजें।'
                     : 'Try searching for "compress", "resize", "pdf", "heic", or "upsc".'}
@@ -366,7 +364,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                     setSearchQuery('');
                     handleCategoryChange('all');
                   }}
-                  className="mt-4 px-3.5 py-1.5 text-xs font-medium rounded-md bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 cursor-pointer transition-colors"
+                  className="mt-4 px-3.5 py-1.5 text-xs font-semibold rounded-[6px] bg-[#171717] text-[#F5F4F0] dark:bg-[#F5F4F0] dark:text-[#171717] cursor-pointer transition-colors"
                 >
                   {language === 'hi' ? 'सभी टूल्स देखें' : 'Show All Tools'}
                 </button>
@@ -399,20 +397,22 @@ export const HomePage: React.FC<HomePageProps> = ({
 
             {/* If Document Tools (Govt & Exam) is selected, show authoritative Portal SEO Matrix & FAQs (Collapsible) */}
             {activeCategory === 'document-tools' && (
-              <details className="group mt-12 pt-6 border-t border-zinc-200 dark:border-zinc-800 transition-all">
-                <summary className="flex items-center justify-between p-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50 cursor-pointer list-none hover:bg-zinc-100 dark:hover:bg-zinc-800/60 transition-colors select-none [&::-webkit-details-marker]:hidden">
-                  <div className="flex items-center gap-2.5">
-                    <span className="p-1.5 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 font-mono text-xs">📖</span>
+              <details className="group mt-12 pt-6 border-t border-[#E2E0D8] dark:border-[#2A2A27] transition-all">
+                <summary className="flex items-center justify-between p-4 rounded-[6px] border border-[#E2E0D8] dark:border-[#2A2A27] bg-[#FAF9F6] dark:bg-[#1B1B19] cursor-pointer list-none hover:border-[#171717] dark:hover:border-[#5E5D59] transition-colors select-none [&::-webkit-details-marker]:hidden">
+                  <div className="flex items-center gap-3">
+                    <span className="px-2 py-1 rounded-[4px] border border-[#E2E0D8] dark:border-[#2E2E2B] bg-[#F5F4F0] dark:bg-[#161615] text-[#C84B31] font-mono text-[11px] font-semibold">
+                      SPEC
+                    </span>
                     <div>
-                      <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                      <h3 className="text-sm font-semibold text-[#171717] dark:text-[#F5F4F0]">
                         {language === 'hi' ? 'सरकारी पोर्टल दिशानिर्देश व परीक्षा मानक' : 'Official Government Portal Guidelines & Exam Specifications'}
                       </h3>
-                      <p className="text-xs text-zinc-500 font-mono">
+                      <p className="text-xs text-[#5E5D59] dark:text-[#9D9B95] font-mono">
                         {language === 'hi' ? 'विस्तृत दिशानिर्देश देखने के लिए क्लिक करें' : 'Click to expand official guidelines and portal matrices'}
                       </p>
                     </div>
                   </div>
-                  <ChevronDown className="w-4 h-4 text-zinc-400 transition-transform duration-200 group-open:rotate-180" />
+                  <ChevronDown className="w-4 h-4 text-[#5E5D59] transition-transform duration-200 group-open:rotate-180" />
                 </summary>
                 <GovtToolsSeoGuide
                   onSelectTool={onLaunchTool}
@@ -423,20 +423,22 @@ export const HomePage: React.FC<HomePageProps> = ({
 
             {/* Category Hub Educational Guides & FAQs (Collapsible) */}
             {(activeCategory === 'image-tools' || activeCategory === 'pdf-tools' || activeCategory === 'convert') && (
-              <details className="group mt-12 pt-6 border-t border-zinc-200 dark:border-zinc-800 transition-all">
-                <summary className="flex items-center justify-between p-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50 cursor-pointer list-none hover:bg-zinc-100 dark:hover:bg-zinc-800/60 transition-colors select-none [&::-webkit-details-marker]:hidden">
-                  <div className="flex items-center gap-2.5">
-                    <span className="p-1.5 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 font-mono text-xs">📖</span>
+              <details className="group mt-12 pt-6 border-t border-[#E2E0D8] dark:border-[#2A2A27] transition-all">
+                <summary className="flex items-center justify-between p-4 rounded-[6px] border border-[#E2E0D8] dark:border-[#2A2A27] bg-[#FAF9F6] dark:bg-[#1B1B19] cursor-pointer list-none hover:border-[#171717] dark:hover:border-[#5E5D59] transition-colors select-none [&::-webkit-details-marker]:hidden">
+                  <div className="flex items-center gap-3">
+                    <span className="px-2 py-1 rounded-[4px] border border-[#E2E0D8] dark:border-[#2E2E2B] bg-[#F5F4F0] dark:bg-[#161615] text-[#C84B31] font-mono text-[11px] font-semibold">
+                      DOCS
+                    </span>
                     <div>
-                      <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                      <h3 className="text-sm font-semibold text-[#171717] dark:text-[#F5F4F0]">
                         {language === 'hi' ? 'तकनीकी जानकारी व दिशानिर्देश' : 'Technical Specifications & Educational Guide'}
                       </h3>
-                      <p className="text-xs text-zinc-500 font-mono">
+                      <p className="text-xs text-[#5E5D59] dark:text-[#9D9B95] font-mono">
                         {language === 'hi' ? 'विस्तृत जानकारी देखने के लिए क्लिक करें' : 'Click to expand technical architecture and specs'}
                       </p>
                     </div>
                   </div>
-                  <ChevronDown className="w-4 h-4 text-zinc-400 transition-transform duration-200 group-open:rotate-180" />
+                  <ChevronDown className="w-4 h-4 text-[#5E5D59] transition-transform duration-200 group-open:rotate-180" />
                 </summary>
                 <CategoryHubGuide
                   categoryId={activeCategory}
@@ -452,8 +454,8 @@ export const HomePage: React.FC<HomePageProps> = ({
       {/* =========================================================
           CREATOR & BRAND TRUST STRIP (Minimal, Compact & Clean)
       ========================================================= */}
-      <section className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 select-none border-t border-zinc-200/80 dark:border-zinc-800/80">
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-500 dark:text-zinc-400">
+      <section className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 select-none border-t border-[#E2E0D8] dark:border-[#2A2A27]">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#5E5D59] dark:text-[#9D9B95]">
           <div className="flex items-center gap-2.5 flex-wrap justify-center sm:justify-start">
             <div className="w-6 h-6 rounded-full overflow-hidden shrink-0 ring-1 ring-zinc-200 dark:ring-zinc-700 bg-zinc-100 dark:bg-zinc-800">
               <img

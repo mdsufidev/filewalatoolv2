@@ -843,7 +843,7 @@ export const FormatConverterSuite: React.FC<FormatConverterSuiteProps> = ({
                         }}
                         className={`text-[10px] py-1 rounded-md font-mono font-semibold text-center transition-colors cursor-pointer ${
                           targetKb === preset
-                            ? 'bg-red-600 text-white'
+                            ? 'bg-[#C84B31] text-white'
                             : isDark ? 'bg-zinc-800 text-zinc-300 hover:text-white' : 'bg-zinc-100 text-zinc-700 hover:text-zinc-950'
                         }`}
                       >
@@ -887,7 +887,7 @@ export const FormatConverterSuite: React.FC<FormatConverterSuiteProps> = ({
               type="button"
               onClick={handleDownload}
               disabled={!convertedBlob || isProcessing}
-              className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold bg-red-600 hover:bg-red-700 active:scale-[0.99] text-white flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full py-2.5 px-4 rounded-[6px] text-xs sm:text-sm font-semibold bg-[#C84B31] hover:bg-[#b03e26] text-white flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Download className="w-4 h-4 stroke-[2.5]" />
               <span>

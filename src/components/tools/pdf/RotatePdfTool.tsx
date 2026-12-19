@@ -300,7 +300,7 @@ export const RotatePdfTool: React.FC<RotatePdfToolProps> = ({ onNotify, initialF
               <button
                 onClick={handleSaveRotatedPdf}
                 disabled={isSaving || isLoadingPages || pages.length === 0}
-                className="py-1.5 px-3.5 rounded-xl text-xs font-semibold bg-red-600 hover:bg-red-700 active:scale-[0.99] text-white flex items-center justify-center gap-1.5 transition-all shadow-xs cursor-pointer disabled:opacity-50"
+                className="py-1.5 px-3.5 rounded-[6px] text-xs font-semibold bg-[#C84B31] hover:bg-[#b03e26] text-white flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
               >
                 <RotateCw className="w-3.5 h-3.5" />
                 <span>Save Rotated PDF</span>
@@ -446,7 +446,7 @@ export const RotatePdfTool: React.FC<RotatePdfToolProps> = ({ onNotify, initialF
                       const outName = `${file.name.replace(/\.[^/.]+$/, '')}-rotated.pdf`;
                       triggerFileDownload(rotatedPdfBlob, outName);
                     }}
-                    className="text-xs bg-red-600 hover:bg-red-700 text-white cursor-pointer shadow-xs"
+                    className="text-xs bg-[#C84B31] hover:bg-[#b03e26] text-white cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5 mr-1.5" /> Download PDF
                   </Button>

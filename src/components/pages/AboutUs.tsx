@@ -1,342 +1,646 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, ArrowRight, ArrowUpRight, MapPin, Mail } from 'lucide-react';
-import { useLanguage } from '../../core/languageContext';
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Check,
+  ChevronDown,
+  Plus,
+} from 'lucide-react';
+import {
+  ABOUT_FAQS,
+  ARCHITECTURE_PILLARS,
+  EXAM_DOCUMENT_STANDARDS,
+  MILESTONES_ROADMAP,
+  NEURAL_MODEL_PIPELINES,
+  PRIVACY_LIMITATIONS,
+  PRODUCT_SUITES_DIRECTORY,
+  SHOW_OPEN_CONTRIBUTOR_SLOT,
+  TEAM_MEMBERS,
+} from './aboutData';
 
 interface AboutUsProps {
   onBackHome: () => void;
-  onNavigate?: (page: 'about' | 'disclaimer' | 'terms' | 'contact' | 'privacy') => void;
+  onNavigate?: (
+    page: 'about' | 'disclaimer' | 'terms' | 'contact' | 'privacy'
+  ) => void;
 }
 
-export const AboutUs: React.FC<AboutUsProps> = ({ onBackHome, onNavigate }) => {
-  const { language } = useLanguage();
-  const isHi = language === 'hi';
+export const AboutUs: React.FC<AboutUsProps> = ({
+  onBackHome,
+  onNavigate,
+}) => {
+  const [copiedEmail, setCopiedEmail] = useState(false);
 
-  const categories = [
-    {
-      href: '/document-tools',
-      name: isHi ? 'सरकारी फॉर्म और परीक्षा टूल्स' : 'Govt & Exam Form Tools',
-      detail: 'PAN (NSDL & UTIITSL), UPSC Name & DOP, SSC, Passport Seva, KB Resizer',
-    },
-    {
-      href: '/pdf-tools',
-      name: isHi ? 'PDF टूल्स' : 'PDF Tools',
-      detail: isHi
-        ? 'पासवर्ड हटाएं, मर्ज, स्प्लिट, कंप्रेस (<100 KB), PDF ↔ JPG, PDF to Text'
-        : 'Unlock password PDFs, merge, split, compress cleanly, PDF ↔ JPG, PDF to Text',
-    },
-    {
-      href: '/image-tools',
-      name: isHi ? 'इमेज टूल्स' : 'Image Tools',
-      detail: isHi
-        ? 'कंप्रेस, रीसाइज़, क्रॉप/रोटेट, BG रिमूवर, फेस एन्हांसर, Image to Text'
-        : 'Compress, resize, crop & rotate, BG remover, face enhancer, Image to Text',
-    },
-    {
-      href: '/convert-tools',
-      name: isHi ? 'फ़ॉर्मेट कन्वर्टर' : 'Format Converters',
-      detail: 'HEIC, WebP, AVIF, SVG ↔ JPG / PNG',
-    },
-  ];
+  const visibleMembers = TEAM_MEMBERS.filter(
+    (member) =>
+      member.isActive &&
+      (!member.isContributorSlot || SHOW_OPEN_CONTRIBUTOR_SLOT)
+  );
+
+  const handleCopyEmail = async () => {
+    const email = 'support@filewalatool.com';
+    try {
+      await navigator.clipboard.writeText(email);
+      setCopiedEmail(true);
+      setTimeout(() => setCopiedEmail(false), 2000);
+    } catch {
+      window.location.href = `mailto:${email}`;
+    }
+  };
 
   return (
-    <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-12 min-h-[65vh] select-none">
-      {/* Top Bar */}
-      <div className="flex items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={onBackHome}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors cursor-pointer"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>{isHi ? 'होम' : 'Home'}</span>
-        </button>
+    <main className="w-full bg-[#F5F4F0] text-[#171717] dark:bg-[#161615] dark:text-[#F5F4F0]">
+      <div className="mx-auto w-[90%] max-w-6xl py-12 sm:py-16">
+        <article className="w-full">
+          {/* HEADER */}
+          <header className="pb-14 text-center border-b border-[#E2E0D8] dark:border-[#2A2A27]">
+            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-[-0.025em] text-[#171717] dark:text-[#F5F4F0]">
+              About FileWalaTool
+            </h1>
+            <p className="mx-auto mt-4 max-w-4xl text-lg sm:text-xl leading-[1.75] text-[#5E5D59] dark:text-[#9D9B95]">
+              Local-first browser utilities for Indian exam forms, PDFs, and
+              everyday images—built under{' '}
+              <a
+                href="https://naizon.in"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-[#C84B31] underline underline-offset-4 hover:text-[#171717] dark:hover:text-[#F5F4F0]"
+              >
+                Naizon.in
+              </a>
+              .
+            </p>
 
-        <a
-          href="https://naizon.in"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition-colors no-underline"
-        >
-          <span>A product by</span>
-          <img
-            src="/naizon-logo.png"
-            alt="Naizon.in"
-            width={16}
-            height={16}
-            draggable={false}
-            className="w-4 h-4 rounded-full object-cover shrink-0"
-          />
-          <span className="font-semibold text-zinc-950 dark:text-zinc-100">Naizon.in</span>
-        </a>
-      </div>
+            <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={onBackHome}
+                className="inline-flex h-10 items-center gap-2 rounded-[6px] bg-[#171717] px-5 text-sm font-semibold text-[#F5F4F0] transition-colors hover:bg-[#C84B31] cursor-pointer dark:bg-[#F5F4F0] dark:text-[#171717]"
+              >
+                <span>Explore Tools</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </button>
 
-      {/* Editorial Hero */}
-      <header className="space-y-6 border-b border-zinc-200 dark:border-zinc-800 pb-10">
-        <div className="space-y-4">
-          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50 leading-tight">
-            {isHi ? 'FileWala Tool के बारे में' : 'About FileWala Tool'}
-          </h1>
-          <p className="text-base sm:text-lg text-zinc-600 dark:text-zinc-400 leading-relaxed max-w-2xl">
-            {isHi
-              ? 'Naizon.in द्वारा निर्मित, सरकारी फॉर्म, PDF और इमेज के लिए तेज़, मुफ़्त और 100% ब्राउज़र-आधारित टूल्स—जहाँ आपकी फ़ाइलें कभी किसी सर्वर पर अपलोड नहीं होतीं।'
-              : 'Built by Naizon.in — fast, free document, PDF, and image utilities engineered to run entirely inside your browser with zero server uploads.'}
-          </p>
-        </div>
+              <a
+                href="https://naizon.in"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-10 items-center gap-1.5 rounded-[6px] border border-[#E2E0D8] bg-[#FAF9F6] px-4 text-sm font-semibold text-[#171717] transition-colors hover:border-[#171717] dark:border-[#2E2E2B] dark:bg-[#1B1B19] dark:text-[#F5F4F0]"
+              >
+                <span>Naizon.in</span>
+                <ArrowUpRight className="h-4 w-4 text-[#5E5D59]" aria-hidden="true" />
+              </a>
+            </div>
+          </header>
 
-        <div className="flex flex-wrap items-center gap-3 pt-1">
-          <Link
-            href="/tools"
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-red-600 hover:bg-red-700 text-white transition-colors no-underline"
+          {/* 1. OUR STORY (iLovePDF-inspired Centered Editorial Prose) */}
+          <section
+            id="our-story"
+            className="scroll-mt-24 py-14 sm:py-16 border-b border-[#E2E0D8] dark:border-[#2A2A27]"
           >
-            <span>{isHi ? 'सभी टूल्स देखें' : 'Explore All Tools'}</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
-          <a
-            href="https://naizon.in"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-100 hover:border-zinc-400 dark:hover:border-zinc-600 transition-colors no-underline"
+            <h2 className="text-center text-3xl sm:text-4xl lg:text-[42px] font-bold tracking-[-0.025em] text-[#171717] dark:text-[#F5F4F0]">
+              Our Story
+            </h2>
+
+            <div className="mx-auto mt-9 max-w-5xl space-y-6 text-lg sm:text-xl leading-[1.8] text-[#5E5D59] dark:text-[#B5B3AC]">
+              <p>
+                The FileWalaTool team is here to make everyday image, PDF, and
+                document workflows effortless. Whether you are removing a photo
+                background, restoring a blurry portrait, merging multi-page
+                PDFs, or formatting an exam photo, your time shouldn&apos;t be
+                wasted on slow cloud queues or rejected uploads.
+              </p>
+
+              <p>
+                Born in Kushinagar, Uttar Pradesh under{' '}
+                <a
+                  href="https://naizon.in"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold text-[#C84B31] underline underline-offset-4 hover:text-[#171717] dark:hover:text-[#F5F4F0]"
+                >
+                  Naizon.in
+                </a>
+                , our goal has always been to offer a{' '}
+                <strong className="font-semibold text-[#171717] dark:text-[#F5F4F0]">
+                  free
+                </strong>
+                ,{' '}
+                <strong className="font-semibold text-[#171717] dark:text-[#F5F4F0]">
+                  private
+                </strong>
+                , and{' '}
+                <strong className="font-semibold text-[#171717] dark:text-[#F5F4F0]">
+                  top-quality
+                </strong>{' '}
+                set of utilities that is{' '}
+                <strong className="font-semibold text-[#171717] dark:text-[#F5F4F0]">
+                  easy
+                </strong>{' '}
+                to use without handing personal photos or IDs to cyber cafes or
+                remote upload servers.
+              </p>
+
+              <p>
+                That is why we run real{' '}
+                <strong className="font-semibold text-[#171717] dark:text-[#F5F4F0]">
+                  in-browser neural models
+                </strong>{' '}
+                — including{' '}
+                <Link
+                  href="/bg-remover"
+                  className="font-semibold text-[#C84B31] underline underline-offset-4 hover:text-[#171717] dark:hover:text-[#F5F4F0]"
+                >
+                  Background Removal (RMBG-1.4)
+                </Link>
+                ,{' '}
+                <Link
+                  href="/face-enhancer"
+                  className="font-semibold text-[#C84B31] underline underline-offset-4 hover:text-[#171717] dark:hover:text-[#F5F4F0]"
+                >
+                  AI Face Enhancement (GFPGAN &amp; Real-ESRGAN)
+                </Link>
+                , and{' '}
+                <Link
+                  href="/image-to-text"
+                  className="font-semibold text-[#C84B31] underline underline-offset-4 hover:text-[#171717] dark:hover:text-[#F5F4F0]"
+                >
+                  Tesseract OCR
+                </Link>{' '}
+                — alongside our{' '}
+                <Link
+                  href="/pdf-tools"
+                  className="font-semibold text-[#C84B31] underline underline-offset-4 hover:text-[#171717] dark:hover:text-[#F5F4F0]"
+                >
+                  PDF Suite
+                </Link>
+                ,{' '}
+                <Link
+                  href="/convert-tools"
+                  className="font-semibold text-[#C84B31] underline underline-offset-4 hover:text-[#171717] dark:hover:text-[#F5F4F0]"
+                >
+                  Format Converters
+                </Link>
+                , and{' '}
+                <Link
+                  href="/document-tools"
+                  className="font-semibold text-[#C84B31] underline underline-offset-4 hover:text-[#171717] dark:hover:text-[#F5F4F0]"
+                >
+                  Govt &amp; Exam Form Presets
+                </Link>
+                .
+              </p>
+
+              <p>
+                Every task—from neural portrait upscaling to shrinking a PDF
+                under 100 KB—executes locally inside your browser memory with
+                zero watermarks and zero server uploads.
+              </p>
+            </div>
+          </section>
+
+          {/* 2. HOW LOCAL PROCESSING WORKS */}
+          <section
+            id="architecture"
+            className="scroll-mt-24 py-14 sm:py-16 border-b border-[#E2E0D8] dark:border-[#2A2A27]"
           >
-            <img
-              src="/naizon-logo.png"
-              alt="Naizon.in"
-              width={16}
-              height={16}
-              draggable={false}
-              className="w-4 h-4 rounded-full object-cover shrink-0"
-            />
-            <span>Naizon.in</span>
-            <ArrowUpRight className="w-3.5 h-3.5 text-zinc-400" />
-          </a>
-        </div>
-      </header>
+            <h2 className="text-center text-3xl sm:text-4xl lg:text-[42px] font-bold tracking-[-0.025em] text-[#171717] dark:text-[#F5F4F0]">
+              How Local Processing Works
+            </h2>
+            <p className="mx-auto mt-4 max-w-4xl text-center text-lg sm:text-xl leading-[1.75] text-[#5E5D59] dark:text-[#9D9B95]">
+              Instead of sending your documents to a remote server queue,
+              FileWalaTool executes every operation inside your browser&apos;s
+              own memory.
+            </p>
 
-      {/* Leadership & Company */}
-      <section className="grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-8 border-b border-zinc-200 dark:border-zinc-800 pb-10">
-        <div className="md:col-span-4 space-y-1">
-          <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
-            {isHi ? 'नेतृत्व और कंपनी' : 'Leadership & Company'}
-          </h2>
-          <p className="text-xs text-zinc-500">
-            {isHi ? 'Naizon.in का एक उत्पाद' : 'Operated by Naizon.in'}
-          </p>
-        </div>
-
-        <div className="md:col-span-8 space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-4">
-              <img
-                src="/founder-muhammad-sufiyan.webp"
-                alt="Muhamd Sufiyan - Founder & CEO of Naizon.in"
-                width={64}
-                height={64}
-                draggable={false}
-                className="w-16 h-16 rounded-full object-cover ring-1 ring-zinc-200 dark:ring-zinc-800 bg-zinc-100 dark:bg-zinc-900 shrink-0"
-                onError={(e) => {
-                  e.currentTarget.onerror = null;
-                  e.currentTarget.src =
-                    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 160'%3E%3Crect width='160' height='160' fill='%2318181b'/%3E%3Ccircle cx='80' cy='60' r='32' fill='%2371717a'/%3E%3Cpath d='M30 140c0-28 22-45 50-45s50 17 50 45z' fill='%2352525b'/%3E%3Ctext x='80' y='152' text-anchor='middle' fill='%23e4e4e7' font-size='12' font-family='sans-serif' font-weight='bold'%3Emdsufidev%3C/text%3E%3C/svg%3E";
-                }}
-              />
-              <div>
-                <div className="text-base font-semibold text-zinc-950 dark:text-zinc-50">
-                  Muhamd Sufiyan{' '}
-                  <span className="font-mono text-xs font-normal text-zinc-500">(@mdsufidev)</span>
+            <div className="mx-auto mt-9 max-w-5xl divide-y divide-[#E2E0D8] border-y border-[#E2E0D8] dark:divide-[#2A2A27] dark:border-[#2A2A27]">
+              {ARCHITECTURE_PILLARS.map((pillar) => (
+                <div
+                  key={pillar.title}
+                  className="py-5 flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 sm:gap-8"
+                >
+                  <div className="sm:w-64 shrink-0">
+                    <h3 className="text-base sm:text-lg font-semibold text-[#171717] dark:text-[#F5F4F0]">
+                      {pillar.title}
+                    </h3>
+                    <span className="font-mono text-xs text-[#C84B31]">
+                      {pillar.runtime}
+                    </span>
+                  </div>
+                  <p className="text-base sm:text-[17px] leading-[1.75] text-[#5E5D59] dark:text-[#9D9B95]">
+                    {pillar.detail}
+                  </p>
                 </div>
-                <div className="text-xs text-zinc-700 dark:text-zinc-300 flex items-center gap-1.5 mt-0.5 flex-wrap">
-                  <span>Founder &amp; CEO of</span>
-                  <a
-                    href="https://naizon.in"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 font-semibold text-zinc-950 dark:text-white hover:text-red-600 transition-colors no-underline"
+              ))}
+            </div>
+
+            {/* In-Browser Neural Model Pipelines */}
+            <div className="mx-auto mt-10 max-w-5xl">
+              <h3 className="text-center text-xl sm:text-2xl font-bold tracking-[-0.02em] text-[#171717] dark:text-[#F5F4F0]">
+                Neural Models Running Inside Your Browser
+              </h3>
+              <p className="mx-auto mt-2 max-w-3xl text-center text-base leading-[1.75] text-[#5E5D59] dark:text-[#9D9B95]">
+                Our AI tools run quantized ONNX and WebAssembly models via
+                WebGPU/WASM Workers so portraits and IDs stay on your device.
+              </p>
+
+              <div className="mt-6 divide-y divide-[#E2E0D8] border-y border-[#E2E0D8] dark:divide-[#2A2A27] dark:border-[#2A2A27]">
+                {NEURAL_MODEL_PIPELINES.map((item) => (
+                  <Link
+                    key={item.toolName}
+                    href={item.href}
+                    className="group py-5 flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 sm:gap-8 no-underline"
                   >
-                    <img
-                      src="/naizon-logo.png"
-                      alt="Naizon.in"
-                      width={16}
-                      height={16}
-                      draggable={false}
-                      className="w-4 h-4 rounded-full object-cover shrink-0"
-                    />
-                    <span>Naizon.in</span>
-                  </a>
-                </div>
-                <div className="text-xs text-zinc-500 flex items-center gap-1 mt-1">
-                  <MapPin className="w-3 h-3 shrink-0" />
-                  <span>Kushinagar, Uttar Pradesh, India</span>
-                </div>
+                    <div className="sm:w-64 shrink-0">
+                      <div className="text-base sm:text-lg font-semibold text-[#171717] group-hover:text-[#C84B31] transition-colors dark:text-[#F5F4F0]">
+                        {item.toolName}
+                      </div>
+                      <span className="font-mono text-xs text-[#C84B31]">
+                        {item.models}
+                      </span>
+                    </div>
+                    <p className="text-base sm:text-[17px] leading-[1.75] text-[#5E5D59] dark:text-[#9D9B95]">
+                      {item.detail}
+                    </p>
+                  </Link>
+                ))}
               </div>
             </div>
-          </div>
+          </section>
 
-          <div className="flex flex-wrap items-center gap-4 text-xs font-medium text-zinc-600 dark:text-zinc-400">
-            <a
-              href="https://naizon.in"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 hover:text-zinc-950 dark:hover:text-white underline underline-offset-4"
-            >
-              <span>Naizon.in</span>
-              <ArrowUpRight className="w-3 h-3" />
-            </a>
-            <a
-              href="https://github.com/mdsufidev"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:text-zinc-950 dark:hover:text-white underline underline-offset-4"
-            >
-              GitHub
-            </a>
-            <a
-              href="https://linkedin.com/in/mdsufidev"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:text-zinc-950 dark:hover:text-white underline underline-offset-4"
-            >
-              LinkedIn
-            </a>
-            <a
-              href="https://instagram.com/mdsufidev"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:text-zinc-950 dark:hover:text-white underline underline-offset-4"
-            >
-              Instagram
-            </a>
-            <a
-              href="https://www.reddit.com/r/filewalatool/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:text-zinc-950 dark:hover:text-white underline underline-offset-4"
-            >
-              Reddit
-            </a>
-            <a
-              href="mailto:support@filewalatool.com"
-              className="inline-flex items-center gap-1 hover:text-zinc-950 dark:hover:text-white underline underline-offset-4"
-            >
-              <Mail className="w-3 h-3" />
-              <span>Email</span>
-            </a>
-          </div>
-        </div>
-      </section>
+          {/* 3. EXAM & DOCUMENT STANDARDS */}
+          <section
+            id="standards"
+            className="scroll-mt-24 py-14 sm:py-16 border-b border-[#E2E0D8] dark:border-[#2A2A27]"
+          >
+            <h2 className="text-center text-3xl sm:text-4xl lg:text-[42px] font-bold tracking-[-0.025em] text-[#171717] dark:text-[#F5F4F0]">
+              Exam &amp; Document Standards
+            </h2>
+            <p className="mx-auto mt-4 max-w-4xl text-center text-lg sm:text-xl leading-[1.75] text-[#5E5D59] dark:text-[#9D9B95]">
+              Calibrated presets for major Indian portals. Always verify the
+              latest official circular for your specific exam cycle.
+            </p>
 
-      {/* The Story */}
-      <section className="grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-8 border-b border-zinc-200 dark:border-zinc-800 pb-10">
-        <div className="md:col-span-4">
-          <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
-            {isHi ? 'शुरुआत कैसे हुई' : 'Why We Built It'}
-          </h2>
-        </div>
-        <div className="md:col-span-8 space-y-4 text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed">
-          <p>
-            {isHi
-              ? 'छोटे शहरों और गाँवों में आज भी छात्र UPSC, SSC, PAN या Passport का फॉर्म भरते समय सिर्फ 2 KB ज्यादा साइज या गलत DPI की वजह से परेशान होते हैं, और एक फोटो रिसाइज़ कराने के लिए साइबर कैफ़े जाना पड़ता है।'
-              : 'When students and applicants fill out UPSC, SSC, PAN, or Passport forms, portals reject photos over a 2 KB difference or a missing DPI header. People end up visiting cyber cafés just to shrink one image or unlock a marksheet PDF.'}
-          </p>
-          <p>
-            {isHi
-              ? 'बाकी ऑनलाइन वेबसाइट्स आधार कार्ड, फोटो और सिग्नेचर अपने सर्वर पर अपलोड कर लेती हैं। Naizon.in ने FileWala इसी समस्या को हल करने के लिए बनाया—ताकि पूरा काम सीधे आपके ब्राउज़र में हो, बिना अपलोड और बिना किसी शुल्क के।'
-              : 'Most online converters upload sensitive Aadhaar cards, photos, and signatures to remote servers. At Naizon.in, we built FileWala so every resize, crop, PDF unlock, OCR scan, and compression happens directly on your phone or laptop—no uploads, no sign-ups, and no fees.'}
-          </p>
-        </div>
-      </section>
+            <div className="mx-auto mt-9 max-w-5xl divide-y divide-[#E2E0D8] border-y border-[#E2E0D8] dark:divide-[#2A2A27] dark:border-[#2A2A27]">
+              {EXAM_DOCUMENT_STANDARDS.map((spec) => (
+                <Link
+                  key={spec.portal}
+                  href={spec.href}
+                  className="group flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-5 no-underline"
+                >
+                  <div className="min-w-0">
+                    <div className="text-base sm:text-lg font-semibold text-[#171717] group-hover:text-[#C84B31] transition-colors dark:text-[#F5F4F0]">
+                      {spec.portal}
+                    </div>
+                    <div className="text-sm sm:text-[15px] leading-relaxed text-[#5E5D59] dark:text-[#9D9B95]">
+                      {spec.notes}
+                    </div>
+                  </div>
 
-      {/* Hairline Tool Index */}
-      <section className="grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-8 border-b border-zinc-200 dark:border-zinc-800 pb-10">
-        <div className="md:col-span-4 space-y-1">
-          <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
-            {isHi ? 'मुख्य टूल्स' : 'Product Suites'}
-          </h2>
-          <p className="text-xs text-zinc-500">
-            {isHi ? 'किसी भी सेक्शन पर क्लिक करें।' : 'Pick a category to start.'}
-          </p>
-        </div>
+                  <div className="flex items-center gap-3 shrink-0">
+                    <div className="text-left sm:text-right font-mono text-xs sm:text-[13px] tabular-nums text-[#5E5D59] dark:text-[#9D9B95]">
+                      <div className="font-semibold text-[#171717] dark:text-[#F5F4F0]">
+                        {spec.fileLimit}
+                      </div>
+                      <div>{spec.dimensions}</div>
+                    </div>
+                    <ArrowRight
+                      className="h-4 w-4 text-[#5E5D59] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-[#C84B31]"
+                      aria-hidden="true"
+                    />
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </section>
 
-        <div className="md:col-span-8 divide-y divide-zinc-200 dark:divide-zinc-800 border-t border-b border-zinc-200 dark:border-zinc-800">
-          {categories.map((cat) => (
-            <Link
-              key={cat.href}
-              href={cat.href}
-              className="group py-3.5 flex items-center justify-between gap-4 no-underline hover:bg-zinc-50/70 dark:hover:bg-zinc-900/40 px-2 -mx-2 rounded-lg transition-colors"
-            >
-              <div className="min-w-0">
-                <div className="text-sm font-medium text-zinc-950 dark:text-zinc-100 group-hover:text-red-600 dark:group-hover:text-red-400 transition-colors">
-                  {cat.name}
+          {/* 4. PRODUCT SUITES DIRECTORY */}
+          <section
+            id="suites"
+            className="scroll-mt-24 py-14 sm:py-16 border-b border-[#E2E0D8] dark:border-[#2A2A27]"
+          >
+            <h2 className="text-center text-3xl sm:text-4xl lg:text-[42px] font-bold tracking-[-0.025em] text-[#171717] dark:text-[#F5F4F0]">
+              Product Suites
+            </h2>
+            <p className="mx-auto mt-4 max-w-4xl text-center text-lg sm:text-xl leading-[1.75] text-[#5E5D59] dark:text-[#9D9B95]">
+              Four focused utility suites built for speed, accuracy, and
+              zero-upload privacy.
+            </p>
+
+            <div className="mx-auto mt-9 max-w-5xl space-y-7">
+              {PRODUCT_SUITES_DIRECTORY.map((suite) => (
+                <div
+                  key={suite.id}
+                  className="border-b border-[#E2E0D8] pb-6 last:border-b-0 last:pb-0 dark:border-[#2A2A27]"
+                >
+                  <div className="flex items-baseline justify-between gap-4">
+                    <Link
+                      href={suite.hubHref}
+                      className="text-lg sm:text-xl font-bold text-[#171717] hover:text-[#C84B31] transition-colors dark:text-[#F5F4F0]"
+                    >
+                      {suite.name}
+                    </Link>
+                    <Link
+                      href={suite.hubHref}
+                      className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-[#C84B31] hover:underline shrink-0"
+                    >
+                      <span>Open hub</span>
+                      <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
+                  </div>
+                  <p className="mt-1.5 text-base sm:text-[17px] leading-[1.75] text-[#5E5D59] dark:text-[#9D9B95]">
+                    {suite.scope}
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+                    {suite.spokes.map((spoke) => (
+                      <Link
+                        key={spoke.href}
+                        href={spoke.href}
+                        className="font-semibold text-[#C84B31] underline underline-offset-4 hover:text-[#171717] dark:hover:text-[#F5F4F0]"
+                      >
+                        {spoke.label}
+                      </Link>
+                    ))}
+                  </div>
                 </div>
-                <div className="text-xs text-zinc-500 truncate mt-0.5">{cat.detail}</div>
+              ))}
+            </div>
+          </section>
+
+          {/* 5. PRIVACY BOUNDARIES & HONEST TRADE-OFFS */}
+          <section
+            id="privacy-limits"
+            className="scroll-mt-24 py-14 sm:py-16 border-b border-[#E2E0D8] dark:border-[#2A2A27]"
+          >
+            <h2 className="text-center text-3xl sm:text-4xl lg:text-[42px] font-bold tracking-[-0.025em] text-[#171717] dark:text-[#F5F4F0]">
+              Privacy &amp; Honest Trade-offs
+            </h2>
+            <p className="mx-auto mt-4 max-w-4xl text-center text-lg sm:text-xl leading-[1.75] text-[#5E5D59] dark:text-[#9D9B95]">
+              Running everything in browser memory gives you complete file
+              privacy—along with clear technical boundaries we document openly.
+            </p>
+
+            <div className="mx-auto mt-9 max-w-5xl space-y-6">
+              {PRIVACY_LIMITATIONS.map((item) => (
+                <div key={item.title}>
+                  <h3 className="text-base sm:text-lg font-semibold text-[#171717] dark:text-[#F5F4F0]">
+                    {item.title}
+                  </h3>
+                  <p className="mt-1.5 text-base sm:text-[17px] leading-[1.75] text-[#5E5D59] dark:text-[#9D9B95]">
+                    {item.detail}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* 6. THE TEAM (SCALABLE DATA-DRIVEN GRID) */}
+          <section
+            id="team"
+            className="scroll-mt-24 py-14 sm:py-16 border-b border-[#E2E0D8] dark:border-[#2A2A27]"
+          >
+            <h2 className="text-center text-3xl sm:text-4xl lg:text-[42px] font-bold tracking-[-0.025em] text-[#171717] dark:text-[#F5F4F0]">
+              The Team
+            </h2>
+            <p className="mx-auto mt-4 max-w-3xl text-center text-lg sm:text-xl leading-[1.75] text-[#5E5D59] dark:text-[#9D9B95]">
+              Founder-led engineering collective under Naizon.in, working with
+              remote collaborators.
+            </p>
+
+            <div
+              className={`mt-10 grid gap-6 sm:gap-8 ${
+                visibleMembers.length === 1
+                  ? 'grid-cols-1 max-w-xs mx-auto'
+                  : 'grid-cols-2 md:grid-cols-4'
+              }`}
+            >
+              {visibleMembers.map((member) => {
+                const isSlot = Boolean(member.isContributorSlot);
+
+                const cardBody = (
+                  <div className="group flex flex-col items-center text-center">
+                    <div className="relative h-24 w-24 sm:h-28 sm:w-28">
+                      {isSlot ? (
+                        <div className="flex h-full w-full items-center justify-center rounded-full border border-dashed border-[#C9C6BC] bg-[#FAF9F6] text-[#5E5D59] group-hover:border-[#C84B31] group-hover:text-[#C84B31] dark:border-[#3A3A36] dark:bg-[#1B1B19]">
+                          <Plus className="h-5 w-5" aria-hidden="true" />
+                        </div>
+                      ) : (
+                        <img
+                          src={member.avatarUrl}
+                          alt={member.name}
+                          width={112}
+                          height={112}
+                          draggable={false}
+                          onError={(e) => {
+                            e.currentTarget.onerror = null;
+                            e.currentTarget.src = '/logo.webp';
+                          }}
+                          className="h-full w-full rounded-full border border-[#E2E0D8] bg-white object-cover grayscale transition-all duration-200 group-hover:grayscale-0 dark:border-[#2E2E2B]"
+                        />
+                      )}
+
+                      {(member.badgeIconOrLogoUrl || member.badgeLabel) &&
+                        !isSlot && (
+                          <span
+                            title={member.badgeLabel || member.role}
+                            className="absolute -bottom-0.5 -right-0.5 flex h-6 w-6 items-center justify-center rounded-full border-2 border-[#F5F4F0] bg-white dark:border-[#161615] dark:bg-[#1B1B19]"
+                          >
+                            {member.badgeIconOrLogoUrl ? (
+                              <img
+                                src={member.badgeIconOrLogoUrl}
+                                alt={member.badgeLabel || 'Badge'}
+                                width={16}
+                                height={16}
+                                draggable={false}
+                                className="h-4 w-4 rounded-full object-cover"
+                              />
+                            ) : (
+                              <span className="h-2.5 w-2.5 rounded-full bg-[#C84B31]" />
+                            )}
+                          </span>
+                        )}
+                    </div>
+
+                    <h3 className="mt-4 text-[15px] font-semibold text-[#171717] group-hover:text-[#C84B31] transition-colors dark:text-[#F5F4F0]">
+                      {member.name}
+                    </h3>
+                    <p className="mt-0.5 text-xs text-[#5E5D59] dark:text-[#9D9B95]">
+                      {member.role}
+                    </p>
+                    {member.handle && (
+                      <p className="mt-0.5 font-mono text-[11px] text-[#7C7A74]">
+                        {member.handle}
+                      </p>
+                    )}
+                  </div>
+                );
+
+                if (member.profileUrl) {
+                  return (
+                    <a
+                      key={member.id}
+                      href={member.profileUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="rounded-[6px] p-1 focus:outline-none focus-visible:ring-1 focus-visible:ring-[#C84B31] no-underline"
+                    >
+                      {cardBody}
+                    </a>
+                  );
+                }
+
+                return (
+                  <div key={member.id} className="p-1">
+                    {cardBody}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-6 text-sm text-[#5E5D59] dark:text-[#9D9B95]">
+              <a
+                href="https://github.com/mdsufidev"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-[#C84B31] underline underline-offset-4 hover:text-[#171717] dark:hover:text-[#F5F4F0]"
+              >
+                GitHub
+              </a>
+              <a
+                href="https://linkedin.com/in/mdsufidev"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-[#C84B31] underline underline-offset-4 hover:text-[#171717] dark:hover:text-[#F5F4F0]"
+              >
+                LinkedIn
+              </a>
+              <button
+                type="button"
+                onClick={handleCopyEmail}
+                className="inline-flex items-center gap-1.5 font-semibold text-[#C84B31] underline underline-offset-4 hover:text-[#171717] dark:hover:text-[#F5F4F0] cursor-pointer"
+                title="Copy support@filewalatool.com"
+              >
+                {copiedEmail ? (
+                  <>
+                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Copied</span>
+                  </>
+                ) : (
+                  <span>support@filewalatool.com</span>
+                )}
+              </button>
+            </div>
+          </section>
+
+          {/* 7. MILESTONES & ROADMAP */}
+          <section
+            id="milestones"
+            className="scroll-mt-24 py-14 sm:py-16 border-b border-[#E2E0D8] dark:border-[#2A2A27]"
+          >
+            <h2 className="text-center text-3xl sm:text-4xl lg:text-[42px] font-bold tracking-[-0.025em] text-[#171717] dark:text-[#F5F4F0]">
+              Milestones &amp; Roadmap
+            </h2>
+
+            <div className="mx-auto mt-9 max-w-5xl divide-y divide-[#E2E0D8] border-y border-[#E2E0D8] dark:divide-[#2A2A27] dark:border-[#2A2A27]">
+              {MILESTONES_ROADMAP.map((item) => (
+                <div
+                  key={item.title}
+                  className="py-5 flex flex-col sm:flex-row sm:items-baseline gap-2 sm:gap-8"
+                >
+                  <div className="sm:w-32 shrink-0 flex items-center gap-2 font-mono text-xs sm:text-sm tabular-nums">
+                    <span className="font-semibold text-[#171717] dark:text-[#F5F4F0]">
+                      {item.period}
+                    </span>
+                    <span
+                      className={
+                        item.status === 'Planned'
+                          ? 'text-[#C84B31]'
+                          : 'text-[#5E5D59] dark:text-[#9D9B95]'
+                      }
+                    >
+                      {item.status}
+                    </span>
+                  </div>
+                  <div>
+                    <h3 className="text-base sm:text-lg font-semibold text-[#171717] dark:text-[#F5F4F0]">
+                      {item.title}
+                    </h3>
+                    <p className="mt-1.5 text-base sm:text-[17px] leading-[1.75] text-[#5E5D59] dark:text-[#9D9B95]">
+                      {item.detail}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* 8. FAQ & ENTITY COLOPHON */}
+          <section id="faq-colophon" className="scroll-mt-24 pt-14 sm:pt-16">
+            <h2 className="text-center text-3xl sm:text-4xl lg:text-[42px] font-bold tracking-[-0.025em] text-[#171717] dark:text-[#F5F4F0]">
+              Frequently Asked Questions
+            </h2>
+
+            <div className="mx-auto mt-9 max-w-5xl divide-y divide-[#E2E0D8] border-y border-[#E2E0D8] dark:divide-[#2A2A27] dark:border-[#2A2A27]">
+              {ABOUT_FAQS.map((faq) => (
+                <details key={faq.question} className="group py-5">
+                  <summary className="flex items-center justify-between gap-4 cursor-pointer list-none text-base sm:text-lg font-semibold text-[#171717] dark:text-[#F5F4F0] [&::-webkit-details-marker]:hidden">
+                    <span>{faq.question}</span>
+                    <ChevronDown
+                      className="h-5 w-5 shrink-0 text-[#5E5D59] transition-transform duration-150 group-open:rotate-180"
+                      aria-hidden="true"
+                    />
+                  </summary>
+                  <p className="mt-3 text-base sm:text-[17px] leading-[1.75] text-[#5E5D59] dark:text-[#9D9B95]">
+                    {faq.answer}
+                  </p>
+                </details>
+              ))}
+            </div>
+
+            <div className="mx-auto mt-10 max-w-5xl flex flex-wrap items-center justify-between gap-4 text-sm text-[#5E5D59] dark:text-[#9D9B95]">
+              <span>
+                Published by{' '}
+                <a
+                  href="https://naizon.in"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold text-[#C84B31] underline underline-offset-4 hover:text-[#171717] dark:hover:text-[#F5F4F0]"
+                >
+                  Naizon.in
+                </a>{' '}
+                · Kushinagar, Uttar Pradesh, India
+              </span>
+
+              <div className="flex items-center gap-4">
+                <button
+                  type="button"
+                  onClick={() => onNavigate?.('privacy')}
+                  className="hover:text-[#171717] dark:hover:text-[#F5F4F0] cursor-pointer"
+                >
+                  Privacy
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate?.('terms')}
+                  className="hover:text-[#171717] dark:hover:text-[#F5F4F0] cursor-pointer"
+                >
+                  Terms
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate?.('contact')}
+                  className="hover:text-[#171717] dark:hover:text-[#F5F4F0] cursor-pointer"
+                >
+                  Contact
+                </button>
               </div>
-              <ArrowUpRight className="w-4 h-4 text-zinc-400 group-hover:text-red-600 shrink-0 transition-colors" />
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      {/* Privacy Guarantee */}
-      <section className="grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-8">
-        <div className="md:col-span-4">
-          <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
-            {isHi ? 'प्राइवेसी गारंटी' : 'Privacy Guarantee'}
-          </h2>
-        </div>
-        <div className="md:col-span-8 text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed">
-          <p>
-            {isHi
-              ? 'आप कोई भी फ़ाइल चुनते हैं तो वह इंटरनेट पर कहीं नहीं जाती। पूरा काम आपके ब्राउज़र की मेमोरी में होता है—आप इंटरनेट बंद करके भी टूल्स चलाकर देख सकते हैं।'
-              : 'Every photo or PDF you open stays strictly inside your browser memory. You can even disconnect your internet after opening a tool and it will keep working.'}
-          </p>
-        </div>
-      </section>
-
-      {/* Footer */}
-      <footer className="pt-6 border-t border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-3 text-xs text-zinc-500">
-        <span className="inline-flex items-center gap-1.5">
-          <img
-            src="/naizon-logo.png"
-            alt="Naizon.in"
-            width={14}
-            height={14}
-            draggable={false}
-            className="w-3.5 h-3.5 rounded-full object-cover shrink-0"
-          />
-          <span>FileWala Tool · A product by Naizon.in</span>
-        </span>
-        <div className="flex flex-wrap items-center gap-4">
-          <button
-            type="button"
-            onClick={() => onNavigate?.('privacy')}
-            className="hover:text-zinc-900 dark:hover:text-zinc-100 cursor-pointer"
-          >
-            Privacy
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate?.('terms')}
-            className="hover:text-zinc-900 dark:hover:text-zinc-100 cursor-pointer"
-          >
-            Terms
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate?.('disclaimer')}
-            className="hover:text-zinc-900 dark:hover:text-zinc-100 cursor-pointer"
-          >
-            Disclaimer
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate?.('contact')}
-            className="hover:text-zinc-900 dark:hover:text-zinc-100 cursor-pointer"
-          >
-            Contact
-          </button>
-        </div>
-      </footer>
-    </div>
+            </div>
+          </section>
+        </article>
+      </div>
+    </main>
   );
 };

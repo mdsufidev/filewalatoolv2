@@ -951,7 +951,7 @@ export const MergePdfTool: React.FC<MergePdfToolProps> = ({ onNotify, initialFil
           <div className="flex flex-col sm:flex-row items-center gap-3 pt-2">
             <button
               onClick={handleDownload}
-              className="w-full sm:flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer bg-red-600 hover:bg-red-700 active:scale-[0.99] text-white"
+              className="w-full sm:flex-1 py-2.5 px-4 rounded-[6px] text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer bg-[#C84B31] hover:bg-[#b03e26] text-white"
             >
               <Download className="w-4 h-4" />
               <span>Download Merged PDF ({formatBytes(mergedResult.size)})</span>
@@ -1409,7 +1409,7 @@ export const MergePdfTool: React.FC<MergePdfToolProps> = ({ onNotify, initialFil
                     <button
                       disabled={readyFilesList.length < 2 || isMerging}
                       onClick={handleExecuteMerge}
-                      className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer bg-red-600 hover:bg-red-700 active:scale-[0.99] text-white disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="w-full py-2.5 px-4 rounded-[6px] text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer bg-[#C84B31] hover:bg-[#b03e26] text-white disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       {isMerging ? (
                         <>

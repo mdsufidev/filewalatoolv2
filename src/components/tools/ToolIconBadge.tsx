@@ -47,7 +47,7 @@ const CompressorIconImage3: React.FC<{ size?: 'sm' | 'md'; className?: string }>
       viewBox="0 0 44 44"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      className={`${iconSize} shrink-0 transition-transform duration-200 ease-out group-hover:scale-110 select-none ${className}`}
+      className={`${iconSize} shrink-0 select-none ${className}`}
       aria-hidden="true"
     >
       {/* Top-Left: Green square + Arrow pointing Down-Right */}
@@ -109,7 +109,7 @@ const PanCardIcon: React.FC<{ size?: 'sm' | 'md'; className?: string }> = ({
       viewBox="0 0 44 44"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      className={`${iconSize} shrink-0 transition-transform duration-200 ease-out group-hover:scale-110 select-none ${className}`}
+      className={`${iconSize} shrink-0 select-none ${className}`}
       aria-hidden="true"
     >
       {/* Navy Base Tile */}
@@ -184,7 +184,7 @@ const SignatureIcon: React.FC<{ size?: 'sm' | 'md'; className?: string }> = ({
       viewBox="0 0 44 44"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      className={`${iconSize} shrink-0 transition-transform duration-200 ease-out group-hover:scale-110 select-none ${className}`}
+      className={`${iconSize} shrink-0 select-none ${className}`}
       aria-hidden="true"
     >
       {/* Royal Indigo Base Tile */}
@@ -250,7 +250,7 @@ const PassportPhotoIcon: React.FC<{ size?: 'sm' | 'md'; className?: string }> = 
       viewBox="0 0 44 44"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      className={`${iconSize} shrink-0 transition-transform duration-200 ease-out group-hover:scale-110 select-none ${className}`}
+      className={`${iconSize} shrink-0 select-none ${className}`}
       aria-hidden="true"
     >
       {/* Deep Sky Blue Base Tile */}
@@ -309,7 +309,7 @@ const UpscPhotoIcon: React.FC<{ size?: 'sm' | 'md'; className?: string }> = ({
       viewBox="0 0 44 44"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      className={`${iconSize} shrink-0 transition-transform duration-200 ease-out group-hover:scale-110 select-none ${className}`}
+      className={`${iconSize} shrink-0 select-none ${className}`}
       aria-hidden="true"
     >
       {/* Government Crimson Base Tile */}
@@ -401,7 +401,7 @@ const SscPhotoSignatureIcon: React.FC<{ size?: 'sm' | 'md'; className?: string }
       viewBox="0 0 44 44"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      className={`${iconSize} shrink-0 transition-transform duration-200 ease-out group-hover:scale-110 select-none ${className}`}
+      className={`${iconSize} shrink-0 select-none ${className}`}
       aria-hidden="true"
     >
       {/* Official SSC Amber/Gold Base Tile */}
@@ -508,7 +508,7 @@ const GovDocCompressorIcon: React.FC<{ size?: 'sm' | 'md'; className?: string }>
       viewBox="0 0 44 44"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      className={`${iconSize} shrink-0 transition-transform duration-200 ease-out group-hover:scale-110 select-none ${className}`}
+      className={`${iconSize} shrink-0 select-none ${className}`}
       aria-hidden="true"
     >
       {/* Compliance Emerald Base Tile */}
@@ -626,7 +626,7 @@ const FormatConverterIcon: React.FC<FormatConverterIconProps> = ({
       viewBox="0 0 44 44"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      className={`${iconSize} shrink-0 transition-transform duration-200 ease-out group-hover:scale-110 select-none ${className}`}
+      className={`${iconSize} shrink-0 select-none ${className}`}
       aria-hidden="true"
     >
       {/* Dark Ceramic Base Frame */}
@@ -705,7 +705,7 @@ export const ToolIconBadge: React.FC<ToolIconBadgeProps> = ({
 
   const wrapBadge = (icon: React.ReactNode, bgColor: string = 'bg-emerald-500') => (
     <div
-      className={`${badgeSize} ${bgColor} text-white flex items-center justify-center shrink-0 transition-transform duration-200 ease-out group-hover:scale-110 ${className}`}
+      className={`${badgeSize} ${bgColor} text-white flex items-center justify-center shrink-0 ${className}`}
     >
       {icon}
     </div>

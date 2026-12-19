@@ -1023,26 +1023,26 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
     return (
       <div className="w-full max-w-6xl mx-auto space-y-3 sm:space-y-3.5 animate-in fade-in duration-300 select-none">
         {/* Clean, Focused Header (Extra SEO keywords preserved in sr-only) */}
-        <div className="text-center max-w-lg mx-auto">
+        <div className="text-center max-w-2xl mx-auto pt-2">
           <span className="sr-only">100% Client-Side Image Compressor Engine — Zero Server Uploads</span>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-[-0.025em] text-[#171717] dark:text-[#F5F4F0]">
             {customTitle || (initialTargetKb ? `Compress Image to ${initialTargetKb}KB` : 'Image Compressor')}
             <span className="sr-only"> Online Free</span>
           </h1>
-          <p className="sr-only">
-            Reduce JPG, PNG, WebP, and AVIF image file sizes directly in your browser without quality loss.
+          <p className="mt-1.5 text-sm text-[#5E5D59] dark:text-[#9D9B95]">
+            Reduce JPG, PNG, WebP, and AVIF file sizes in KB directly inside your browser.
           </p>
         </div>
 
         {/* Error notification if any */}
         {errorMessage && (
-          <div className="max-w-[700px] mx-auto p-2.5 rounded-lg border border-rose-500/30 bg-rose-500/10 text-rose-500 text-xs flex items-center gap-2">
+          <div className="max-w-[700px] mx-auto p-2.5 rounded-[6px] border border-[#C84B31]/40 bg-[#C84B31]/10 text-[#C84B31] text-xs flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{errorMessage}</span>
           </div>
         )}
 
-        {/* Minimalist 2D Flat Dropzone (Matched 1:1 to Resizer Dropzone Box: 700px × 280px) */}
+        {/* Flat 2D Editorial Dropzone (700px × 280px) */}
         <div className="w-full max-w-[700px] mx-auto">
           <div
             onDragOver={handleDragOver}
@@ -1057,13 +1057,9 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
               }
             }}
             aria-label="Upload image to compress"
-            className={`relative group border border-dashed rounded-xl h-[240px] sm:h-[260px] lg:h-[280px] flex flex-col items-center justify-center p-5 text-center cursor-pointer transition-all duration-150 select-none outline-none ${isDragOver
-              ? isDark
-                ? 'border-red-500 bg-red-500/10'
-                : 'border-red-500 bg-red-50/60'
-              : isDark
-                ? 'border-zinc-800 bg-zinc-900/50 hover:border-zinc-700 hover:bg-zinc-900/80 shadow-xs'
-                : 'border-zinc-300 bg-white hover:border-zinc-400 hover:bg-zinc-50/50 shadow-xs'
+            className={`relative group border border-dashed rounded-[6px] h-[240px] sm:h-[260px] lg:h-[280px] flex flex-col items-center justify-center p-5 text-center cursor-pointer transition-colors duration-150 select-none outline-none focus-visible:ring-1 focus-visible:ring-[#C84B31] ${isDragOver
+              ? 'border-[#C84B31] bg-[#FFFFFF] dark:bg-[#1E1E1C]'
+              : 'border-[#C9C6BC] bg-[#FAF9F6] hover:border-[#171717] hover:bg-[#FFFFFF] dark:border-[#2E2E2B] dark:bg-[#1B1B19] dark:hover:border-[#5E5D59]'
               }`}
           >
             <input
@@ -1093,16 +1089,16 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
               </div>
             ) : (
               <div className="flex flex-col items-center justify-center space-y-2.5 max-w-sm">
-                <div className="w-10 h-10 rounded-xl bg-zinc-100 dark:bg-zinc-850 text-zinc-600 dark:text-zinc-300 flex items-center justify-center shrink-0 transition-transform duration-200 ease-out group-hover:scale-105 border border-zinc-200/60 dark:border-zinc-800">
+                <div className="w-10 h-10 rounded-[6px] bg-[#F5F4F0] dark:bg-[#161615] text-[#171717] dark:text-[#F5F4F0] flex items-center justify-center shrink-0 border border-[#E2E0D8] dark:border-[#2E2E2B]">
                   <UploadCloud className="w-5 h-5 stroke-[1.75]" />
                 </div>
 
-                <div className="space-y-0.5">
-                  <h3 className="text-sm sm:text-[15px] font-semibold text-zinc-900 dark:text-zinc-100">
+                <div className="space-y-1">
+                  <h3 className="text-sm sm:text-[15px] font-semibold text-[#171717] dark:text-[#F5F4F0]">
                     Drop image or click to browse
                   </h3>
-                  <p className="sr-only">
-                    JPG, PNG, WebP, AVIF, HEIC · Ctrl+V
+                  <p className="font-mono text-[11px] text-[#5E5D59] dark:text-[#9D9B95]">
+                    JPG · PNG · WebP · AVIF · HEIC
                   </p>
                 </div>
               </div>
@@ -1183,17 +1179,13 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
         {/* LEFT COLUMN: Fixed-Height Before & After Comparison Preview Card */}
         <div className="lg:col-span-7 xl:col-span-8 flex flex-col">
           <div
-            className={`border rounded-2xl p-3 sm:p-3.5 flex flex-col justify-between space-y-2 lg:h-[550px] transition-colors relative overflow-hidden ${isDark
-              ? 'bg-zinc-900/90 border-zinc-800 shadow-xs'
-              : 'bg-white border-zinc-200 shadow-xs'
-              }`}
+            className="border rounded-[6px] p-3 sm:p-3.5 flex flex-col justify-between space-y-2 lg:h-[550px] transition-colors relative overflow-hidden bg-[#FAF9F6] border-[#E2E0D8] dark:bg-[#1B1B19] dark:border-[#2A2A27]"
           >
             {/* Header bar inside left card with editable filename */}
             <div className="flex items-center justify-between gap-3 px-0.5 shrink-0">
               <div className="flex items-center gap-2.5 min-w-0 flex-1">
                 <div
-                  className={`w-7 h-7 rounded-lg shrink-0 flex items-center justify-center border ${isDark ? 'bg-zinc-800 border-zinc-700/60 text-zinc-400' : 'bg-zinc-100 border-zinc-200/80 text-zinc-500'
-                    }`}
+                  className="w-7 h-7 rounded-[6px] shrink-0 flex items-center justify-center border bg-[#F5F4F0] border-[#E2E0D8] text-[#5E5D59] dark:bg-[#161615] dark:border-[#2E2E2B] dark:text-[#9D9B95]"
                 >
                   <ImageIcon className="w-3.5 h-3.5" />
                 </div>
@@ -1215,17 +1207,14 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
                       }}
                       aria-label="Output picture filename"
                       placeholder="Image name"
-                      className={`w-full min-w-0 px-1.5 py-0.5 rounded-md text-xs font-semibold border transition-colors focus:outline-none ${isDark
-                        ? 'bg-transparent border-transparent hover:border-zinc-700 focus:border-red-500 focus:bg-zinc-950 text-zinc-100'
-                        : 'bg-transparent border-transparent hover:border-zinc-300 focus:border-red-500 focus:bg-zinc-50 text-zinc-900'
-                        }`}
+                      className="w-full min-w-0 px-1.5 py-0.5 rounded-[4px] text-xs font-semibold border border-transparent hover:border-[#E2E0D8] focus:border-[#C84B31] focus:bg-[#FFFFFF] text-[#171717] bg-transparent transition-colors focus:outline-none dark:text-[#F5F4F0] dark:focus:bg-[#161615]"
                     />
-                    <Pencil className="w-3 h-3 text-zinc-400 shrink-0 pointer-events-none" />
+                    <Pencil className="w-3 h-3 text-[#5E5D59] shrink-0 pointer-events-none" />
                   </div>
-                  <div className={`flex items-center gap-1 px-1.5 text-[11px] font-mono ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>
+                  <div className="flex items-center gap-1 px-1.5 text-[11px] font-mono tabular-nums text-[#5E5D59] dark:text-[#9D9B95]">
                     <span>{sourceImage.width} × {sourceImage.height} px</span>
                     <span>·</span>
-                    <span className="font-semibold">{formatFileSize(sourceImage.originalSize)}</span>
+                    <span className="font-semibold text-[#171717] dark:text-[#F5F4F0]">{formatFileSize(sourceImage.originalSize)}</span>
                   </div>
                 </div>
               </div>
@@ -1233,7 +1222,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
 
             {/* Strictly Fixed Comparison Canvas Area (Never shifts or resizes on slider tweaks) */}
             <div
-              className="relative rounded-xl overflow-hidden bg-zinc-100/70 dark:bg-zinc-950/70 h-[300px] sm:h-[380px] lg:h-[430px] shrink-0 flex items-center justify-center border border-zinc-200/80 dark:border-zinc-800/80"
+              className="relative rounded-[6px] overflow-hidden bg-[#F5F4F0] dark:bg-[#161615] h-[300px] sm:h-[380px] lg:h-[430px] shrink-0 flex items-center justify-center border border-[#E2E0D8] dark:border-[#2A2A27]"
               style={{
                 backgroundImage: isDark
                   ? 'radial-gradient(circle, rgba(255,255,255,0.06) 1px, transparent 1px)'
@@ -1242,8 +1231,8 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
               }}
             >
               {isProcessing && (
-                <div className="absolute top-2.5 right-2.5 z-20 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-zinc-900/80 text-zinc-100 backdrop-blur-xs pointer-events-none">
-                  <Loader2 className="w-3 h-3 animate-spin text-red-400" />
+                <div className="absolute top-2.5 right-2.5 z-20 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] text-[11px] font-mono bg-[#171717] text-[#F5F4F0] pointer-events-none">
+                  <Loader2 className="w-3 h-3 animate-spin text-[#C84B31]" />
                   <span>Updating...</span>
                 </div>
               )}
@@ -1266,12 +1255,9 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
                   type="button"
                   onClick={handleCopyToClipboard}
                   disabled={!compressedResult}
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium transition-colors cursor-pointer disabled:opacity-40 ${isDark
-                    ? 'bg-zinc-800 text-zinc-300 hover:text-white hover:bg-zinc-750'
-                    : 'bg-zinc-100 text-zinc-700 hover:text-zinc-900 hover:bg-zinc-200'
-                    }`}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] border border-[#E2E0D8] bg-[#FFFFFF] text-[#171717] hover:border-[#171717] text-xs font-medium transition-colors cursor-pointer disabled:opacity-40 dark:border-[#2E2E2B] dark:bg-[#161615] dark:text-[#F5F4F0]"
                 >
-                  <Copy className="w-3 h-3 text-zinc-500" />
+                  <Copy className="w-3 h-3 text-[#5E5D59]" />
                   <span>{isCopied ? 'Copied' : 'Copy'}</span>
                 </button>
 
@@ -1280,12 +1266,9 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
                     type="button"
                     onClick={handleShare}
                     disabled={!compressedResult}
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium transition-colors cursor-pointer disabled:opacity-40 ${isDark
-                      ? 'bg-zinc-800 text-zinc-300 hover:text-white hover:bg-zinc-750'
-                      : 'bg-zinc-100 text-zinc-700 hover:text-zinc-900 hover:bg-zinc-200'
-                      }`}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] border border-[#E2E0D8] bg-[#FFFFFF] text-[#171717] hover:border-[#171717] text-xs font-medium transition-colors cursor-pointer disabled:opacity-40 dark:border-[#2E2E2B] dark:bg-[#161615] dark:text-[#F5F4F0]"
                   >
-                    <Share2 className="w-3 h-3 text-zinc-500" />
+                    <Share2 className="w-3 h-3 text-[#5E5D59]" />
                     <span>Share</span>
                   </button>
                 )}
@@ -1297,10 +1280,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
         {/* RIGHT COLUMN: Fixed-Height Compact Tool Panel */}
         <div className="lg:col-span-5 xl:col-span-4 flex flex-col gap-2.5 lg:h-[550px]">
           {/* Card 1: Compact Output Summary */}
-          <div
-            className={`p-3 rounded-2xl border space-y-2 transition-colors shrink-0 ${isDark ? 'bg-zinc-900/90 border-zinc-800 shadow-xs' : 'bg-white border-zinc-200 shadow-xs'
-              }`}
-          >
+          <div className="p-3 rounded-[6px] border border-[#E2E0D8] bg-[#FAF9F6] space-y-2 transition-colors shrink-0 dark:border-[#2A2A27] dark:bg-[#1B1B19]">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-baseline gap-1.5 min-w-0 font-mono text-xs tabular-nums">
                 <span className="text-zinc-500 dark:text-zinc-400">
@@ -1350,29 +1330,21 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
           </div>
 
           {/* Card 2: Fixed Controls + Pinned CTA */}
-          <div
-            className={`p-3 sm:p-3.5 rounded-2xl border flex-1 flex flex-col justify-between gap-2 min-h-0 overflow-y-auto no-scrollbar transition-colors ${isDark ? 'bg-zinc-900/90 border-zinc-800 shadow-xs' : 'bg-white border-zinc-200 shadow-xs'
-              }`}
-          >
+          <div className="p-3 sm:p-3.5 rounded-[6px] border border-[#E2E0D8] bg-[#FAF9F6] flex-1 flex flex-col justify-between gap-2 min-h-0 overflow-y-auto no-scrollbar transition-colors dark:border-[#2A2A27] dark:bg-[#1B1B19]">
             <div className="space-y-2.5 shrink-0">
               {/* Header + Segmented Mode Switch */}
               <div className="flex items-center justify-between">
-                <span className={`text-xs font-semibold ${isDark ? 'text-zinc-200' : 'text-zinc-800'}`}>
+                <span className="text-xs font-semibold text-[#171717] dark:text-[#F5F4F0]">
                   Controls
                 </span>
 
-                <div className={`inline-flex p-0.5 rounded-lg text-xs border ${isDark ? 'bg-zinc-800 border-zinc-700/60' : 'bg-zinc-100 border-zinc-200/60'
-                  }`}>
+                <div className="inline-flex p-0.5 rounded-[6px] text-xs border border-[#E2E0D8] bg-[#F5F4F0] dark:border-[#2E2E2B] dark:bg-[#161615]">
                   <button
                     type="button"
                     onClick={() => setMode('quality')}
-                    className={`px-2.5 py-0.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${mode === 'quality'
-                      ? isDark
-                        ? 'bg-zinc-700 text-white shadow-2xs'
-                        : 'bg-white text-zinc-900 shadow-2xs'
-                      : isDark
-                        ? 'text-zinc-400 hover:text-white'
-                        : 'text-zinc-600 hover:text-zinc-900'
+                    className={`px-2.5 py-0.5 rounded-[4px] text-xs font-semibold transition-colors cursor-pointer ${mode === 'quality'
+                      ? 'bg-[#FFFFFF] text-[#171717] border border-[#E2E0D8] dark:bg-[#242421] dark:text-[#F5F4F0] dark:border-[#3A3A36]'
+                      : 'text-[#5E5D59] hover:text-[#171717] dark:text-[#9D9B95]'
                       }`}
                   >
                     Quality
@@ -1380,13 +1352,9 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
                   <button
                     type="button"
                     onClick={() => setMode('target-size')}
-                    className={`px-2.5 py-0.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${mode === 'target-size'
-                      ? isDark
-                        ? 'bg-zinc-700 text-white shadow-2xs'
-                        : 'bg-white text-zinc-900 shadow-2xs'
-                      : isDark
-                        ? 'text-zinc-400 hover:text-white'
-                        : 'text-zinc-600 hover:text-zinc-900'
+                    className={`px-2.5 py-0.5 rounded-[4px] text-xs font-semibold transition-colors cursor-pointer ${mode === 'target-size'
+                      ? 'bg-[#FFFFFF] text-[#171717] border border-[#E2E0D8] dark:bg-[#242421] dark:text-[#F5F4F0] dark:border-[#3A3A36]'
+                      : 'text-[#5E5D59] hover:text-[#171717] dark:text-[#9D9B95]'
                       }`}
                   >
                     Target KB
@@ -1415,7 +1383,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
                       value={quality}
                       aria-label="Compression quality slider"
                       onChange={(e) => setQuality(parseInt(e.target.value, 10))}
-                      className="w-full h-1.5 rounded-lg appearance-none cursor-pointer accent-red-600 focus:outline-none bg-zinc-200 dark:bg-zinc-700"
+                      className="w-full h-1.5 rounded-[4px] appearance-none cursor-pointer accent-[#C84B31] focus:outline-none bg-[#E2E0D8] dark:bg-[#2E2E2B]"
                     />
                   </div>
                 ) : (
@@ -1448,12 +1416,9 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
                             setTargetKb(25000);
                           }
                         }}
-                        className={`w-full px-2.5 py-1 rounded-lg text-xs font-mono font-semibold border focus:outline-none focus:ring-1 focus:ring-red-500 ${isDark
-                          ? 'bg-zinc-850 border-zinc-750 text-white'
-                          : 'bg-zinc-50 border-zinc-200 text-zinc-900'
-                          }`}
+                        className="w-full px-2.5 py-1 rounded-[6px] text-xs font-mono font-semibold border border-[#E2E0D8] bg-[#FFFFFF] text-[#171717] focus:outline-none focus:border-[#171717] dark:bg-[#161615] dark:border-[#2E2E2B] dark:text-[#F5F4F0]"
                       />
-                      <span className="text-xs text-zinc-400 font-mono font-semibold shrink-0">KB</span>
+                      <span className="text-xs text-[#5E5D59] font-mono font-semibold shrink-0">KB</span>
                     </div>
 
                     <div className="grid grid-cols-5 gap-1">
@@ -1462,11 +1427,9 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
                           key={kb}
                           type="button"
                           onClick={() => applyTargetKbPreset(kb)}
-                          className={`text-[10px] py-1 rounded-md font-mono font-semibold text-center transition-colors cursor-pointer ${targetKb === kb
-                            ? 'bg-red-600 text-white'
-                            : isDark
-                              ? 'bg-zinc-800 text-zinc-300 hover:text-white'
-                              : 'bg-zinc-100 text-zinc-700 hover:text-zinc-950'
+                          className={`text-[10px] py-1 rounded-[4px] font-mono font-semibold text-center transition-colors cursor-pointer ${targetKb === kb
+                            ? 'bg-[#C84B31] text-white'
+                            : 'border border-[#E2E0D8] bg-[#FFFFFF] text-[#5E5D59] hover:border-[#171717] hover:text-[#171717] dark:border-[#2E2E2B] dark:bg-[#161615] dark:text-[#9D9B95]'
                             }`}
                         >
                           {kb}K
@@ -1503,11 +1466,9 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
                       key={fmt.id}
                       type="button"
                       onClick={() => setOutputFormat(fmt.id as OutputFormat)}
-                      className={`py-1.5 px-1 rounded-lg text-xs font-semibold text-center transition-all cursor-pointer ${outputFormat === fmt.id
-                        ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
-                        : isDark
-                          ? 'border border-zinc-800 bg-zinc-850 text-zinc-400 hover:text-white hover:bg-zinc-800'
-                          : 'border border-zinc-200 bg-zinc-50 text-zinc-600 hover:text-zinc-950 hover:bg-zinc-100'
+                      className={`py-1.5 px-1 rounded-[6px] text-xs font-semibold text-center transition-colors cursor-pointer ${outputFormat === fmt.id
+                        ? 'bg-[#171717] text-[#F5F4F0] dark:bg-[#F5F4F0] dark:text-[#171717]'
+                        : 'border border-[#E2E0D8] bg-[#FFFFFF] text-[#5E5D59] hover:border-[#171717] hover:text-[#171717] dark:border-[#2E2E2B] dark:bg-[#161615] dark:text-[#9D9B95]'
                         }`}
                     >
                       {fmt.label}
@@ -1533,11 +1494,9 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
                       key={pct}
                       type="button"
                       onClick={() => setScalePercentage(pct)}
-                      className={`py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${scalePercentage === pct
-                        ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
-                        : isDark
-                          ? 'bg-zinc-850 text-zinc-400 hover:text-white'
-                          : 'bg-zinc-100 text-zinc-600 hover:text-zinc-950'
+                      className={`py-1.5 rounded-[6px] text-xs font-semibold transition-colors cursor-pointer ${scalePercentage === pct
+                        ? 'bg-[#171717] text-[#F5F4F0] dark:bg-[#F5F4F0] dark:text-[#171717]'
+                        : 'border border-[#E2E0D8] bg-[#FFFFFF] text-[#5E5D59] hover:border-[#171717] hover:text-[#171717] dark:border-[#2E2E2B] dark:bg-[#161615] dark:text-[#9D9B95]'
                         }`}
                     >
                       {pct}%
@@ -1555,7 +1514,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
                     type="button"
                     disabled={isZipping || isProcessing}
                     onClick={handleDownloadAllZip}
-                    className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold bg-red-600 hover:bg-red-700 active:scale-[0.99] text-white flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                    className="w-full py-2.5 px-4 rounded-[6px] text-xs sm:text-sm font-semibold bg-[#C84B31] hover:bg-[#b03e26] text-white flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                   >
                     {isZipping ? (
                       <>
@@ -1591,7 +1550,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
                   type="button"
                   disabled={!compressedResult || isProcessing}
                   onClick={handleDownload}
-                  className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold bg-red-600 hover:bg-red-700 active:scale-[0.99] text-white flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                  className="w-full py-2.5 px-4 rounded-[6px] text-xs sm:text-sm font-semibold bg-[#C84B31] hover:bg-[#b03e26] text-white flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   {!compressedResult || isProcessing ? (
                     <>

@@ -1,24 +1,7 @@
 'use client';
 
 import React from 'react';
-import {
-  ShieldCheck,
-  ServerOff,
-  Cpu,
-  EyeOff,
-  ArrowLeft,
-  Lock,
-  FileCheck,
-  Database,
-  Cookie,
-  Terminal,
-  Scale,
-  Trash2,
-  HelpCircle,
-  Clock,
-  Sparkles,
-  ExternalLink,
-} from 'lucide-react';
+import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import { useLanguage } from '../../core/languageContext';
 
 interface PrivacyPolicyProps {
@@ -26,368 +9,273 @@ interface PrivacyPolicyProps {
   onNavigate?: (page: 'about' | 'disclaimer' | 'terms' | 'contact') => void;
 }
 
-export const PrivacyPolicy: React.FC<PrivacyPolicyProps> = ({ onBackHome, onNavigate }) => {
+export const PrivacyPolicy: React.FC<PrivacyPolicyProps> = ({
+  onBackHome,
+  onNavigate,
+}) => {
   const { language } = useLanguage();
+  const isHi = language === 'hi';
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16 space-y-14 select-none animate-in fade-in duration-150">
-      {/* Top Navigation & Breadcrumb */}
-      <div className="flex items-center justify-between gap-3 border-b border-zinc-200 dark:border-zinc-800 pb-4">
-        <button
-          type="button"
-          onClick={onBackHome}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:border-zinc-400 dark:hover:border-zinc-600 transition-colors duration-150 cursor-pointer"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>{language === 'hi' ? 'होम पर वापस जाएं' : 'Back to Home'}</span>
-        </button>
+    <main className="w-full bg-[#F5F4F0] text-[#171717] dark:bg-[#161615] dark:text-[#F5F4F0]">
+      <div className="mx-auto w-[90%] max-w-6xl py-12 sm:py-16">
+        <article className="w-full">
+          {/* HEADER */}
+          <header className="pb-14 text-center border-b border-[#E2E0D8] dark:border-[#2A2A27]">
+            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-[-0.025em] text-[#171717] dark:text-[#F5F4F0]">
+              Privacy Policy
+            </h1>
+            <p className="mx-auto mt-4 max-w-4xl text-lg sm:text-xl leading-[1.75] text-[#5E5D59] dark:text-[#9D9B95]">
+              {isHi
+                ? 'FileWalaTool पर आपकी निजता किसी वादे पर नहीं, बल्कि हमारे आर्किटेक्चर पर आधारित है। आपकी फ़ाइलें, फ़ोटो, हस्ताक्षर और पीडीएफ दस्तावेज़ कभी किसी सर्वर पर अपलोड नहीं होते।'
+                : 'FileWalaTool is built around a simple premise: what never leaves your device can never be leaked. All document, PDF, image, and AI operations execute locally in your browser RAM.'}
+            </p>
 
-        <div className="flex items-center gap-2">
-          <span className="text-[11px] font-mono px-2 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-850 text-zinc-600 dark:text-zinc-400">
-            Legal &amp; Privacy Architecture
-          </span>
-        </div>
-      </div>
+            <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={onBackHome}
+                className="inline-flex h-10 items-center gap-2 rounded-[6px] bg-[#171717] px-5 text-sm font-semibold text-[#F5F4F0] transition-colors hover:bg-[#C84B31] cursor-pointer dark:bg-[#F5F4F0] dark:text-[#171717]"
+              >
+                <span>Explore Tools</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </button>
 
-      {/* ========================================================= */}
-      {/* OPEN EDITORIAL HERO */}
-      {/* ========================================================= */}
-      <div className="space-y-4 max-w-4xl">
-        <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md border border-zinc-200 dark:border-zinc-800 text-[11px] font-mono text-zinc-600 dark:text-zinc-400 bg-zinc-100 dark:bg-zinc-900">
-          <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-          <span>Cryptographically Verifiable Local Processing</span>
-        </div>
-
-        <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50 leading-[1.15]">
-          Privacy Policy &amp; Zero-Upload Guarantee
-        </h1>
-
-        <p className="text-sm sm:text-base text-zinc-600 dark:text-zinc-400 leading-relaxed font-normal">
-          {language === 'hi'
-            ? 'FileWala पर आपकी निजता (Privacy) किसी वादे पर नहीं, बल्कि हमारे सॉफ़्टवेयर के आर्किटेक्चर पर आधारित है। आपकी फ़ाइलें, फ़ोटो, हस्ताक्षर और पीडीएफ दस्तावेज़ कभी भी इंटरनेट या किसी रिमोट सर्वर पर अपलोड नहीं होते।'
-            : 'FileWala is engineered around a strict cryptographic premise: what never leaves your device can never be leaked, intercepted, or stolen. All document calculations, compression passes, and image conversions execute locally in your web browser RAM.'}
-        </p>
-
-        <div className="flex flex-wrap items-center gap-3 pt-2 text-xs font-mono text-zinc-500 dark:text-zinc-400">
-          <span>Effective: October 2026</span>
-          <span>•</span>
-          <span>Standard: DPDP Act 2023 (India) &amp; GDPR Harmonized</span>
-          <span>•</span>
-          <span>Scope: FileWalaTool.com</span>
-        </div>
-      </div>
-
-      {/* ========================================================= */}
-      {/* TECHNICAL HIGHLIGHT STRIP (Flat 2D, No Heavy Card Enclosure) */}
-      {/* ========================================================= */}
-      <div className="pt-8 border-t border-zinc-200 dark:border-zinc-800">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          <div className="space-y-2">
-            <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-zinc-950 dark:text-zinc-100">
-              <ServerOff className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-              <span>Zero Document Uploads</span>
+              <a
+                href="https://naizon.in"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-10 items-center gap-1.5 rounded-[6px] border border-[#E2E0D8] bg-[#FAF9F6] px-4 text-sm font-semibold text-[#171717] transition-colors hover:border-[#171717] dark:border-[#2E2E2B] dark:bg-[#1B1B19] dark:text-[#F5F4F0]"
+              >
+                <span>Naizon.in</span>
+                <ArrowUpRight
+                  className="h-4 w-4 text-[#5E5D59]"
+                  aria-hidden="true"
+                />
+              </a>
             </div>
-            <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed">
-              No cloud storage bucket (AWS S3, Google Cloud, Azure) is connected to our file processing pipeline. Files reside solely in local browser memory.
-            </p>
-          </div>
+          </header>
 
-          <div className="space-y-2">
-            <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-zinc-950 dark:text-zinc-100">
-              <Cpu className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-              <span>Client-Side Wasm &amp; Canvas</span>
-            </div>
-            <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed">
-              Calculations are executed natively by your computer’s CPU and GPU via HTML5 2D Canvas, WebAssembly (WASM), and Web Workers.
-            </p>
-          </div>
+          {/* SECTION 1: ZERO-UPLOAD ARCHITECTURE */}
+          <section className="py-14 sm:py-16 border-b border-[#E2E0D8] dark:border-[#2A2A27]">
+            <h2 className="text-center text-3xl sm:text-4xl lg:text-[42px] font-bold tracking-[-0.025em] text-[#171717] dark:text-[#F5F4F0]">
+              Zero-Upload Architecture
+            </h2>
 
-          <div className="space-y-2">
-            <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-zinc-950 dark:text-zinc-100">
-              <Trash2 className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-              <span>Instant Garbage Collection</span>
-            </div>
-            <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed">
-              When you close the browser tab or click &ldquo;Clear&rdquo;, volatile RAM references are immediately dereferenced and purged by the browser engine.
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* ========================================================= */}
-      {/* OPEN EDITORIAL SECTIONS (Numbered Linear Flow) */}
-      {/* ========================================================= */}
-      <div className="pt-8 border-t border-zinc-200 dark:border-zinc-800 space-y-12 max-w-4xl">
-
-        {/* Section 1 */}
-        <section className="space-y-3">
-          <div className="flex items-center gap-2 text-zinc-950 dark:text-zinc-50 font-bold text-base sm:text-lg">
-            <span className="font-mono text-zinc-400 dark:text-zinc-600 text-sm">01.</span>
-            <h2>Absolute Zero-Upload Architecture</h2>
-          </div>
-          <div className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 space-y-3 leading-relaxed">
-            <p>
-              Traditional online converters and photo resizers require candidates to upload their sensitive files (such as UPSC photos, PAN card images, Aadhaar certificates, and handwritten signatures) to a remote backend server. Those files are saved in server temporary folders, processed on a cloud CPU, and sent back as a download link—creating serious privacy vulnerabilities and data leakage risks.
-            </p>
-            <p>
-              <strong>FileWala operates on a fundamentally different paradigm.</strong> We do not operate file upload servers. When you drag and drop a file or pick it from your device, your browser reads the binary stream into local JavaScript memory (<code className="font-mono text-xs px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-850">ArrayBuffer</code> / <code className="font-mono text-xs px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-850">Blob</code>). The image scaling, bi-cubic interpolation, DPI header injection, PDF page manipulation, and format transcoding take place entirely inside your browser sandbox.
-            </p>
-          </div>
-        </section>
-
-        {/* Section 2 */}
-        <section className="space-y-3 border-t border-zinc-200 dark:border-zinc-800 pt-8">
-          <div className="flex items-center gap-2 text-zinc-950 dark:text-zinc-50 font-bold text-base sm:text-lg">
-            <span className="font-mono text-zinc-400 dark:text-zinc-600 text-sm">02.</span>
-            <h2>Verification via Browser DevTools (Network Tab)</h2>
-          </div>
-          <div className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 space-y-3 leading-relaxed">
-            <p>
-              We believe privacy statements should be independently verifiable by anyone without trusting marketing claims. Any student, cyber café owner, or cybersecurity researcher can verify FileWala&apos;s zero-upload architecture using standard browser tools:
-            </p>
-            <ol className="list-decimal pl-5 space-y-2 text-zinc-700 dark:text-zinc-300">
-              <li>Open your web browser Developer Tools by pressing <kbd className="font-mono text-xs px-1.5 py-0.5 rounded border border-zinc-300 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800">F12</kbd> or <kbd className="font-mono text-xs px-1.5 py-0.5 rounded border border-zinc-300 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800">Ctrl + Shift + I</kbd>.</li>
-              <li>Switch to the <strong>Network</strong> tab and filter by <strong>Fetch/XHR</strong>.</li>
-              <li>Select any image or PDF file and perform resizing, compression, cropping, or conversion.</li>
-              <li>Observe the outgoing requests: You will notice <strong>0 outgoing payload bytes</strong> containing your file data. No <code className="font-mono text-xs">POST</code>, <code className="font-mono text-xs">PUT</code>, or multipart upload requests are initiated for your files.</li>
-            </ol>
-            <p>
-              The only network calls made by FileWala are initial HTTP GET requests to fetch static application bundles (HTML, CSS, JavaScript, and compiled WASM decoders) during initial page load. Once loaded, tools work completely offline.
-            </p>
-          </div>
-        </section>
-
-        {/* Section 3 */}
-        <section className="space-y-3 border-t border-zinc-200 dark:border-zinc-800 pt-8">
-          <div className="flex items-center gap-2 text-zinc-950 dark:text-zinc-50 font-bold text-base sm:text-lg">
-            <span className="font-mono text-zinc-400 dark:text-zinc-600 text-sm">03.</span>
-            <h2>Compliance with India&apos;s DPDP Act 2023 &amp; Global Standards</h2>
-          </div>
-          <div className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 space-y-3 leading-relaxed">
-            <p>
-              Under India&apos;s <strong>Digital Personal Data Protection (DPDP) Act, 2023</strong> and international regulations including the European Union <strong>General Data Protection Regulation (GDPR)</strong>, FileWala is designed under the principle of <em>Data Protection by Design and by Default</em>.
-            </p>
-            <p>
-              Because FileWala never receives, collects, or retains your document data on any server, FileWala does not act as a data repository or data fiduciary for your files. Your files remain at all times under your direct, exclusive physical custody on your local computing device.
-            </p>
-          </div>
-        </section>
-
-        {/* Section 4 */}
-        <section className="space-y-3 border-t border-zinc-200 dark:border-zinc-800 pt-8">
-          <div className="flex items-center gap-2 text-zinc-950 dark:text-zinc-50 font-bold text-base sm:text-lg">
-            <span className="font-mono text-zinc-400 dark:text-zinc-600 text-sm">04.</span>
-            <h2>Biometric Safety &amp; Protection of Identity Proofs</h2>
-          </div>
-          <div className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 space-y-3 leading-relaxed">
-            <p>
-              Competitive exam candidates frequently handle sensitive identity materials, including Aadhaar cards, PAN cards, voter identification, marks sheets, caste certificates, and high-resolution biometric facial photos.
-            </p>
-            <p>
-              We enforce strict architectural safeguards:
-            </p>
-            <ul className="list-disc pl-5 space-y-1.5 text-zinc-700 dark:text-zinc-300">
-              <li><strong>Zero OCR Scraping:</strong> Text recognition and document compression run entirely in browser volatile RAM. No candidate name, roll number, or Aadhaar number is extracted or logged.</li>
-              <li><strong>Zero Biometric Facial Ingestion:</strong> Facial crop landmarks and signature boundaries are calculated locally without biometric profiling or facial recognition pipelines.</li>
-              <li><strong>No Artificial Intelligence Training:</strong> User photographs, signatures, and PDFs are never used, saved, or indexed to train or fine-tune AI, machine learning, or computer vision models.</li>
-            </ul>
-          </div>
-        </section>
-
-        {/* Section 5 */}
-        <section className="space-y-3 border-t border-zinc-200 dark:border-zinc-800 pt-8">
-          <div className="flex items-center gap-2 text-zinc-950 dark:text-zinc-50 font-bold text-base sm:text-lg">
-            <span className="font-mono text-zinc-400 dark:text-zinc-600 text-sm">05.</span>
-            <h2>Ephemeral In-Memory Lifecycle &amp; Garbage Collection</h2>
-          </div>
-          <div className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 space-y-3 leading-relaxed">
-            <p>
-              When a document or photo is loaded into FileWala:
-            </p>
-            <ol className="list-decimal pl-5 space-y-1.5 text-zinc-700 dark:text-zinc-300">
-              <li>The file is represented as an ephemeral object URL (<code className="font-mono text-xs">blob:https://www.filewalatool.com/...</code>) in your browser’s volatile RAM.</li>
-              <li>When you switch tools, click the &ldquo;Clear&rdquo; button, or close the browser tab, <code className="font-mono text-xs">URL.revokeObjectURL()</code> is invoked immediately.</li>
-              <li>The browser&apos;s native garbage collector immediately reclaims the RAM allocated for the image or PDF buffers. No traces remain in your browser cache or system temporary files.</li>
-            </ol>
-          </div>
-        </section>
-
-        {/* Section 6 */}
-        <section className="space-y-3 border-t border-zinc-200 dark:border-zinc-800 pt-8">
-          <div className="flex items-center gap-2 text-zinc-950 dark:text-zinc-50 font-bold text-base sm:text-lg">
-            <span className="font-mono text-zinc-400 dark:text-zinc-600 text-sm">06.</span>
-            <h2>Operational Data &amp; Contact Inquiries</h2>
-          </div>
-          <div className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 space-y-3 leading-relaxed">
-            <p>
-              The only non-document data handled by FileWala consists of minimal operational preferences:
-            </p>
-            <ul className="list-disc pl-5 space-y-1.5 text-zinc-700 dark:text-zinc-300">
-              <li><strong>Local Storage Preferences:</strong> Your selected visual theme (Light/Dark mode) and interface language (Hindi/English) are saved strictly inside your own browser&apos;s <code className="font-mono text-xs">localStorage</code>. This data never leaves your device.</li>
-              <li><strong>Contact Form Inquiries (Firebase Firestore):</strong> If you choose to contact us via the Contact Us form, the text fields you voluntarily submit (Name, Email, Subject, Message) are transmitted over encrypted TLS/HTTPS and stored in Google Firebase Firestore (<code className="font-mono text-xs">contact_messages</code>) solely to allow our developer team to respond. Inquiries follow a 30-day retention schedule, after which they are deleted. Form submissions are strictly isolated from all document utilities.</li>
-              <li><strong>Optional Account Authentication:</strong> If you use Firebase Auth to sign in, authentication credentials and tokens are managed directly by Google Firebase Auth according to Google’s industry-standard security protocols.</li>
-            </ul>
-          </div>
-        </section>
-
-        {/* Section 7 */}
-        <section className="space-y-3 border-t border-zinc-200 dark:border-zinc-800 pt-8">
-          <div className="flex items-center gap-2 text-zinc-950 dark:text-zinc-50 font-bold text-base sm:text-lg">
-            <span className="font-mono text-zinc-400 dark:text-zinc-600 text-sm">07.</span>
-            <h2>Content Delivery &amp; Security Infrastructure</h2>
-          </div>
-          <div className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 space-y-3 leading-relaxed">
-            <p>
-              FileWala is served via standard static hosting infrastructure and CDN delivery. The CDN distributes compiled client-side JavaScript, CSS, and web fonts. We do not sell user personal data, and we do not deploy invasive biometric surveillance scripts or unauthorized data brokers.
-            </p>
-          </div>
-        </section>
-
-        {/* Section 8: Google AdSense & Advertising Cookies */}
-        <section className="space-y-3 border-t border-zinc-200 dark:border-zinc-800 pt-8">
-          <div className="flex items-center gap-2 text-zinc-950 dark:text-zinc-50 font-bold text-base sm:text-lg">
-            <span className="font-mono text-zinc-400 dark:text-zinc-600 text-sm">08.</span>
-            <h2>Google AdSense, Advertising Cookies &amp; User Privacy Controls</h2>
-          </div>
-          <div className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 space-y-3 leading-relaxed">
-            <p>
-              To keep our core client-side document utilities 100% free for all students, job applicants, and cyber café operators without charging subscription fees or paywalls, FileWala partners with Google AdSense to serve online advertisements.
-            </p>
-            <p>
-              In accordance with Google&apos;s advertising policies and statutory transparency requirements:
-            </p>
-            <ul className="list-disc pl-5 space-y-1.5 text-zinc-700 dark:text-zinc-300">
-              <li>
-                <strong>Third-Party Vendor Cookies:</strong> Third-party vendors, including Google, use cookies to serve ads based on a user&apos;s prior visits to this website or other websites on the Internet.
-              </li>
-              <li>
-                <strong>DoubleClick &amp; Advertising Cookies:</strong> Google&apos;s use of advertising cookies enables it and its partners to serve personalized ads to users based on their visits to FileWala and/or other sites across the Internet.
-              </li>
-              <li>
-                <strong>Strict Client-Side Document Isolation:</strong> Advertising scripts and third-party cookies execute strictly in standard webpage sandboxes and <em>never</em> have access to your local files, image buffers, PDFs, or handwritten signatures. All document calculations occur exclusively in volatile browser RAM and remain completely air-gapped from advertising partners.
-              </li>
-            </ul>
-
-            <div className="p-4 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-850/50 space-y-2.5">
-              <span className="font-semibold block text-zinc-900 dark:text-zinc-100 text-xs sm:text-sm">
-                How to Opt Out of Personalized Advertising:
-              </span>
-              <p className="text-xs text-zinc-600 dark:text-zinc-400">
-                You have full control over your privacy and advertising preferences. You can opt out of personalized advertising through any of the following official mechanisms:
+            <div className="mx-auto mt-9 max-w-5xl space-y-6 text-lg sm:text-xl leading-[1.8] text-[#5E5D59] dark:text-[#B5B3AC]">
+              <p>
+                Traditional online converters require uploading sensitive files
+                such as UPSC photos, PAN cards, Aadhaar certificates, and
+                handwritten signatures to remote cloud buckets.{' '}
+                <strong className="font-semibold text-[#171717] dark:text-[#F5F4F0]">
+                  FileWalaTool does not operate file upload servers.
+                </strong>
               </p>
-              <ul className="list-disc pl-5 space-y-1.5 text-xs text-zinc-700 dark:text-zinc-300">
-                <li>
-                  <strong>Google Ads Settings:</strong> You can opt out of personalized Google advertising anytime by visiting{' '}
-                  <a
-                    href="https://adssettings.google.com/"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="underline text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 inline-flex items-center gap-0.5"
-                  >
-                    Google Ads Settings
-                    <ExternalLink className="w-3 h-3 ml-0.5" />
-                  </a>.
-                </li>
-                <li>
-                  <strong>AboutAds Consumer Choice:</strong> You can opt out of third-party vendors&apos; use of cookies for personalized advertising by visiting{' '}
-                  <a
-                    href="https://www.aboutads.info/choices/"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="underline text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 inline-flex items-center gap-0.5"
-                  >
-                    AboutAds.info Choice Tool
-                    <ExternalLink className="w-3 h-3 ml-0.5" />
-                  </a>.
-                </li>
-                <li>
-                  <strong>Network Advertising Initiative (NAI):</strong> You can also opt out of participating ad networks via the{' '}
-                  <a
-                    href="https://www.networkadvertising.org/choices/"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="underline text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 inline-flex items-center gap-0.5"
-                  >
-                    NAI Consumer Opt-Out Portal
-                    <ExternalLink className="w-3 h-3 ml-0.5" />
-                  </a>.
-                </li>
-                <li>
-                  <strong>Browser Cookie Controls:</strong> You may also configure your web browser (Google Chrome, Mozilla Firefox, Apple Safari, Microsoft Edge) to reject or delete cookies. Note that blocking all cookies may disable theme or language persistence.
-                </li>
-              </ul>
+              <p>
+                When you select or drop a file, your browser reads the binary
+                stream into local memory (
+                <code className="font-mono text-sm px-1.5 py-0.5 rounded-[4px] border border-[#E2E0D8] bg-[#FAF9F6] text-[#171717] dark:border-[#2E2E2B] dark:bg-[#1B1B19] dark:text-[#F5F4F0]">
+                  ArrayBuffer
+                </code>{' '}
+                /{' '}
+                <code className="font-mono text-sm px-1.5 py-0.5 rounded-[4px] border border-[#E2E0D8] bg-[#FAF9F6] text-[#171717] dark:border-[#2E2E2B] dark:bg-[#1B1B19] dark:text-[#F5F4F0]">
+                  Blob
+                </code>
+                ). Scaling, DPI embedding, PDF assembly, OCR, and ONNX neural
+                inference take place strictly inside your browser sandbox.
+              </p>
+              <p>
+                You can verify this anytime by opening Browser DevTools (
+                <kbd className="font-mono text-sm px-1.5 py-0.5 rounded-[4px] border border-[#E2E0D8] bg-[#FAF9F6] text-[#171717] dark:border-[#2E2E2B] dark:bg-[#1B1B19] dark:text-[#F5F4F0]">
+                  F12
+                </kbd>
+                ) → Network tab and watching for outgoing{' '}
+                <strong className="font-semibold text-[#171717] dark:text-[#F5F4F0]">
+                  Fetch/XHR
+                </strong>{' '}
+                requests—you will observe{' '}
+                <strong className="font-semibold text-[#171717] dark:text-[#F5F4F0]">
+                  0 outgoing payload bytes
+                </strong>{' '}
+                containing your files.
+              </p>
             </div>
-          </div>
-        </section>
+          </section>
 
-        {/* Section 9 */}
-        <section className="space-y-3 border-t border-zinc-200 dark:border-zinc-800 pt-8">
-          <div className="flex items-center gap-2 text-zinc-950 dark:text-zinc-50 font-bold text-base sm:text-lg">
-            <span className="font-mono text-zinc-400 dark:text-zinc-600 text-sm">09.</span>
-            <h2>Privacy Officer &amp; Inquiries</h2>
-          </div>
-          <div className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 space-y-2 leading-relaxed">
-            <p>
-              If you have any questions regarding this Privacy Policy, client-side data handling, or wish to report a security disclosure:
-            </p>
-            <div className="pt-2 font-mono text-xs space-y-1 text-zinc-800 dark:text-zinc-200">
-              <div><strong>Project Lead:</strong> Muhamd Sufiyan (@mdsufidev)</div>
-              <div><strong>Location:</strong> Kushinagar, Uttar Pradesh, India</div>
-              <div>
-                <strong>Official Email:</strong>{' '}
-                <a href="mailto:support@filewalatool.com" className="underline hover:text-zinc-950 dark:hover:text-white">
+          {/* SECTION 2: DPDP ACT 2023 & BIOMETRIC SAFETY */}
+          <section className="py-14 sm:py-16 border-b border-[#E2E0D8] dark:border-[#2A2A27]">
+            <h2 className="text-center text-3xl sm:text-4xl lg:text-[42px] font-bold tracking-[-0.025em] text-[#171717] dark:text-[#F5F4F0]">
+              DPDP Act 2023 &amp; Biometric Safety
+            </h2>
+
+            <div className="mx-auto mt-9 max-w-5xl space-y-6 text-lg sm:text-xl leading-[1.8] text-[#5E5D59] dark:text-[#B5B3AC]">
+              <p>
+                Aligned with India&apos;s{' '}
+                <strong className="font-semibold text-[#171717] dark:text-[#F5F4F0]">
+                  Digital Personal Data Protection (DPDP) Act, 2023
+                </strong>{' '}
+                and GDPR principles of Data Protection by Design, FileWalaTool
+                never collects, stores, or indexes your document data on any
+                server.
+              </p>
+              <p>
+                OCR text recognition, facial crop landmarks, and neural
+                background removal run purely in volatile browser RAM. User
+                photographs, signatures, and PDFs are{' '}
+                <strong className="font-semibold text-[#171717] dark:text-[#F5F4F0]">
+                  never logged or used to train AI models
+                </strong>
+                . Closing the tab or clicking Reset immediately revokes object
+                URLs and releases memory.
+              </p>
+            </div>
+          </section>
+
+          {/* SECTION 3: OPERATIONAL DATA & CONTACT INQUIRIES */}
+          <section className="py-14 sm:py-16 border-b border-[#E2E0D8] dark:border-[#2A2A27]">
+            <h2 className="text-center text-3xl sm:text-4xl lg:text-[42px] font-bold tracking-[-0.025em] text-[#171717] dark:text-[#F5F4F0]">
+              Operational Data &amp; Inquiries
+            </h2>
+
+            <div className="mx-auto mt-9 max-w-5xl space-y-6 text-lg sm:text-xl leading-[1.8] text-[#5E5D59] dark:text-[#B5B3AC]">
+              <p>
+                <strong className="font-semibold text-[#171717] dark:text-[#F5F4F0]">
+                  Local Storage Preferences:
+                </strong>{' '}
+                Interface preferences (such as language or consent state) stay
+                strictly inside your browser&apos;s{' '}
+                <code className="font-mono text-sm px-1.5 py-0.5 rounded-[4px] border border-[#E2E0D8] bg-[#FAF9F6] text-[#171717] dark:border-[#2E2E2B] dark:bg-[#1B1B19] dark:text-[#F5F4F0]">
+                  localStorage
+                </code>{' '}
+                and never leave your device.
+              </p>
+              <p>
+                <strong className="font-semibold text-[#171717] dark:text-[#F5F4F0]">
+                  Contact Form &amp; Optional Auth:
+                </strong>{' '}
+                If you voluntarily submit the Contact Us form, your message is
+                transmitted over HTTPS to Google Firebase Firestore solely so our
+                team can reply (and purged on a 30-day schedule). Optional
+                sign-in is handled directly by Google Firebase Auth. Both are
+                completely isolated from all file-processing tools.
+              </p>
+            </div>
+          </section>
+
+          {/* SECTION 4: GOOGLE ADSENSE & COOKIES */}
+          <section className="py-14 sm:py-16 border-b border-[#E2E0D8] dark:border-[#2A2A27]">
+            <h2 className="text-center text-3xl sm:text-4xl lg:text-[42px] font-bold tracking-[-0.025em] text-[#171717] dark:text-[#F5F4F0]">
+              Advertising &amp; Cookie Controls
+            </h2>
+
+            <div className="mx-auto mt-9 max-w-5xl space-y-6 text-lg sm:text-xl leading-[1.8] text-[#5E5D59] dark:text-[#B5B3AC]">
+              <p>
+                To keep every utility 100% free without paywalls, FileWalaTool
+                partners with Google AdSense. Third-party vendors including
+                Google may use cookies to serve ads based on prior visits to
+                this or other websites. Advertising scripts run strictly in
+                standard page sandboxes and{' '}
+                <strong className="font-semibold text-[#171717] dark:text-[#F5F4F0]">
+                  never access your local files, canvases, or PDF buffers
+                </strong>
+                .
+              </p>
+              <p>
+                You can opt out of personalized advertising anytime via{' '}
+                <a
+                  href="https://adssettings.google.com/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold text-[#C84B31] underline underline-offset-4 hover:text-[#171717] dark:hover:text-[#F5F4F0]"
+                >
+                  Google Ads Settings
+                </a>
+                ,{' '}
+                <a
+                  href="https://www.aboutads.info/choices/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold text-[#C84B31] underline underline-offset-4 hover:text-[#171717] dark:hover:text-[#F5F4F0]"
+                >
+                  AboutAds.info
+                </a>
+                ,{' '}
+                <a
+                  href="https://www.networkadvertising.org/choices/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold text-[#C84B31] underline underline-offset-4 hover:text-[#171717] dark:hover:text-[#F5F4F0]"
+                >
+                  NAI Opt-Out
+                </a>
+                , or your browser&apos;s built-in cookie controls.
+              </p>
+            </div>
+          </section>
+
+          {/* SECTION 5: PRIVACY INQUIRIES */}
+          <section className="pt-14 sm:pt-16">
+            <h2 className="text-center text-3xl sm:text-4xl lg:text-[42px] font-bold tracking-[-0.025em] text-[#171717] dark:text-[#F5F4F0]">
+              Privacy Inquiries
+            </h2>
+
+            <div className="mx-auto mt-9 max-w-5xl text-center text-lg sm:text-xl leading-[1.8] text-[#5E5D59] dark:text-[#B5B3AC]">
+              <p>
+                Questions or security disclosures can be sent directly to{' '}
+                <strong className="font-semibold text-[#171717] dark:text-[#F5F4F0]">
+                  Muhammad Sufiyan (@mdsufidev)
+                </strong>{' '}
+                at{' '}
+                <a
+                  href="mailto:support@filewalatool.com"
+                  className="font-semibold text-[#C84B31] underline underline-offset-4 hover:text-[#171717] dark:hover:text-[#F5F4F0]"
+                >
                   support@filewalatool.com
                 </a>
+                .
+              </p>
+            </div>
+
+            <div className="mx-auto mt-10 max-w-5xl flex flex-wrap items-center justify-between gap-4 border-t border-[#E2E0D8] pt-6 text-sm text-[#5E5D59] dark:border-[#2A2A27] dark:text-[#9D9B95]">
+              <span>
+                © 2024–{new Date().getFullYear()} FileWalaTool · Naizon.in ·
+                Kushinagar, UP
+              </span>
+
+              <div className="flex flex-wrap items-center gap-5">
+                <button
+                  type="button"
+                  onClick={() => onNavigate?.('terms')}
+                  className="hover:text-[#171717] dark:hover:text-[#F5F4F0] cursor-pointer"
+                >
+                  Terms
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate?.('disclaimer')}
+                  className="hover:text-[#171717] dark:hover:text-[#F5F4F0] cursor-pointer"
+                >
+                  Disclaimer
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate?.('about')}
+                  className="hover:text-[#171717] dark:hover:text-[#F5F4F0] cursor-pointer"
+                >
+                  About
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate?.('contact')}
+                  className="hover:text-[#171717] dark:hover:text-[#F5F4F0] cursor-pointer"
+                >
+                  Contact
+                </button>
               </div>
             </div>
-          </div>
-        </section>
-
+          </section>
+        </article>
       </div>
-
-      {/* ========================================================= */}
-      {/* BOTTOM CROSS-NAVIGATION LINKS */}
-      {/* ========================================================= */}
-      <div className="pt-8 border-t border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-4 text-xs text-zinc-500 dark:text-zinc-400 font-mono">
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            onClick={() => onNavigate?.('terms')}
-            className="hover:text-zinc-900 dark:hover:text-zinc-100 hover:underline cursor-pointer"
-          >
-            Terms &amp; Conditions
-          </button>
-          <span>•</span>
-          <button
-            type="button"
-            onClick={() => onNavigate?.('disclaimer')}
-            className="hover:text-zinc-900 dark:hover:text-zinc-100 hover:underline cursor-pointer"
-          >
-            Compliance Disclaimer
-          </button>
-          <span>•</span>
-          <button
-            type="button"
-            onClick={() => onNavigate?.('about')}
-            className="hover:text-zinc-900 dark:hover:text-zinc-100 hover:underline cursor-pointer"
-          >
-            About FileWala
-          </button>
-          <span>•</span>
-          <button
-            type="button"
-            onClick={() => onNavigate?.('contact')}
-            className="hover:text-zinc-900 dark:hover:text-zinc-100 hover:underline cursor-pointer"
-          >
-            Contact Support
-          </button>
-        </div>
-
-        <div>
-          <span>© {new Date().getFullYear()} FileWalaTool • Kushinagar, UP</span>
-        </div>
-      </div>
-
-    </div>
+    </main>
   );
 };

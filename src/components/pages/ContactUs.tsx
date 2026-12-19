@@ -2,23 +2,15 @@
 
 import React, { useState } from 'react';
 import {
-  Mail,
-  Send,
-  MapPin,
+  Check,
   CheckCircle2,
   Copy,
-  Check,
-  MessageSquare,
-  Clock,
-  ArrowLeft,
-  Linkedin,
-  Instagram,
   Github,
+  Instagram,
+  Linkedin,
   Loader2,
-  ShieldCheck,
-  HelpCircle,
-  FileText,
-  Sparkles,
+  MapPin,
+  Send,
 } from 'lucide-react';
 import { saveContactMessage } from '../../core/firebase';
 import { useLanguage } from '../../core/languageContext';
@@ -26,20 +18,36 @@ import { RedditIcon } from '../ui/RedditIcon';
 
 interface ContactUsProps {
   onBackHome: () => void;
-  onNavigate?: (page: 'about' | 'disclaimer' | 'terms' | 'contact' | 'privacy') => void;
-  onNotify?: (title: string, desc?: string, type?: 'success' | 'error' | 'info') => void;
+  onNavigate?: (
+    page: 'about' | 'disclaimer' | 'terms' | 'contact' | 'privacy'
+  ) => void;
+  onNotify?: (
+    title: string,
+    desc?: string,
+    type?: 'success' | 'error' | 'info'
+  ) => void;
 }
 
+const INQUIRY_CATEGORIES = [
+  { id: 'general', label: 'General' },
+  { id: 'portal_spec', label: 'Portal Spec' },
+  { id: 'bug', label: 'Bug Report' },
+  { id: 'feature', label: 'Feature Idea' },
+] as const;
+
 export const ContactUs: React.FC<ContactUsProps> = ({
-  onBackHome,
   onNavigate,
   onNotify,
 }) => {
   const { language } = useLanguage();
+  const isHi = language === 'hi';
+
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [subject, setSubject] = useState('');
-  const [category, setCategory] = useState<'bug' | 'portal_spec' | 'feature' | 'general'>('general');
+  const [category, setCategory] = useState<
+    'bug' | 'portal_spec' | 'feature' | 'general'
+  >('general');
   const [message, setMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
@@ -47,17 +55,25 @@ export const ContactUs: React.FC<ContactUsProps> = ({
 
   const supportEmail = 'support@filewalatool.com';
 
-  const handleCopyEmail = () => {
-    navigator.clipboard.writeText(supportEmail);
-    setIsCopied(true);
-    onNotify?.('Email Copied', `${supportEmail} copied to clipboard!`, 'info');
-    setTimeout(() => setIsCopied(false), 2500);
+  const handleCopyEmail = async () => {
+    try {
+      await navigator.clipboard.writeText(supportEmail);
+      setIsCopied(true);
+      onNotify?.('Email Copied', `${supportEmail} copied to clipboard!`, 'info');
+      setTimeout(() => setIsCopied(false), 2500);
+    } catch {
+      window.location.href = `mailto:${supportEmail}`;
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !email.trim() || !message.trim()) {
-      onNotify?.('Incomplete Form', 'Please fill in your name, email, and message.', 'error');
+      onNotify?.(
+        'Incomplete Form',
+        'Please fill in your name, email, and message.',
+        'error'
+      );
       return;
     }
 
@@ -80,7 +96,7 @@ export const ContactUs: React.FC<ContactUsProps> = ({
         'Thank you! Your inquiry has been received. We will respond within 24 to 48 hours.',
         'success'
       );
-    } catch (err: any) {
+    } catch (err) {
       console.error('Contact submit error:', err);
       onNotify?.(
         'Submission Note',
@@ -94,430 +110,325 @@ export const ContactUs: React.FC<ContactUsProps> = ({
   };
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16 space-y-14 select-none animate-in fade-in duration-150">
-      {/* Top Navigation & Breadcrumb */}
-      <div className="flex items-center justify-between gap-3 border-b border-zinc-200 dark:border-zinc-800 pb-4">
-        <button
-          type="button"
-          onClick={onBackHome}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:border-zinc-400 dark:hover:border-zinc-600 transition-colors duration-150 cursor-pointer"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>{language === 'hi' ? 'होम पर वापस जाएं' : 'Back to Home'}</span>
-        </button>
+    <main className="w-full bg-[#F5F4F0] text-[#171717] dark:bg-[#161615] dark:text-[#F5F4F0]">
+      <div className="mx-auto w-[90%] max-w-6xl py-12 sm:py-16">
+        {/* HEADER */}
+        <header className="pb-12 text-center border-b border-[#E2E0D8] dark:border-[#2A2A27]">
+          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-[-0.025em] text-[#171717] dark:text-[#F5F4F0]">
+            Contact Us
+          </h1>
+          <p className="mx-auto mt-4 max-w-3xl text-lg sm:text-xl leading-[1.75] text-[#5E5D59] dark:text-[#9D9B95]">
+            {isHi
+              ? 'सरकारी पोर्टल के नियमों में बदलाव, किसी टूल में समस्या, या नए फीचर के सुझाव के लिए सीधे टीम से संपर्क करें।'
+              : 'Spotted a government portal spec change, found a bug in a tool, or want to suggest a utility? Reach out directly.'}
+          </p>
+        </header>
 
-        <div className="flex items-center gap-2">
-          <span className="text-[11px] font-mono px-2 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-850 text-zinc-600 dark:text-zinc-400">
-            Contact &amp; Support
-          </span>
-        </div>
-      </div>
-
-      {/* ========================================================= */}
-      {/* OPEN EDITORIAL HERO */}
-      {/* ========================================================= */}
-      <div className="space-y-4 max-w-3xl">
-        <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md border border-zinc-200 dark:border-zinc-800 text-[11px] font-mono text-zinc-600 dark:text-zinc-400 bg-zinc-100 dark:bg-zinc-900">
-          <MessageSquare className="w-3.5 h-3.5 text-zinc-500" />
-          <span>Direct Developer &amp; User Support</span>
-        </div>
-
-        <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50 leading-[1.15]">
-          Get in Touch with Us
-        </h1>
-
-        <p className="text-sm sm:text-base text-zinc-600 dark:text-zinc-400 leading-relaxed font-normal">
-          {language === 'hi'
-            ? 'क्या किसी सरकारी पोर्टल के नियमों में बदलाव हुआ है? क्या किसी टूल में कोई समस्या आ रही है? या फिर आप नया फीचर सुझाव देना चाहते हैं? नीचे दिए गए फॉर्म या डायरेक्ट ईमेल के ज़रिए सीधे डेवलपर से संपर्क करें।'
-            : 'Encountered an issue with a browser tool, spotted a change in government exam photo dimensions, or have ideas for a new utility? Reach out directly to the developer team.'}
-        </p>
-      </div>
-
-      {/* ========================================================= */}
-      {/* 2-COLUMN OPEN EDITORIAL LAYOUT (No Nested Heavy Boxes) */}
-      {/* ========================================================= */}
-      <div className="pt-8 border-t border-zinc-200 dark:border-zinc-800">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
-          
-          {/* Left Column: Direct Info, Channels, SLA, and Profile (5 Cols) */}
-          <div className="lg:col-span-5 space-y-10">
-            
-            {/* Channel 1: Official Email */}
-            <div className="space-y-3">
-              <div className="text-xs font-mono uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                Direct Communication Channel
-              </div>
+        {/* 2-COLUMN EDITORIAL CORE */}
+        <section className="py-12 sm:py-14">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+            {/* LEFT COLUMN: Direct Info & Channels */}
+            <div className="lg:col-span-5 space-y-8">
               <div>
+                <p className="font-mono text-[11px] uppercase tracking-wider text-[#5E5D59]">
+                  Direct Email
+                </p>
                 <a
                   href={`mailto:${supportEmail}`}
-                  className="text-base sm:text-lg font-mono font-semibold text-zinc-950 dark:text-zinc-100 hover:underline inline-block"
+                  className="mt-1.5 block font-mono text-lg sm:text-xl font-semibold text-[#171717] hover:text-[#C84B31] transition-colors dark:text-[#F5F4F0]"
                 >
                   {supportEmail}
                 </a>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
-                  Primary mailbox monitored directly by the developer for technical and general queries.
+                <p className="mt-2 text-sm leading-relaxed text-[#5E5D59] dark:text-[#9D9B95]">
+                  Monitored directly for bug reports, exam-form spec updates,
+                  and general support. Typical reply within 24–48 hours.
                 </p>
-              </div>
 
-              <div className="flex items-center gap-2 pt-1">
                 <button
                   type="button"
                   onClick={handleCopyEmail}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-200 transition-colors cursor-pointer"
+                  className="mt-3 inline-flex h-8 items-center gap-1.5 rounded-[6px] border border-[#E2E0D8] bg-[#FFFFFF] px-3 text-xs font-medium text-[#171717] transition-colors hover:border-[#171717] cursor-pointer dark:border-[#2E2E2B] dark:bg-[#1B1B19] dark:text-[#F5F4F0]"
                 >
                   {isCopied ? (
                     <>
-                      <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                      <span className="text-emerald-700 dark:text-emerald-300">Address Copied</span>
+                      <Check
+                        className="h-3.5 w-3.5 text-[#C84B31]"
+                        aria-hidden="true"
+                      />
+                      <span className="text-[#C84B31]">Copied</span>
                     </>
                   ) : (
                     <>
-                      <Copy className="w-3.5 h-3.5 text-zinc-500" />
-                      <span>Copy Email Address</span>
+                      <Copy className="h-3.5 w-3.5 text-[#5E5D59]" aria-hidden="true" />
+                      <span>Copy Email</span>
                     </>
                   )}
                 </button>
-                <a
-                  href={`mailto:${supportEmail}`}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-850 hover:bg-zinc-200 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-200 transition-colors"
-                >
-                  <Mail className="w-3.5 h-3.5 text-zinc-500" />
-                  <span>Open Mail Client</span>
-                </a>
               </div>
-            </div>
 
-            {/* SLA Strip */}
-            <div className="space-y-2 border-t border-zinc-200 dark:border-zinc-800 pt-6">
-              <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                <Clock className="w-3.5 h-3.5 text-zinc-400" />
-                <span>Response Time &amp; Turnaround</span>
-              </div>
-              <p className="text-xs sm:text-sm text-zinc-700 dark:text-zinc-300 leading-relaxed">
-                Standard turnaround is within <strong>24 to 48 hours</strong> (Monday through Saturday, IST). Critical bug reports affecting exam submission deadlines receive priority review.
-              </p>
-            </div>
-
-            {/* Developer Identity & Location */}
-            <div className="space-y-3 border-t border-zinc-200 dark:border-zinc-800 pt-6">
-              <div className="text-xs font-mono uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                Developer &amp; Location
-              </div>
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full border border-zinc-200 dark:border-zinc-800 overflow-hidden bg-zinc-100 dark:bg-zinc-800 shrink-0">
-                  <img
-                    src="/founder-muhammad-sufiyan.webp"
-                    alt="Muhamd Sufiyan"
-                    className="w-full h-full object-cover"
-                    onError={(e) => {
-                      e.currentTarget.style.display = 'none';
-                    }}
-                  />
-                </div>
+              <div className="border-t border-[#E2E0D8] pt-6 space-y-3 dark:border-[#2A2A27]">
+                <p className="font-mono text-[11px] uppercase tracking-wider text-[#5E5D59]">
+                  Maintainer
+                </p>
                 <div>
-                  <div className="text-xs sm:text-sm font-semibold text-zinc-950 dark:text-zinc-50">
-                    Muhamd Sufiyan
+                  <div className="text-base font-semibold text-[#171717] dark:text-[#F5F4F0]">
+                    Muhammad Sufiyan
                   </div>
-                  <div className="text-[11px] text-zinc-600 dark:text-zinc-300 flex items-center gap-1 mt-0.5 flex-wrap">
-                    <span>Founder &amp; CEO of</span>
-                    <a
-                      href="https://naizon.in"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 font-semibold text-zinc-950 dark:text-white hover:text-red-600 transition-colors no-underline"
-                    >
-                      <img
-                        src="/naizon-logo.png"
-                        alt="Naizon.in"
-                        width={14}
-                        height={14}
-                        draggable={false}
-                        className="w-3.5 h-3.5 rounded-full object-cover shrink-0"
-                      />
-                      <span>Naizon.in</span>
-                    </a>
-                  </div>
-                  <div className="flex items-center gap-1 text-xs text-zinc-500 dark:text-zinc-400 font-mono mt-0.5">
-                    <MapPin className="w-3 h-3 text-zinc-400" />
-                    <span>Kushinagar, Uttar Pradesh, India</span>
+                  <div className="font-mono text-xs text-[#5E5D59] dark:text-[#9D9B95]">
+                    @mdsufidev · Founder &amp; CEO, Naizon.in
                   </div>
                 </div>
-              </div>
-
-              {/* Direct Socials */}
-              <div className="flex items-center gap-2 pt-2">
-                <a
-                  href="https://linkedin.com/in/mdsufidev"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs text-zinc-700 dark:text-zinc-300 hover:border-zinc-400 transition-colors"
-                  aria-label="LinkedIn Profile"
-                >
-                  <Linkedin className="w-3.5 h-3.5" />
-                  <span>LinkedIn</span>
-                </a>
-                <a
-                  href="https://github.com/mdsufidev"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs text-zinc-700 dark:text-zinc-300 hover:border-zinc-400 transition-colors"
-                  aria-label="GitHub Profile"
-                >
-                  <Github className="w-3.5 h-3.5" />
-                  <span>GitHub</span>
-                </a>
-                <a
-                  href="https://instagram.com/mdsufidev"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs text-zinc-700 dark:text-zinc-300 hover:border-zinc-400 transition-colors"
-                  aria-label="Instagram Profile"
-                >
-                  <Instagram className="w-3.5 h-3.5" />
-                  <span>Instagram</span>
-                </a>
-                <a
-                  href="https://www.reddit.com/r/filewalatool/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs text-orange-600 dark:text-orange-400 hover:border-orange-500/60 transition-colors"
-                  aria-label="Reddit Community"
-                >
-                  <RedditIcon className="w-3.5 h-3.5 text-orange-500" />
-                  <span>Reddit</span>
-                </a>
-              </div>
-            </div>
-
-            {/* Types of Inquiries */}
-            <div className="space-y-3 border-t border-zinc-200 dark:border-zinc-800 pt-6">
-              <div className="text-xs font-mono uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                Common Inquiry Types
-              </div>
-              <ul className="text-xs text-zinc-600 dark:text-zinc-400 space-y-2">
-                <li className="flex items-start gap-2">
-                  <span className="font-mono text-zinc-400">•</span>
-                  <span><strong>Portal Rule Changes:</strong> Notify us if UPSC, SSC, NSDL, or Passport Seva introduces new dimension, KB, or DPI requirements.</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <span className="font-mono text-zinc-400">•</span>
-                  <span><strong>Technical Bug Reports:</strong> Browser-specific canvas issues, WASM decoding failures, or PDF rendering glitches.</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <span className="font-mono text-zinc-400">•</span>
-                  <span><strong>New Utility Suggestions:</strong> State PSC resizers, bank exam form presets, or additional offline file formats.</span>
-                </li>
-              </ul>
-            </div>
-
-          </div>
-
-          {/* Right Column: Clean 2D Form (No card enclosure) (7 Cols) */}
-          <div className="lg:col-span-7 space-y-6">
-            
-            <div className="border-b border-zinc-200 dark:border-zinc-800 pb-3">
-              <h2 className="text-lg font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
-                Send a Message
-              </h2>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-                Fill in the details below. Messages are saved securely and delivered directly to our support inbox.
-              </p>
-            </div>
-
-            {isSubmitted ? (
-              <div className="py-12 text-center space-y-4 border border-zinc-200 dark:border-zinc-800 rounded-md bg-zinc-50/50 dark:bg-zinc-900/50 p-6">
-                <div className="w-12 h-12 rounded-full border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 mx-auto flex items-center justify-center">
-                  <CheckCircle2 className="w-6 h-6" />
-                </div>
-                <div className="space-y-1">
-                  <h3 className="text-base font-bold text-zinc-950 dark:text-zinc-50">
-                    Message Received Successfully!
-                  </h3>
-                  <p className="text-xs text-zinc-600 dark:text-zinc-400 max-w-md mx-auto leading-relaxed">
-                    Thank you, <strong>{name}</strong>. Your message has been logged. We will review your inquiry and follow up at <strong>{email}</strong> within 24 to 48 hours.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsSubmitted(false);
-                    setMessage('');
-                    setSubject('');
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md text-xs font-medium border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200 hover:bg-zinc-50 transition-colors cursor-pointer"
-                >
-                  <ArrowLeft className="w-3.5 h-3.5" />
-                  <span>Send Another Inquiry</span>
-                </button>
-              </div>
-            ) : (
-              <form onSubmit={handleSubmit} className="space-y-5">
-                
-                {/* Category Selector */}
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-mono uppercase tracking-wider text-zinc-700 dark:text-zinc-300">
-                    Inquiry Topic
-                  </label>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    {[
-                      { id: 'general', label: 'General' },
-                      { id: 'portal_spec', label: 'Govt Portal Rule' },
-                      { id: 'bug', label: 'Bug Report' },
-                      { id: 'feature', label: 'Feature Request' },
-                    ].map((tab) => (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        onClick={() => setCategory(tab.id as any)}
-                        className={`px-2.5 py-1.5 rounded-md text-xs font-medium border transition-colors cursor-pointer text-center ${
-                          category === tab.id
-                            ? 'border-zinc-900 dark:border-zinc-100 bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900'
-                            : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:border-zinc-400'
-                        }`}
-                      >
-                        {tab.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Name & Email Row */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-1">
-                    <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                      Your Name <span className="text-rose-500">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      placeholder="e.g. Rahul Sharma"
-                      className="w-full px-3 py-2 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs sm:text-sm text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 focus:border-zinc-900 dark:focus:border-zinc-100 focus:outline-none transition-colors"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                      Email Address <span className="text-rose-500">*</span>
-                    </label>
-                    <input
-                      type="email"
-                      required
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="rahul@example.com"
-                      className="w-full px-3 py-2 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs sm:text-sm text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 focus:border-zinc-900 dark:focus:border-zinc-100 focus:outline-none transition-colors"
-                    />
-                  </div>
-                </div>
-
-                {/* Subject */}
-                <div className="space-y-1">
-                  <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                    Subject Line
-                  </label>
-                  <input
-                    type="text"
-                    value={subject}
-                    onChange={(e) => setSubject(e.target.value)}
-                    placeholder="Brief summary of your question or suggestion..."
-                    className="w-full px-3 py-2 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs sm:text-sm text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 focus:border-zinc-900 dark:focus:border-zinc-100 focus:outline-none transition-colors"
+                <div className="flex items-center gap-1.5 text-xs text-[#5E5D59] dark:text-[#9D9B95]">
+                  <MapPin
+                    className="h-3.5 w-3.5 text-[#C84B31]"
+                    aria-hidden="true"
                   />
+                  <span>Kushinagar, Uttar Pradesh, India</span>
                 </div>
 
-                {/* Message */}
-                <div className="space-y-1">
-                  <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                    Message Details <span className="text-rose-500">*</span>
-                  </label>
-                  <textarea
-                    required
-                    rows={5}
-                    value={message}
-                    onChange={(e) => setMessage(e.target.value)}
-                    placeholder="Please include device details, browser type, and specific exam portal name if reporting an issue..."
-                    className="w-full px-3 py-2.5 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs sm:text-sm text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 focus:border-zinc-900 dark:focus:border-zinc-100 focus:outline-none transition-colors resize-y"
-                  />
-                </div>
-
-                {/* Data Privacy Notice */}
-                <div className="text-[11px] text-zinc-500 dark:text-zinc-400 font-mono leading-relaxed border-t border-zinc-100 dark:border-zinc-850 pt-3">
-                  Privacy Notice: Contact form submissions are transmitted securely over TLS to Google Firebase Firestore exclusively to allow our support team to respond. Your uploaded documents, photos, and PDFs are 100% processed client-side and never touch Firebase.
-                </div>
-
-                {/* Submit Button */}
-                <div className="pt-2">
-                  <button
-                    type="submit"
-                    disabled={isSubmitting}
-                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md text-xs font-medium text-white dark:text-zinc-900 bg-zinc-900 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-zinc-200 disabled:opacity-50 cursor-pointer transition-colors"
+                <div className="pt-2 flex items-center gap-2">
+                  <a
+                    href="https://github.com/mdsufidev"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="GitHub"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-[6px] border border-[#E2E0D8] bg-[#FFFFFF] text-[#5E5D59] hover:border-[#171717] hover:text-[#171717] dark:border-[#2E2E2B] dark:bg-[#1B1B19] dark:hover:text-[#F5F4F0]"
                   >
-                    {isSubmitting ? (
-                      <>
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        <span>Sending Message...</span>
-                      </>
-                    ) : (
-                      <>
-                        <Send className="w-3.5 h-3.5" />
-                        <span>Submit Inquiry</span>
-                      </>
-                    )}
-                  </button>
+                    <Github className="h-3.5 w-3.5" aria-hidden="true" />
+                  </a>
+                  <a
+                    href="https://linkedin.com/in/mdsufidev"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="LinkedIn"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-[6px] border border-[#E2E0D8] bg-[#FFFFFF] text-[#5E5D59] hover:border-[#171717] hover:text-[#171717] dark:border-[#2E2E2B] dark:bg-[#1B1B19] dark:hover:text-[#F5F4F0]"
+                  >
+                    <Linkedin className="h-3.5 w-3.5" aria-hidden="true" />
+                  </a>
+                  <a
+                    href="https://instagram.com/mdsufidev"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Instagram"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-[6px] border border-[#E2E0D8] bg-[#FFFFFF] text-[#5E5D59] hover:border-[#171717] hover:text-[#171717] dark:border-[#2E2E2B] dark:bg-[#1B1B19] dark:hover:text-[#F5F4F0]"
+                  >
+                    <Instagram className="h-3.5 w-3.5" aria-hidden="true" />
+                  </a>
+                  <a
+                    href="https://www.reddit.com/r/filewalatool/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Reddit Community"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-[6px] border border-[#E2E0D8] bg-[#FFFFFF] text-[#5E5D59] hover:border-[#C84B31] hover:text-[#C84B31] dark:border-[#2E2E2B] dark:bg-[#1B1B19]"
+                  >
+                    <RedditIcon className="h-3.5 w-3.5" />
+                  </a>
                 </div>
+              </div>
 
-              </form>
-            )}
+              <div className="border-t border-[#E2E0D8] pt-6 text-xs leading-relaxed text-[#5E5D59] dark:border-[#2A2A27] dark:text-[#9D9B95]">
+                Contact inquiries are stored solely to reply to your message and
+                are completely isolated from all client-side file tools.
+              </div>
+            </div>
 
+            {/* RIGHT COLUMN: Clean Editorial Form */}
+            <div className="lg:col-span-7">
+              <div className="rounded-[6px] border border-[#E2E0D8] bg-[#FAF9F6] p-6 sm:p-8 dark:border-[#2A2A27] dark:bg-[#1B1B19]">
+                {isSubmitted ? (
+                  <div className="py-10 text-center space-y-4">
+                    <CheckCircle2
+                      className="mx-auto h-10 w-10 text-[#C84B31]"
+                      aria-hidden="true"
+                    />
+                    <h2 className="text-xl font-bold text-[#171717] dark:text-[#F5F4F0]">
+                      Message Received
+                    </h2>
+                    <p className="mx-auto max-w-md text-sm text-[#5E5D59] dark:text-[#9D9B95]">
+                      Thank you for writing in. We&apos;ll reply to{' '}
+                      <span className="font-mono text-[#171717] dark:text-[#F5F4F0]">
+                        {email}
+                      </span>{' '}
+                      within 24–48 hours.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsSubmitted(false);
+                        setSubject('');
+                        setMessage('');
+                      }}
+                      className="mt-2 inline-flex h-9 items-center rounded-[6px] border border-[#E2E0D8] bg-[#FFFFFF] px-4 text-xs font-semibold text-[#171717] hover:border-[#171717] cursor-pointer dark:border-[#2E2E2B] dark:bg-[#161615] dark:text-[#F5F4F0]"
+                    >
+                      Send Another Message
+                    </button>
+                  </div>
+                ) : (
+                  <form onSubmit={handleSubmit} className="space-y-5">
+                    <div>
+                      <span className="block font-mono text-[11px] uppercase tracking-wider text-[#5E5D59] mb-2">
+                        Topic
+                      </span>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        {INQUIRY_CATEGORIES.map((cat) => (
+                          <button
+                            key={cat.id}
+                            type="button"
+                            onClick={() => setCategory(cat.id)}
+                            className={`rounded-[6px] py-2 px-2.5 text-xs font-semibold transition-colors cursor-pointer ${
+                              category === cat.id
+                                ? 'bg-[#171717] text-[#F5F4F0] dark:bg-[#F5F4F0] dark:text-[#171717]'
+                                : 'border border-[#E2E0D8] bg-[#FFFFFF] text-[#5E5D59] hover:border-[#171717] hover:text-[#171717] dark:border-[#2E2E2B] dark:bg-[#161615] dark:text-[#9D9B95]'
+                            }`}
+                          >
+                            {cat.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label
+                          htmlFor="contact-name"
+                          className="block text-xs font-semibold text-[#171717] dark:text-[#F5F4F0] mb-1.5"
+                        >
+                          Your Name
+                        </label>
+                        <input
+                          id="contact-name"
+                          type="text"
+                          required
+                          value={name}
+                          onChange={(e) => setName(e.target.value)}
+                          placeholder="e.g. Aarav Sharma"
+                          className="w-full h-10 rounded-[6px] border border-[#E2E0D8] bg-[#FFFFFF] px-3 text-sm text-[#171717] placeholder-[#9D9B95] focus:border-[#171717] focus:outline-none dark:border-[#2E2E2B] dark:bg-[#161615] dark:text-[#F5F4F0]"
+                        />
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="contact-email"
+                          className="block text-xs font-semibold text-[#171717] dark:text-[#F5F4F0] mb-1.5"
+                        >
+                          Email Address
+                        </label>
+                        <input
+                          id="contact-email"
+                          type="email"
+                          required
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          placeholder="you@example.com"
+                          className="w-full h-10 rounded-[6px] border border-[#E2E0D8] bg-[#FFFFFF] px-3 text-sm text-[#171717] placeholder-[#9D9B95] focus:border-[#171717] focus:outline-none dark:border-[#2E2E2B] dark:bg-[#161615] dark:text-[#F5F4F0]"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="contact-subject"
+                        className="block text-xs font-semibold text-[#171717] dark:text-[#F5F4F0] mb-1.5"
+                      >
+                        Subject{' '}
+                        <span className="font-normal text-[#5E5D59]">
+                          (Optional)
+                        </span>
+                      </label>
+                      <input
+                        id="contact-subject"
+                        type="text"
+                        value={subject}
+                        onChange={(e) => setSubject(e.target.value)}
+                        placeholder="e.g. SSC CGL 2026 photo size update"
+                        className="w-full h-10 rounded-[6px] border border-[#E2E0D8] bg-[#FFFFFF] px-3 text-sm text-[#171717] placeholder-[#9D9B95] focus:border-[#171717] focus:outline-none dark:border-[#2E2E2B] dark:bg-[#161615] dark:text-[#F5F4F0]"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="contact-message"
+                        className="block text-xs font-semibold text-[#171717] dark:text-[#F5F4F0] mb-1.5"
+                      >
+                        Message
+                      </label>
+                      <textarea
+                        id="contact-message"
+                        rows={5}
+                        required
+                        value={message}
+                        onChange={(e) => setMessage(e.target.value)}
+                        placeholder="Share details, browser name, or portal circular reference..."
+                        className="w-full rounded-[6px] border border-[#E2E0D8] bg-[#FFFFFF] p-3 text-sm text-[#171717] placeholder-[#9D9B95] focus:border-[#171717] focus:outline-none dark:border-[#2E2E2B] dark:bg-[#161615] dark:text-[#F5F4F0]"
+                      />
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={isSubmitting}
+                      className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-[6px] bg-[#C84B31] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#b03e26] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                    >
+                      {isSubmitting ? (
+                        <>
+                          <Loader2
+                            className="h-4 w-4 animate-spin"
+                            aria-hidden="true"
+                          />
+                          <span>Sending...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Send className="h-4 w-4" aria-hidden="true" />
+                          <span>Send Message</span>
+                        </>
+                      )}
+                    </button>
+                  </form>
+                )}
+              </div>
+            </div>
           </div>
+        </section>
 
+        {/* BOTTOM CROSS-NAVIGATION */}
+        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#E2E0D8] pt-6 text-sm text-[#5E5D59] dark:border-[#2A2A27] dark:text-[#9D9B95]">
+          <span>
+            © 2024–{new Date().getFullYear()} FileWalaTool · Naizon.in ·
+            Kushinagar, UP
+          </span>
+
+          <div className="flex flex-wrap items-center gap-5">
+            <button
+              type="button"
+              onClick={() => onNavigate?.('privacy')}
+              className="hover:text-[#171717] dark:hover:text-[#F5F4F0] cursor-pointer"
+            >
+              Privacy
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate?.('terms')}
+              className="hover:text-[#171717] dark:hover:text-[#F5F4F0] cursor-pointer"
+            >
+              Terms
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate?.('disclaimer')}
+              className="hover:text-[#171717] dark:hover:text-[#F5F4F0] cursor-pointer"
+            >
+              Disclaimer
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate?.('about')}
+              className="hover:text-[#171717] dark:hover:text-[#F5F4F0] cursor-pointer"
+            >
+              About
+            </button>
+          </div>
         </div>
       </div>
-
-      {/* ========================================================= */}
-      {/* BOTTOM CROSS-NAVIGATION LINKS */}
-      {/* ========================================================= */}
-      <div className="pt-8 border-t border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-4 text-xs text-zinc-500 dark:text-zinc-400 font-mono">
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            onClick={() => onNavigate?.('privacy')}
-            className="hover:text-zinc-900 dark:hover:text-zinc-100 hover:underline cursor-pointer"
-          >
-            Privacy Policy
-          </button>
-          <span>•</span>
-          <button
-            type="button"
-            onClick={() => onNavigate?.('terms')}
-            className="hover:text-zinc-900 dark:hover:text-zinc-100 hover:underline cursor-pointer"
-          >
-            Terms &amp; Conditions
-          </button>
-          <span>•</span>
-          <button
-            type="button"
-            onClick={() => onNavigate?.('disclaimer')}
-            className="hover:text-zinc-900 dark:hover:text-zinc-100 hover:underline cursor-pointer"
-          >
-            Compliance Disclaimer
-          </button>
-          <span>•</span>
-          <button
-            type="button"
-            onClick={() => onNavigate?.('about')}
-            className="hover:text-zinc-900 dark:hover:text-zinc-100 hover:underline cursor-pointer"
-          >
-            About FileWala
-          </button>
-        </div>
-
-        <div>
-          <span>© {new Date().getFullYear()} FileWalaTool • Kushinagar, UP</span>
-        </div>
-      </div>
-
-    </div>
+    </main>
   );
 };

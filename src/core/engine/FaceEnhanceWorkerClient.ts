@@ -11,10 +11,14 @@ export class FaceEnhanceWorkerClient {
   private worker: Worker | null = null;
   private workerBlobUrl: string | null = null;
   private currentTaskId = 0;
-  private activeReject: ((err: any) => void) | null = null;
+  private activeRejects = new Map<number, (err: any) => void>();
 
   constructor() {
     this.initWorker();
+  }
+
+  public isAvailable(): boolean {
+    return this.worker !== null;
   }
 
   private initWorker() {
@@ -43,7 +47,7 @@ export class FaceEnhanceWorkerClient {
     }
 
     return new Promise<ImageData>((resolve, reject) => {
-      this.activeReject = reject;
+      this.activeRejects.set(taskId, reject);
 
       const handleMessage = (e: MessageEvent) => {
         const msg = e.data;
@@ -58,19 +62,23 @@ export class FaceEnhanceWorkerClient {
             this.worker.removeEventListener('message', handleMessage);
             this.worker.removeEventListener('error', handleError);
           }
-          this.activeReject = null;
-          const outData = new ImageData(
-            new Uint8ClampedArray(msg.buffer),
-            msg.width,
-            msg.height
-          );
-          resolve(outData);
+          this.activeRejects.delete(taskId);
+          try {
+            const outData = new ImageData(
+              new Uint8ClampedArray(msg.buffer),
+              msg.width,
+              msg.height
+            );
+            resolve(outData);
+          } catch (err) {
+            reject(err);
+          }
         } else if (msg.type === 'error') {
           if (this.worker) {
             this.worker.removeEventListener('message', handleMessage);
             this.worker.removeEventListener('error', handleError);
           }
-          this.activeReject = null;
+          this.activeRejects.delete(taskId);
           reject(new Error(msg.error || 'Worker enhancement failed'));
         }
       };
@@ -80,7 +88,7 @@ export class FaceEnhanceWorkerClient {
           this.worker.removeEventListener('message', handleMessage);
           this.worker.removeEventListener('error', handleError);
         }
-        this.activeReject = null;
+        this.activeRejects.delete(taskId);
         reject(new Error(e.message || 'Worker thread encountered an unexpected error'));
       };
 
@@ -107,10 +115,8 @@ export class FaceEnhanceWorkerClient {
   }
 
   public terminate() {
-    if (this.activeReject) {
-      this.activeReject(new Error('Enhancement task cancelled'));
-      this.activeReject = null;
-    }
+    this.activeRejects.forEach((rej) => rej(new Error('Enhancement task cancelled')));
+    this.activeRejects.clear();
     if (this.worker) {
       this.worker.terminate();
       this.worker = null;

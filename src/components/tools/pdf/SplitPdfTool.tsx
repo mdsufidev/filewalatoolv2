@@ -626,7 +626,7 @@ export const SplitPdfTool: React.FC<SplitPdfToolProps> = ({ onNotify, initialFil
 
       {isWorkspaceDragOver && file && (
         <div className="fixed inset-0 z-50 bg-zinc-950/60 backdrop-blur-xs flex items-center justify-center pointer-events-none">
-          <div className="px-6 py-4 rounded-2xl bg-white dark:bg-zinc-900 border-2 border-dashed border-red-500 shadow-xl flex items-center gap-3">
+          <div className="px-6 py-4 rounded-[6px] bg-[#FAF9F6] dark:bg-[#1B1B19] border-2 border-dashed border-[#C84B31] flex items-center gap-3">
             <UploadCloud className="w-6 h-6 text-red-500" />
             <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
               Drop PDF to replace
@@ -1144,7 +1144,7 @@ export const SplitPdfTool: React.FC<SplitPdfToolProps> = ({ onNotify, initialFil
                   type="button"
                   disabled={isProcessing || parsedPageIndices.length === 0}
                   onClick={() => void handleExecuteSplit()}
-                  className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer bg-red-600 hover:bg-red-700 active:scale-[0.99] text-white disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full py-2.5 px-4 rounded-[6px] text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer bg-[#C84B31] hover:bg-[#b03e26] text-white disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {isProcessing ? (
                     <>

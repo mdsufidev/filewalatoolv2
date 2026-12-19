@@ -17,7 +17,7 @@ export class NeuralWorkerClient {
   private worker: Worker | null = null;
   private workerBlobUrl: string | null = null;
   private currentTaskId = 0;
-  private activeReject: ((err: any) => void) | null = null;
+  private activeRejects = new Map<number, (err: any) => void>();
 
   constructor() {
     this.initWorker();
@@ -74,7 +74,7 @@ export class NeuralWorkerClient {
     const taskId = ++this.currentTaskId;
 
     return new Promise<RestoredPatchResult>((resolve, reject) => {
-      this.activeReject = reject;
+      this.activeRejects.set(taskId, reject);
 
       const handleMessage = (e: MessageEvent) => {
         const msg = e.data;
@@ -89,7 +89,7 @@ export class NeuralWorkerClient {
             this.worker.removeEventListener('message', handleMessage);
             this.worker.removeEventListener('error', handleError);
           }
-          this.activeReject = null;
+          this.activeRejects.delete(taskId);
           resolve({
             buffer: msg.buffer,
             width: msg.width,
@@ -100,7 +100,7 @@ export class NeuralWorkerClient {
             this.worker.removeEventListener('message', handleMessage);
             this.worker.removeEventListener('error', handleError);
           }
-          this.activeReject = null;
+          this.activeRejects.delete(taskId);
           reject(new Error(msg.error || 'Neural worker enhancement failed'));
         }
       };
@@ -110,7 +110,7 @@ export class NeuralWorkerClient {
           this.worker.removeEventListener('message', handleMessage);
           this.worker.removeEventListener('error', handleError);
         }
-        this.activeReject = null;
+        this.activeRejects.delete(taskId);
         reject(new Error(e.message || 'Neural worker thread encountered an unexpected error'));
       };
 
@@ -160,10 +160,8 @@ export class NeuralWorkerClient {
   }
 
   public terminate() {
-    if (this.activeReject) {
-      this.activeReject(new Error('Neural task cancelled'));
-      this.activeReject = null;
-    }
+    this.activeRejects.forEach((rej) => rej(new Error('Neural task cancelled')));
+    this.activeRejects.clear();
     if (this.worker) {
       this.worker.terminate();
       this.worker = null;

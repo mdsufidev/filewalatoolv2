@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { ArrowUpRight } from 'lucide-react';
 import { ToolItem } from '../../core/toolsData';
 import { ToolIconBadge } from './ToolIconBadge';
 import { useLanguage } from '../../core/languageContext';
@@ -54,10 +55,15 @@ export const ToolCard: React.FC<ToolCardProps> = ({
       onClick={handleClick}
       onKeyDown={handleKeyDown}
       aria-label={`Open ${title}`}
-      className="group flex flex-col items-center justify-center p-3 sm:p-5 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-zinc-400 dark:hover:border-zinc-600 hover:shadow-sm hover:-translate-y-0.5 transition-all duration-150 cursor-pointer select-none text-center no-underline focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 dark:focus-visible:ring-zinc-100 min-h-[104px] sm:min-h-[116px]"
+      className="relative group flex flex-col items-center justify-center p-3.5 sm:p-5 rounded-[6px] border border-[#E2E0D8] dark:border-[#2A2A27] bg-[#FAF9F6] dark:bg-[#1B1B19] hover:border-[#B8B5AA] dark:hover:border-[#4A4A44] hover:bg-[#FFFFFF] dark:hover:bg-[#22221F] transition-colors duration-150 cursor-pointer select-none text-center no-underline focus:outline-none focus-visible:ring-1 focus-visible:ring-[#C84B31] min-h-[108px] sm:min-h-[120px]"
     >
+      <ArrowUpRight
+        aria-hidden="true"
+        className="absolute top-2.5 right-2.5 h-3.5 w-3.5 text-[#5E5D59] opacity-0 transition-opacity duration-150 group-hover:opacity-100 dark:text-[#9D9B95]"
+      />
+
       {/* Centered Brand Icon */}
-      <div className="mb-2.5 transition-transform duration-200 ease-out group-hover:scale-105 shrink-0 flex items-center justify-center">
+      <div className="mb-2.5 shrink-0 flex items-center justify-center">
         <ToolIconBadge
           toolId={tool.id}
           category={tool.category}
@@ -66,7 +72,7 @@ export const ToolCard: React.FC<ToolCardProps> = ({
       </div>
 
       {/* Centered Tool Name */}
-      <h3 className="text-xs sm:text-sm font-semibold text-zinc-900 dark:text-zinc-100 tracking-tight group-hover:text-[#E11D2A] transition-colors line-clamp-2 sm:line-clamp-1 max-w-full leading-snug">
+      <h3 className="text-[13.5px] sm:text-[14.5px] font-semibold text-[#171717] dark:text-[#F5F4F0] tracking-[-0.015em] line-clamp-2 sm:line-clamp-1 max-w-full leading-snug">
         {title}
       </h3>
 

@@ -106,8 +106,8 @@ export const SendToToolBar: React.FC<SendToToolBarProps> = ({
   };
 
   return (
-    <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800/80 flex items-center gap-1.5 flex-wrap">
-      <span className="text-[11px] font-medium text-zinc-400 shrink-0 mr-0.5">
+    <div className="pt-2 border-t border-[#E2E0D8] dark:border-[#2A2A27] flex items-center gap-1.5 flex-wrap">
+      <span className="text-[11px] font-mono uppercase tracking-wider text-[#5E5D59] shrink-0 mr-0.5">
         Next:
       </span>
       {list.map((id) => {
@@ -119,7 +119,7 @@ export const SendToToolBar: React.FC<SendToToolBarProps> = ({
             type="button"
             disabled={disabled || Boolean(sendingId)}
             onClick={() => handleSend(id)}
-            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-950 dark:hover:text-white transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] text-[11px] font-medium border border-[#E2E0D8] dark:border-[#2E2E2B] bg-[#FFFFFF] dark:bg-[#161615] text-[#171717] dark:text-[#F5F4F0] hover:border-[#C84B31] hover:text-[#C84B31] transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
           >
             <span>{item.label}</span>
             {isBusy ? (

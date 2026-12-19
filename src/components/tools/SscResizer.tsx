@@ -972,9 +972,7 @@ export const SscResizer: React.FC<SscResizerProps> = ({
         {/* Right Column: Requirements & Download (lg:col-span-5 xl:col-span-4) - Equal Height */}
         <div className="lg:col-span-5 xl:col-span-4 flex flex-col gap-3 h-full">
           <div
-            className={`p-3 sm:p-3.5 rounded-2xl border flex flex-col justify-between flex-1 space-y-3 transition-colors ${
-              isDark ? 'bg-zinc-900/90 border-zinc-800 shadow-xs' : 'bg-white border-zinc-200 shadow-xs'
-            }`}
+            className="p-3 sm:p-3.5 rounded-[6px] border border-[#E2E0D8] bg-[#FAF9F6] flex flex-col justify-between flex-1 space-y-3 transition-colors dark:border-[#2A2A27] dark:bg-[#1B1B19]"
           >
             <div className="space-y-2">
               {/* Cyber Cafe AI Studio: Face Enhancer + BG Remover + Colors (Photos only) */}
@@ -1073,7 +1071,7 @@ export const SscResizer: React.FC<SscResizerProps> = ({
                 type="button"
                 onClick={handleDownload}
                 disabled={!resultBlob || isProcessing}
-                className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold bg-red-600 hover:bg-red-700 active:scale-[0.99] text-white flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full py-2.5 px-4 rounded-[6px] text-xs sm:text-sm font-semibold bg-[#C84B31] hover:bg-[#b03e26] text-white flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Download className="w-4 h-4 stroke-[2.5]" />
                 <span>

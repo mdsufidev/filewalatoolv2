@@ -1118,7 +1118,7 @@ export const PdfToWordTool: React.FC<PdfToWordToolProps> = ({ onNotify, initialF
           <div className="flex flex-col sm:flex-row items-center gap-3 pt-2">
             <button
               onClick={handleDownloadDocx}
-              className="w-full sm:flex-1 py-2.5 px-6 rounded-xl text-xs sm:text-sm font-semibold bg-red-600 hover:bg-red-700 active:scale-[0.99] text-white flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer"
+              className="w-full sm:flex-1 py-2.5 px-6 rounded-[6px] text-xs sm:text-sm font-semibold bg-[#C84B31] hover:bg-[#b03e26] text-white flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
               <Download className="w-4 h-4" />
               <span>Download Word Document ({formatBytes(result.wordFileSize)})</span>
@@ -1460,7 +1460,7 @@ export const PdfToWordTool: React.FC<PdfToWordToolProps> = ({ onNotify, initialF
                   type="button"
                   onClick={handleExecuteConvertToWord}
                   disabled={isConverting || isValidating}
-                  className="w-full py-2.5 px-6 rounded-xl text-xs sm:text-sm font-semibold bg-red-600 hover:bg-red-700 active:scale-[0.99] text-white flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full py-2.5 px-6 rounded-[6px] text-xs sm:text-sm font-semibold bg-[#C84B31] hover:bg-[#b03e26] text-white flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {isConverting ? (
                     <>
@@ -1545,7 +1545,7 @@ export const PdfToWordTool: React.FC<PdfToWordToolProps> = ({ onNotify, initialF
               </span>
               <button
                 onClick={handleDownloadDocx}
-                className="px-4 py-2 rounded-xl text-xs font-semibold bg-red-600 hover:bg-red-700 active:scale-[0.99] text-white cursor-pointer"
+                className="px-4 py-2 rounded-[6px] text-xs font-semibold bg-[#C84B31] hover:bg-[#b03e26] text-white cursor-pointer"
               >
                 Download .docx
               </button>

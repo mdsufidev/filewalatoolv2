@@ -72,21 +72,13 @@ export const ImageWorkbenchFrame: React.FC<ImageWorkbenchFrameProps> = ({
       {/* LEFT COLUMN: Fixed-Height lg:h-[550px] Canvas Card */}
       <div className="lg:col-span-7 xl:col-span-8 flex flex-col">
         <div
-          className={`border rounded-2xl p-3 sm:p-3.5 flex flex-col justify-between space-y-2 lg:h-[550px] transition-colors relative overflow-hidden ${
-            isDark
-              ? 'bg-zinc-900/90 border-zinc-800 shadow-xs'
-              : 'bg-white border-zinc-200 shadow-xs'
-          }`}
+          className="border rounded-[6px] p-3 sm:p-3.5 flex flex-col justify-between space-y-2 lg:h-[550px] transition-colors relative overflow-hidden bg-[#FAF9F6] border-[#E2E0D8] dark:bg-[#1B1B19] dark:border-[#2A2A27]"
         >
           {/* Left Card Header Row */}
           <div className="flex items-center justify-between gap-3 px-0.5 shrink-0">
             <div className="flex items-center gap-2.5 min-w-0 flex-1">
               <div
-                className={`w-7 h-7 rounded-lg overflow-hidden shrink-0 flex items-center justify-center border ${
-                  isDark
-                    ? 'bg-zinc-800 border-zinc-700/60 text-zinc-400'
-                    : 'bg-zinc-100 border-zinc-200/80 text-zinc-500'
-                }`}
+                className="w-7 h-7 rounded-[6px] overflow-hidden shrink-0 flex items-center justify-center border bg-[#F5F4F0] border-[#E2E0D8] text-[#5E5D59] dark:bg-[#161615] dark:border-[#2E2E2B] dark:text-[#9D9B95]"
               >
                 {thumbnailSrc ? (
                   <img
@@ -141,7 +133,7 @@ export const ImageWorkbenchFrame: React.FC<ImageWorkbenchFrameProps> = ({
 
           {/* Locked Dot-Grid Preview Canvas Area (lg:h-[430px]) */}
           <div
-            className={`relative rounded-xl overflow-hidden bg-zinc-100/70 dark:bg-zinc-950/70 h-[240px] sm:h-[340px] lg:h-[430px] shrink-0 flex items-center justify-center border border-zinc-200/80 dark:border-zinc-800/80 ${canvasClassName}`}
+            className={`relative rounded-[6px] overflow-hidden bg-[#F5F4F0] dark:bg-[#161615] h-[240px] sm:h-[340px] lg:h-[430px] shrink-0 flex items-center justify-center border border-[#E2E0D8] dark:border-[#2A2A27] ${canvasClassName}`}
             style={{
               backgroundImage: isDark
                 ? 'radial-gradient(circle, rgba(255,255,255,0.06) 1px, transparent 1px)'
@@ -163,13 +155,9 @@ export const ImageWorkbenchFrame: React.FC<ImageWorkbenchFrameProps> = ({
                   type="button"
                   onClick={onCopy}
                   disabled={copyDisabled}
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium transition-colors cursor-pointer disabled:opacity-40 ${
-                    isDark
-                      ? 'bg-zinc-800 text-zinc-300 hover:text-white hover:bg-zinc-750'
-                      : 'bg-zinc-100 text-zinc-700 hover:text-zinc-900 hover:bg-zinc-200'
-                  }`}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] border border-[#E2E0D8] bg-[#FFFFFF] text-[#171717] hover:border-[#171717] text-xs font-medium transition-colors cursor-pointer disabled:opacity-40 dark:border-[#2E2E2B] dark:bg-[#161615] dark:text-[#F5F4F0]"
                 >
-                  <Copy className="w-3 h-3 text-zinc-500" />
+                  <Copy className="w-3 h-3 text-[#5E5D59]" />
                   <span>{isCopied ? 'Copied' : 'Copy'}</span>
                 </button>
               )}
@@ -179,13 +167,9 @@ export const ImageWorkbenchFrame: React.FC<ImageWorkbenchFrameProps> = ({
                   type="button"
                   onClick={onShare}
                   disabled={shareDisabled}
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium transition-colors cursor-pointer disabled:opacity-40 ${
-                    isDark
-                      ? 'bg-zinc-800 text-zinc-300 hover:text-white hover:bg-zinc-750'
-                      : 'bg-zinc-100 text-zinc-700 hover:text-zinc-900 hover:bg-zinc-200'
-                  }`}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] border border-[#E2E0D8] bg-[#FFFFFF] text-[#171717] hover:border-[#171717] text-xs font-medium transition-colors cursor-pointer disabled:opacity-40 dark:border-[#2E2E2B] dark:bg-[#161615] dark:text-[#F5F4F0]"
                 >
-                  <Share2 className="w-3 h-3 text-zinc-500" />
+                  <Share2 className="w-3 h-3 text-[#5E5D59]" />
                   <span>Share</span>
                 </button>
               )}
@@ -197,20 +181,12 @@ export const ImageWorkbenchFrame: React.FC<ImageWorkbenchFrameProps> = ({
       {/* RIGHT COLUMN: Fixed-Height lg:h-[550px] Toolbar & Actions */}
       <div className="lg:col-span-5 xl:col-span-4 flex flex-col gap-2.5 lg:h-[550px]">
         {rightSummaryCard && (
-          <div
-            className={`p-3 rounded-2xl border space-y-2 transition-colors shrink-0 ${
-              isDark ? 'bg-zinc-900/90 border-zinc-800 shadow-xs' : 'bg-white border-zinc-200 shadow-xs'
-            }`}
-          >
+          <div className="p-3 rounded-[6px] border border-[#E2E0D8] bg-[#FAF9F6] space-y-2 transition-colors shrink-0 dark:border-[#2A2A27] dark:bg-[#1B1B19]">
             {rightSummaryCard}
           </div>
         )}
 
-        <div
-          className={`p-3 sm:p-3.5 rounded-2xl border flex-1 flex flex-col justify-between gap-2 min-h-0 transition-colors ${
-            isDark ? 'bg-zinc-900/90 border-zinc-800 shadow-xs' : 'bg-white border-zinc-200 shadow-xs'
-          }`}
-        >
+        <div className="p-3 sm:p-3.5 rounded-[6px] border border-[#E2E0D8] bg-[#FAF9F6] flex-1 flex flex-col justify-between gap-2 min-h-0 transition-colors dark:border-[#2A2A27] dark:bg-[#1B1B19]">
           <div className="space-y-2.5 overflow-y-auto no-scrollbar pr-0.5">
             {rightControls}
           </div>

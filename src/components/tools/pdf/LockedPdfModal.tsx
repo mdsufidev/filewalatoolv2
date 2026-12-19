@@ -69,7 +69,7 @@ export const LockedPdfModal: React.FC<LockedPdfModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby="locked-pdf-modal-title"
-        className={`relative z-10 w-full max-w-md rounded-2xl border p-5 shadow-2xl space-y-4 ${
+        className={`relative z-10 w-full max-w-md rounded-[6px] border p-5 space-y-4 ${
           isDark
             ? 'bg-zinc-900 border-zinc-800 text-zinc-100'
             : 'bg-white border-zinc-200 text-zinc-900'
@@ -151,7 +151,7 @@ export const LockedPdfModal: React.FC<LockedPdfModalProps> = ({
             <button
               type="submit"
               disabled={!password || isUnlocking}
-              className="flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold bg-red-600 hover:bg-red-700 text-white flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className="flex-1 py-2.5 px-4 rounded-[6px] text-xs sm:text-sm font-semibold bg-[#C84B31] hover:bg-[#b03e26] text-white flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isUnlocking ? (
                 <>

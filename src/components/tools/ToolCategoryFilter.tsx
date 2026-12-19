@@ -24,9 +24,9 @@ export const ToolCategoryFilter: React.FC<ToolCategoryFilterProps> = ({
   className = '',
 }) => {
   return (
-    <div className={`w-full flex items-center justify-center py-1 sm:py-2 ${className}`}>
+    <div className={`w-full border-b border-[#E2E0D8] dark:border-[#2A2A27] ${className}`}>
       <nav
-        className="flex flex-wrap md:flex-nowrap items-center justify-center gap-2 sm:gap-2.5 max-w-full px-2 select-none"
+        className="flex flex-wrap md:flex-nowrap items-center justify-center gap-1 sm:gap-2 max-w-full px-2 select-none"
         aria-label="Tool Categories"
       >
         {CATEGORIES_CONFIG.map((cat) => {
@@ -44,13 +44,19 @@ export const ToolCategoryFilter: React.FC<ToolCategoryFilterProps> = ({
                 e.preventDefault();
                 onSelectCategory(cat.id);
               }}
-              className={`inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-full text-xs sm:text-sm transition-all duration-150 cursor-pointer whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 dark:focus-visible:ring-zinc-100 shadow-xs no-underline ${
+              className={`relative inline-flex items-center gap-1.5 px-3 sm:px-4 py-2.5 text-[13.5px] sm:text-[14.5px] tracking-[-0.015em] transition-colors cursor-pointer whitespace-nowrap focus:outline-none focus-visible:ring-1 focus-visible:ring-[#C84B31] no-underline ${
                 isActive
-                  ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 font-semibold border border-zinc-900 dark:border-zinc-100'
-                  : 'bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 font-medium hover:border-zinc-400 dark:hover:border-zinc-600 hover:text-zinc-950 dark:hover:text-white'
+                  ? 'text-[#171717] dark:text-[#F5F4F0] font-bold'
+                  : 'text-[#5E5D59] dark:text-[#9D9B95] font-medium hover:text-[#171717] dark:hover:text-[#F5F4F0]'
               }`}
             >
               <span>{cat.name}</span>
+              {isActive && (
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-x-2.5 bottom-0 h-[2px] bg-[#C84B31]"
+                />
+              )}
             </a>
           );
         })}

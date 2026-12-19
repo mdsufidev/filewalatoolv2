@@ -1189,7 +1189,7 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
 
       {/* Visual Drop Overlay when dragging new files over active workspace */}
       {isWorkspaceDragOver && (
-        <div className="absolute inset-0 z-50 rounded-2xl border-2 border-dashed border-red-500 bg-zinc-950/85 backdrop-blur-xs flex flex-col items-center justify-center space-y-3 pointer-events-none">
+        <div className="absolute inset-0 z-50 rounded-[6px] border-2 border-dashed border-[#C84B31] bg-zinc-950/85 backdrop-blur-xs flex flex-col items-center justify-center space-y-3 pointer-events-none">
           <div className="w-12 h-12 rounded-xl bg-red-500/10 text-red-500 flex items-center justify-center border border-red-500/30">
             <UploadCloud className="w-6 h-6 stroke-[2]" />
           </div>
@@ -1679,7 +1679,7 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
                     type="button"
                     disabled={isZipping || isProcessing}
                     onClick={handleDownloadAllZip}
-                    className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold bg-red-600 hover:bg-red-700 active:scale-[0.99] text-white flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="w-full py-2.5 px-4 rounded-[6px] text-xs sm:text-sm font-semibold bg-[#C84B31] hover:bg-[#b03e26] text-white flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {isZipping ? (
                       <>

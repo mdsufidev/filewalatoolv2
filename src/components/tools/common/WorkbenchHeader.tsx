@@ -29,7 +29,7 @@ export const WorkbenchHeader: React.FC<WorkbenchHeaderProps> = ({
   return (
     <div className="flex items-center justify-between gap-2 sm:gap-3 pt-0 pb-0.5 flex-nowrap">
       <div className="flex items-center gap-2 min-w-0 flex-1">
-        <h1 className="text-sm sm:text-lg font-bold tracking-tight text-zinc-950 dark:text-white leading-tight truncate">
+        <h1 className="text-sm sm:text-lg font-bold tracking-[-0.02em] text-[#171717] dark:text-[#F5F4F0] leading-tight truncate">
           {title}
         </h1>
         {middleSlot}
@@ -41,9 +41,9 @@ export const WorkbenchHeader: React.FC<WorkbenchHeaderProps> = ({
           <button
             type="button"
             onClick={onReset}
-            className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-750 text-[11px] sm:text-xs font-medium text-zinc-700 dark:text-zinc-300 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] border border-[#E2E0D8] dark:border-[#2E2E2B] bg-[#FAF9F6] hover:border-[#B8B5AA] hover:bg-[#FFFFFF] dark:bg-[#1B1B19] text-[11px] sm:text-xs font-medium text-[#5E5D59] hover:text-[#171717] dark:text-[#9D9B95] dark:hover:text-[#F5F4F0] transition-colors cursor-pointer"
           >
-            <RefreshCw className="w-3 h-3 text-zinc-500" />
+            <RefreshCw className="w-3 h-3" />
             <span>{resetLabel}</span>
           </button>
         )}
@@ -51,9 +51,9 @@ export const WorkbenchHeader: React.FC<WorkbenchHeaderProps> = ({
           <button
             type="button"
             onClick={onReplace}
-            className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-750 text-[11px] sm:text-xs font-medium text-zinc-800 dark:text-zinc-200 transition-colors shadow-2xs cursor-pointer"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] border border-[#E2E0D8] dark:border-[#2E2E2B] bg-[#FFFFFF] dark:bg-[#1E1E1C] hover:border-[#171717] text-[11px] sm:text-xs font-semibold text-[#171717] dark:text-[#F5F4F0] transition-colors cursor-pointer"
           >
-            <UploadCloud className="w-3.5 h-3.5 text-zinc-500" />
+            <UploadCloud className="w-3.5 h-3.5 text-[#5E5D59]" />
             <span>{replaceLabel}</span>
           </button>
         )}

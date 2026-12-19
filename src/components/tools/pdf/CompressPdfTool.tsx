@@ -836,7 +836,7 @@ export const CompressPdfTool: React.FC<CompressPdfToolProps> = ({ onNotify, init
                 <button
                   type="button"
                   onClick={() => handleDownloadSingle(singleItem)}
-                  className="w-full sm:flex-1 py-2.5 px-5 rounded-xl text-xs sm:text-sm font-semibold bg-red-600 hover:bg-red-700 active:scale-[0.99] text-white flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer"
+                  className="w-full sm:flex-1 py-2.5 px-5 rounded-[6px] text-xs sm:text-sm font-semibold bg-[#C84B31] hover:bg-[#b03e26] text-white flex items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
                   <Download className="w-4 h-4" />
                   <span>Download PDF ({formatBytes(singleItem.result.compressedSize)})</span>
@@ -935,7 +935,7 @@ export const CompressPdfTool: React.FC<CompressPdfToolProps> = ({ onNotify, init
                   type="button"
                   onClick={() => void handleDownloadAllZip()}
                   disabled={isZipping}
-                  className="py-2 px-4 rounded-xl text-xs font-semibold bg-red-600 hover:bg-red-700 text-white flex items-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-50"
+                  className="py-2 px-4 rounded-[6px] text-xs font-semibold bg-[#C84B31] hover:bg-[#b03e26] text-white flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
                   {isZipping ? <Loader2 className="w-4 h-4 animate-spin" /> : <Archive className="w-4 h-4" />}
                   <span>Download All ZIP</span>
@@ -1073,7 +1073,7 @@ export const CompressPdfTool: React.FC<CompressPdfToolProps> = ({ onNotify, init
                       <button
                         type="button"
                         onClick={() => handleDownloadSingle(item)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-red-600 hover:bg-red-700 text-white cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[6px] text-xs font-semibold bg-[#C84B31] hover:bg-[#b03e26] text-white cursor-pointer"
                       >
                         <Download className="w-3.5 h-3.5" />
                         <span>Save</span>
@@ -1264,7 +1264,7 @@ export const CompressPdfTool: React.FC<CompressPdfToolProps> = ({ onNotify, init
               type="button"
               onClick={() => void handleExecuteCompress()}
               disabled={isCompressing || isValidating}
-              className="w-full py-3 px-6 rounded-xl text-xs sm:text-sm font-semibold bg-red-600 hover:bg-red-700 active:scale-[0.99] text-white flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full py-3 px-6 rounded-[6px] text-xs sm:text-sm font-semibold bg-[#C84B31] hover:bg-[#b03e26] text-white flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isCompressing ? (
                 <>

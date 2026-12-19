@@ -692,7 +692,7 @@ export const PdfOcrTool: React.FC<PdfOcrToolProps> = ({ onNotify, initialFile })
 
       {isWorkspaceDragOver && file && (
         <div className="fixed inset-0 z-50 bg-zinc-950/60 backdrop-blur-xs flex items-center justify-center pointer-events-none">
-          <div className="px-6 py-4 rounded-2xl bg-white dark:bg-zinc-900 border-2 border-dashed border-red-500 shadow-xl flex items-center gap-3">
+          <div className="px-6 py-4 rounded-[6px] bg-[#FAF9F6] dark:bg-[#1B1B19] border-2 border-dashed border-[#C84B31] flex items-center gap-3">
             <UploadCloud className="w-6 h-6 text-red-500" />
             <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
               Drop PDF to extract text
@@ -797,7 +797,7 @@ export const PdfOcrTool: React.FC<PdfOcrToolProps> = ({ onNotify, initialFile })
 
                 {isProcessing && (
                   <div className="absolute inset-0 bg-zinc-950/65 backdrop-blur-xs rounded-xl flex items-center justify-center p-4 z-10">
-                    <div className="w-full max-w-xs p-4 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-xl space-y-2.5">
+                    <div className="w-full max-w-xs p-4 rounded-[6px] bg-[#FAF9F6] dark:bg-[#1B1B19] border border-[#E2E0D8] dark:border-[#2A2A27] space-y-2.5">
                       <div className="flex items-center justify-between text-xs font-medium text-zinc-800 dark:text-zinc-100">
                         <span className="flex items-center gap-1.5 truncate">
                           <Loader2 className="w-3.5 h-3.5 animate-spin text-red-600 shrink-0" />
@@ -1075,7 +1075,7 @@ export const PdfOcrTool: React.FC<PdfOcrToolProps> = ({ onNotify, initialFile })
                       : () => void handleExecuteOcr()
                   }
                   disabled={isProcessing}
-                  className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold bg-red-600 hover:bg-red-700 active:scale-[0.99] text-white flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full py-2.5 px-4 rounded-[6px] text-xs sm:text-sm font-semibold bg-[#C84B31] hover:bg-[#b03e26] text-white flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {isProcessing ? (
                     <Loader2 className="w-4 h-4 animate-spin" />

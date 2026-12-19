@@ -8,6 +8,7 @@
 export const NEURAL_WORKER_CODE = `
 var ortInstance = null;
 var modelSessions = {};
+var webGpuBlacklisted = {};
 
 var CACHE_NAME = 'filewala-neural-models-v1';
 var ORT_CDN = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.all.min.js';
@@ -109,12 +110,20 @@ async function getModelBufferInWorker(url, onProgress) {
       console.warn('Cache error in worker, falling back to direct fetch', e);
     }
   }
-  var r = await fetch(url);
-  if (!r.ok && mirrorUrl !== url) r = await fetch(mirrorUrl);
-  return await r.arrayBuffer();
+  try {
+    var r = await fetch(url);
+    if (r.ok) return await r.arrayBuffer();
+  } catch (errDirect) {}
+  if (mirrorUrl !== url) {
+    var mr = await fetch(mirrorUrl);
+    if (!mr.ok) throw new Error('HTTP ' + mr.status + ' fetching AI model');
+    return await mr.arrayBuffer();
+  }
+  throw new Error('Failed to fetch AI model from CDN');
 }
 
 async function getSessionInWorker(modelKey, modelUrl, hasWebGPU, onProgress) {
+  if (webGpuBlacklisted[modelKey]) hasWebGPU = false;
   var key = modelKey + '_' + (hasWebGPU ? 'gpu' : 'wasm');
   if (modelSessions[key]) return modelSessions[key];
 
@@ -124,12 +133,13 @@ async function getSessionInWorker(modelKey, modelUrl, hasWebGPU, onProgress) {
   onProgress(60, hasWebGPU ? 'Compiling WebGPU AI Shaders...' : 'Initializing SIMD WASM CPU Engine...');
 
   var session = null;
+  var optLevel = modelKey === 'nafnet-deblur' ? 'basic' : 'all';
   var wasmBackupBuffer = buffer.slice(0);
   if (hasWebGPU && typeof self.navigator !== 'undefined' && self.navigator.gpu) {
     try {
       session = await ort.InferenceSession.create(buffer, {
         executionProviders: ['webgpu', 'wasm'],
-        graphOptimizationLevel: 'all'
+        graphOptimizationLevel: optLevel
       });
     } catch (err) {
       console.warn('Worker WebGPU session init failed, falling back to WASM:', err);
@@ -139,7 +149,7 @@ async function getSessionInWorker(modelKey, modelUrl, hasWebGPU, onProgress) {
   if (!session) {
     session = await ort.InferenceSession.create(wasmBackupBuffer, {
       executionProviders: ['wasm'],
-      graphOptimizationLevel: 'all'
+      graphOptimizationLevel: optLevel
     });
   }
 
@@ -253,11 +263,21 @@ self.onmessage = async function(e) {
     try {
       results = await executeWorkerInference(session, feeds);
     } catch (runErr) {
-      console.warn('Worker WebGPU run failed, falling back to CPU WASM:', runErr);
-      sendProgress(75, 'Switching to CPU WebAssembly in background...');
-      var wasmSession = await getSessionInWorker(modelKey, modelUrl, false, sendProgress);
-      results = await executeWorkerInference(wasmSession, feeds);
-      usedWebGPU = false;
+      if (usedWebGPU) {
+        console.warn('Worker WebGPU run failed, falling back to CPU WASM:', runErr);
+        webGpuBlacklisted[modelKey] = true;
+        var gpuKey = modelKey + '_gpu';
+        if (modelSessions[gpuKey]) {
+          try { if (typeof modelSessions[gpuKey].release === 'function') await modelSessions[gpuKey].release(); } catch (e) {}
+          delete modelSessions[gpuKey];
+        }
+        sendProgress(75, 'Switching to CPU WebAssembly in background...');
+        var wasmSession = await getSessionInWorker(modelKey, modelUrl, false, sendProgress);
+        results = await executeWorkerInference(wasmSession, feeds);
+        usedWebGPU = false;
+      } else {
+        throw runErr;
+      }
     }
 
     sendProgress(90, 'Unpacking photorealistic facial features...');
@@ -403,6 +423,7 @@ self.onmessage = async function(e) {
       // If still severely striped and WebGPU was used, re-run with safe WASM!
       if (isWebGpuAttempt && stripeRatio > 4.0) {
         console.warn('[NeuralWorker] WebGPU driver shader produced vertical striped distortion (ratio ' + stripeRatio.toFixed(1) + '). Re-running on clean CPU WASM...');
+        webGpuBlacklisted[modelKey] = true;
         sendProgress(76, 'Switching to Clean CPU Engine (clearing GPU lines)...');
         var wasmSafeSession = await getSessionInWorker(modelKey, modelUrl, false, sendProgress);
         var wasmSafeResults = await executeWorkerInference(wasmSafeSession, feeds);
@@ -413,6 +434,14 @@ self.onmessage = async function(e) {
     }
 
     var decoded = await decodeInferenceResults(results, session, usedWebGPU);
+    try {
+      if (inputTensor && typeof inputTensor.dispose === 'function') inputTensor.dispose();
+      if (results) {
+        for (var rk in results) {
+          if (results[rk] && typeof results[rk].dispose === 'function') results[rk].dispose();
+        }
+      }
+    } catch (dispErr) {}
     var outRgba = decoded.outRgba;
     var outPatchW = decoded.width;
     var outPatchH = decoded.height;
