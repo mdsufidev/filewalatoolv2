@@ -121,21 +121,21 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       aria-label="Command Palette"
       onKeyDown={handleKeyDown}
     >
-      {/* Neutral Backdrop */}
+      {/* Subtle Paper Backdrop */}
       <div
-        className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity"
+        className="fixed inset-0 bg-[#171717]/45 backdrop-blur-[2px] transition-opacity"
         onClick={onClose}
       />
 
-      {/* Modern Palette Container (Raycast / Linear Style) */}
+      {/* Editorial Command Palette */}
       <div
-        className="relative w-full max-w-2xl rounded-xl border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 shadow-2xl flex flex-col overflow-hidden z-10 animate-in zoom-in-98 duration-100"
+        className="relative w-full max-w-2xl rounded-[6px] border border-[#E2E0D8] dark:border-[#2E2E2B] bg-[#F5F4F0] dark:bg-[#161615] text-[#171717] dark:text-[#F5F4F0] shadow-xl shadow-black/10 flex flex-col overflow-hidden z-10 animate-in zoom-in-98 duration-100"
       >
         {/* Search Input Bar */}
         <div
-          className="flex items-center px-4 py-3.5 border-b border-zinc-200 dark:border-zinc-800 gap-3 bg-white dark:bg-zinc-900"
+          className="flex items-center px-4 py-3.5 border-b border-[#E2E0D8] dark:border-[#2A2A27] gap-3 bg-[#FAF9F6] dark:bg-[#1B1B19]"
         >
-          <Search className="w-4 h-4 shrink-0 text-zinc-400" />
+          <Search className="w-4 h-4 shrink-0 text-[#5E5D59]" />
           <input
             ref={inputRef}
             type="text"
@@ -146,31 +146,31 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                 ? 'टूल का नाम या काम खोजें (उदा. compress, merge, pdf, pan)...'
                 : 'Search any tool or action (e.g. compress, merge, pdf, pan)...'
             }
-            className="w-full bg-transparent text-xs sm:text-sm outline-none font-medium text-zinc-900 dark:text-white placeholder:text-zinc-400 dark:placeholder:text-zinc-500"
+            className="w-full bg-transparent text-xs sm:text-sm outline-none font-medium text-[#171717] dark:text-[#F5F4F0] placeholder:text-[#5E5D59] dark:placeholder:text-[#9D9B95]"
           />
           {query ? (
             <button
               type="button"
               onClick={() => setQuery('')}
-              className="p-1 rounded-md text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors cursor-pointer"
+              className="p-1 rounded-[4px] text-[#5E5D59] hover:text-[#171717] dark:hover:text-[#F5F4F0] transition-colors cursor-pointer"
               title="Clear search"
             >
               <X className="w-3.5 h-3.5" />
             </button>
           ) : (
             <kbd
-              className="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono rounded border border-zinc-200 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 text-zinc-500"
+              className="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono rounded-[4px] border border-[#E2E0D8] dark:border-[#2E2E2B] bg-[#F5F4F0] dark:bg-[#161615] text-[#5E5D59]"
             >
               ESC
             </kbd>
           )}
         </div>
 
-        {/* Category Filter Pills (2D Flat Segmented Strip) */}
+        {/* Category Filter Strip */}
         <div
-          className="flex items-center gap-1.5 px-4 py-2 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-950/40 overflow-x-auto no-scrollbar text-xs"
+          className="flex items-center gap-1.5 px-4 py-2 border-b border-[#E2E0D8] dark:border-[#2A2A27] bg-[#F5F4F0] dark:bg-[#161615] overflow-x-auto no-scrollbar text-xs"
         >
-          <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-400 mr-1 shrink-0">
+          <span className="text-[10px] font-mono uppercase tracking-wider text-[#5E5D59] mr-1 shrink-0">
             {language === 'hi' ? 'फ़िल्टर:' : 'Filter:'}
           </span>
           {CATEGORIES_CONFIG.map((cat) => {
@@ -180,10 +180,10 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                 key={cat.id}
                 type="button"
                 onClick={() => setSelectedFilter(cat.id)}
-                className={`px-2.5 py-1 rounded-md text-xs font-medium whitespace-nowrap transition-colors duration-150 cursor-pointer border ${
+                className={`px-2.5 py-1 rounded-[6px] text-xs font-medium whitespace-nowrap transition-colors duration-150 cursor-pointer border ${
                   isSelected
-                    ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 border-zinc-900 dark:border-zinc-100 font-semibold'
-                    : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:border-zinc-400 dark:hover:border-zinc-600 hover:text-zinc-900 dark:hover:text-white'
+                    ? 'bg-[#171717] text-[#F5F4F0] dark:bg-[#F5F4F0] dark:text-[#171717] border-[#171717] dark:border-[#F5F4F0] font-semibold'
+                    : 'bg-[#FFFFFF] dark:bg-[#1B1B19] border-[#E2E0D8] dark:border-[#2E2E2B] text-[#5E5D59] dark:text-[#9D9B95] hover:border-[#B8B5AA] hover:text-[#171717] dark:hover:text-[#F5F4F0]'
                 }`}
               >
                 {t(
@@ -235,10 +235,10 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                     onSelectTool(tool.actionSection, tool.subToolId);
                     onClose();
                   }}
-                  className={`group flex items-center justify-between px-3 py-2 rounded-lg transition-colors duration-100 cursor-pointer ${
+                  className={`group flex items-center justify-between px-3 py-2 rounded-[6px] transition-colors duration-100 cursor-pointer ${
                     isActive
-                      ? 'bg-zinc-100 dark:bg-zinc-800 text-zinc-950 dark:text-white'
-                      : 'text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-850/60'
+                      ? 'bg-[#FFFFFF] dark:bg-[#22221F] text-[#171717] dark:text-[#F5F4F0] border border-[#E2E0D8] dark:border-[#2E2E2B]'
+                      : 'text-[#5E5D59] dark:text-[#9D9B95] border border-transparent hover:bg-[#FAF9F6] dark:hover:bg-[#1B1B19]'
                   }`}
                 >
                   {/* Left: Icon + Tool Name + Compact Badge */}
@@ -249,11 +249,11 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                       iconName={tool.icon}
                       size="sm"
                     />
-                    <span className="font-medium text-xs sm:text-sm truncate text-zinc-950 dark:text-zinc-100">
+                    <span className="font-semibold text-xs sm:text-sm truncate text-[#171717] dark:text-[#F5F4F0]">
                       {tToolName(tool.id, tool.name)}
                     </span>
                     {tool.badge && (
-                      <span className="text-[10px] font-mono px-1.5 py-0.5 rounded border border-zinc-200/80 dark:border-zinc-750 bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 shrink-0 hidden sm:inline-block">
+                      <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-[4px] border border-[#E2E0D8] dark:border-[#2E2E2B] bg-[#F5F4F0] dark:bg-[#161615] text-[#5E5D59] dark:text-[#9D9B95] shrink-0 hidden sm:inline-block">
                         {tool.badge}
                       </span>
                     )}
@@ -261,14 +261,14 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
                   {/* Right: Category label + Action Key Pill */}
                   <div className="flex items-center gap-2.5 shrink-0 ml-3">
-                    <span className="text-[11px] font-mono text-zinc-400 dark:text-zinc-500 hidden sm:inline-block">
+                    <span className="text-[11px] font-mono text-[#5E5D59] dark:text-[#9D9B95] hidden sm:inline-block">
                       {getCategoryLabel(tool.category)}
                     </span>
                     <span
-                      className={`text-[10px] font-mono px-2 py-0.5 rounded-md flex items-center gap-1 transition-all ${
+                      className={`text-[10px] font-mono px-2 py-0.5 rounded-[4px] flex items-center gap-1 transition-opacity ${
                         isActive
-                          ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 font-semibold shadow-xs'
-                          : 'opacity-0 group-hover:opacity-100 text-zinc-500 bg-zinc-100 dark:bg-zinc-800'
+                          ? 'bg-[#C84B31] text-white font-semibold'
+                          : 'opacity-0 group-hover:opacity-100 text-[#5E5D59] bg-[#F5F4F0] border border-[#E2E0D8] dark:bg-[#1B1B19] dark:border-[#2E2E2B]'
                       }`}
                     >
                       <span className="hidden sm:inline">{language === 'hi' ? 'खोलें' : 'Open'}</span>
@@ -283,27 +283,27 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
         {/* Footer Shortcut Hints (Flat 2D Strip) */}
         <div
-          className="flex items-center justify-between px-4 py-2 border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 text-[11px] font-mono text-zinc-500"
+          className="flex items-center justify-between px-4 py-2 border-t border-[#E2E0D8] dark:border-[#2A2A27] bg-[#FAF9F6] dark:bg-[#1B1B19] text-[11px] font-mono text-[#5E5D59] dark:text-[#9D9B95]"
         >
           <div className="flex items-center gap-3 sm:gap-4">
             <span className="inline-flex items-center gap-1">
-              <kbd className="px-1 py-0.2 rounded border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 text-[10px]">↑</kbd>
-              <kbd className="px-1 py-0.2 rounded border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 text-[10px]">↓</kbd>
+              <kbd className="px-1 py-0.2 rounded-[4px] border border-[#E2E0D8] dark:border-[#2E2E2B] bg-[#FFFFFF] dark:bg-[#161615] text-[#171717] dark:text-[#F5F4F0] text-[10px]">↑</kbd>
+              <kbd className="px-1 py-0.2 rounded-[4px] border border-[#E2E0D8] dark:border-[#2E2E2B] bg-[#FFFFFF] dark:bg-[#161615] text-[#171717] dark:text-[#F5F4F0] text-[10px]">↓</kbd>
               <span className="font-sans ml-1">{language === 'hi' ? 'नेविगेट' : 'Navigate'}</span>
             </span>
             <span className="inline-flex items-center gap-1">
-              <kbd className="px-1.5 py-0.2 rounded border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 text-[10px]">↵</kbd>
+              <kbd className="px-1.5 py-0.2 rounded-[4px] border border-[#E2E0D8] dark:border-[#2E2E2B] bg-[#FFFFFF] dark:bg-[#161615] text-[#171717] dark:text-[#F5F4F0] text-[10px]">↵</kbd>
               <span className="font-sans ml-1">{language === 'hi' ? 'खोलें' : 'Select'}</span>
             </span>
             <span className="hidden sm:inline-flex items-center gap-1">
-              <kbd className="px-1.5 py-0.2 rounded border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 text-[10px]">esc</kbd>
+              <kbd className="px-1.5 py-0.2 rounded-[4px] border border-[#E2E0D8] dark:border-[#2E2E2B] bg-[#FFFFFF] dark:bg-[#161615] text-[#171717] dark:text-[#F5F4F0] text-[10px]">esc</kbd>
               <span className="font-sans ml-1">{language === 'hi' ? 'बंद करें' : 'Close'}</span>
             </span>
           </div>
 
           <div className="flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-            <span className="font-sans text-[11px]">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#C84B31]" />
+            <span className="font-sans text-[11px] tabular-nums">
               {filteredTools.length} {language === 'hi' ? 'टूल्स' : 'tools'}
             </span>
           </div>
