@@ -896,3 +896,256 @@ export function subscribeToAuth(callback: (user: AuthUserProfile | null) => void
     }
   });
 }
+
+// =========================================================================
+// APP RATINGS & CURATED TOP 5 REVIEWS (Guest + Authenticated + Admin)
+// =========================================================================
+
+export interface AppRatingRecord {
+  id: string;
+  rating: number;
+  comment: string;
+  userName: string;
+  userAvatar?: string;
+  userEmail?: string;
+  userId?: string;
+  isGuest: boolean;
+  featured: boolean;
+  featuredOrder: number;
+  createdAt: number;
+}
+
+const LOCAL_RATINGS_KEY = 'fwt_app_ratings_v1';
+const LOCAL_GUEST_RATER_KEY = 'fwt_guest_rater_id_v1';
+const LOCAL_HAS_RATED_KEY = 'fwt_has_rated_v1';
+const LOCAL_PROMPTED_KEY = 'fwt_rating_prompt_shown_v1';
+
+export function hasCompletedRatingPrompt(): boolean {
+  if (typeof window === 'undefined') return true;
+  try {
+    return (
+      localStorage.getItem(LOCAL_HAS_RATED_KEY) === '1' ||
+      localStorage.getItem(LOCAL_PROMPTED_KEY) === '1'
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function markRatingPrompted(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(LOCAL_PROMPTED_KEY, '1');
+  } catch {
+    // ignore
+  }
+}
+
+export function getUserExistingRating(userId?: string | null): AppRatingRecord | null {
+  if (typeof window === 'undefined') return null;
+  const local = getLocalAppRatings();
+  if (userId) {
+    const byUser = local.find((r) => r.id === `user_${userId}`);
+    if (byUser) return byUser;
+  }
+  try {
+    const guestId = localStorage.getItem(LOCAL_GUEST_RATER_KEY);
+    if (guestId) {
+      const byGuest = local.find((r) => r.id === guestId);
+      if (byGuest) return byGuest;
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+export function getOrCreateGuestRaterId(): string {
+  if (typeof window === 'undefined') return 'guest_ssr';
+  try {
+    const existing = localStorage.getItem(LOCAL_GUEST_RATER_KEY);
+    if (existing) return existing;
+    const generated = `guest_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    localStorage.setItem(LOCAL_GUEST_RATER_KEY, generated);
+    return generated;
+  } catch {
+    return `guest_${Date.now()}`;
+  }
+}
+
+export function getLocalAppRatings(): AppRatingRecord[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(LOCAL_RATINGS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveLocalAppRatings(records: AppRatingRecord[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(LOCAL_RATINGS_KEY, JSON.stringify(records));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function computeRatingSummary(ratings: AppRatingRecord[]): {
+  average: number;
+  total: number;
+  top5: AppRatingRecord[];
+} {
+  const valid = ratings.filter((r) => r.rating >= 1 && r.rating <= 5);
+  const total = valid.length;
+  const average =
+    total > 0
+      ? Number(
+          (valid.reduce((sum, r) => sum + r.rating, 0) / total).toFixed(1)
+        )
+      : 0;
+  const top5 = valid
+    .filter((r) => r.featured)
+    .sort((a, b) => (b.featuredOrder || b.createdAt) - (a.featuredOrder || a.createdAt))
+    .slice(0, 5);
+
+  return { average, total, top5 };
+}
+
+export async function fetchAppRatings(): Promise<AppRatingRecord[]> {
+  const local = getLocalAppRatings();
+  try {
+    const q = query(collection(db, 'app_ratings'), orderBy('createdAt', 'desc'));
+    const snap = await getDocs(q);
+    const remote: AppRatingRecord[] = snap.docs.map((d) => {
+      const data = d.data();
+      return {
+        id: d.id,
+        rating: Number(data.rating) || 5,
+        comment: String(data.comment || ''),
+        userName: String(data.userName || 'Guest User'),
+        userAvatar: data.userAvatar ? String(data.userAvatar) : undefined,
+        userEmail: data.userEmail ? String(data.userEmail) : undefined,
+        userId: data.userId ? String(data.userId) : undefined,
+        isGuest: Boolean(data.isGuest),
+        featured: Boolean(data.featured),
+        featuredOrder: Number(data.featuredOrder) || 0,
+        createdAt: Number(data.createdAt) || Date.now(),
+      };
+    });
+
+    // Merge remote with any unsynced local-only records
+    const mergedMap = new Map<string, AppRatingRecord>();
+    for (const r of local) mergedMap.set(r.id, r);
+    for (const r of remote) mergedMap.set(r.id, r);
+    const merged = Array.from(mergedMap.values()).sort(
+      (a, b) => b.createdAt - a.createdAt
+    );
+    saveLocalAppRatings(merged);
+    return merged;
+  } catch {
+    return local.sort((a, b) => b.createdAt - a.createdAt);
+  }
+}
+
+export async function submitAppRating(input: {
+  rating: number;
+  comment: string;
+  user?: AuthUserProfile | null;
+  guestName?: string;
+}): Promise<AppRatingRecord> {
+  const clampedRating = Math.max(1, Math.min(5, Math.round(input.rating)));
+  const cleanComment = input.comment.trim().slice(0, 280);
+  const isLoggedIn = Boolean(input.user?.uid);
+  const docId = isLoggedIn
+    ? `user_${input.user!.uid}`
+    : getOrCreateGuestRaterId();
+
+  const existingLocal = getLocalAppRatings().find((r) => r.id === docId);
+
+  const record: AppRatingRecord = {
+    id: docId,
+    rating: clampedRating,
+    comment: cleanComment,
+    userName: isLoggedIn
+      ? input.user!.name || input.user!.email?.split('@')[0] || 'User'
+      : input.guestName?.trim() || 'Guest User',
+    userAvatar: isLoggedIn ? input.user?.avatarUrl : undefined,
+    userEmail: isLoggedIn ? input.user?.email : undefined,
+    userId: isLoggedIn ? input.user?.uid : undefined,
+    isGuest: !isLoggedIn,
+    featured: existingLocal?.featured ?? false,
+    featuredOrder: existingLocal?.featuredOrder ?? 0,
+    createdAt: Date.now(),
+  };
+
+  // Update local cache immediately
+  const local = getLocalAppRatings().filter((r) => r.id !== docId);
+  saveLocalAppRatings([record, ...local]);
+  if (typeof window !== 'undefined') {
+    try {
+      localStorage.setItem(LOCAL_HAS_RATED_KEY, '1');
+      localStorage.setItem(LOCAL_PROMPTED_KEY, '1');
+      window.dispatchEvent(new CustomEvent('fwt:rating-updated'));
+    } catch {
+      // ignore
+    }
+  }
+
+  try {
+    await setDoc(
+      doc(db, 'app_ratings', docId),
+      {
+        rating: record.rating,
+        comment: record.comment,
+        userName: record.userName,
+        ...(record.userAvatar ? { userAvatar: record.userAvatar } : {}),
+        ...(record.userEmail ? { userEmail: record.userEmail } : {}),
+        ...(record.userId ? { userId: record.userId } : {}),
+        isGuest: record.isGuest,
+        featured: record.featured,
+        featuredOrder: record.featuredOrder,
+        createdAt: record.createdAt,
+      },
+      { merge: true }
+    );
+  } catch (err) {
+    console.warn('Firestore rating write fallback to local:', err);
+  }
+
+  return record;
+}
+
+export async function toggleAppRatingFeatured(
+  id: string,
+  featured: boolean
+): Promise<void> {
+  const featuredOrder = featured ? Date.now() : 0;
+  const updated = getLocalAppRatings().map((r) =>
+    r.id === id ? { ...r, featured, featuredOrder } : r
+  );
+  saveLocalAppRatings(updated);
+
+  try {
+    await updateDoc(doc(db, 'app_ratings', id), {
+      featured,
+      featuredOrder,
+    });
+  } catch (err) {
+    console.warn('Firestore featured toggle fallback:', err);
+  }
+}
+
+export async function deleteAppRating(id: string): Promise<void> {
+  const filtered = getLocalAppRatings().filter((r) => r.id !== id);
+  saveLocalAppRatings(filtered);
+
+  try {
+    await deleteDoc(doc(db, 'app_ratings', id));
+  } catch (err) {
+    console.warn('Firestore rating delete fallback:', err);
+  }
+}

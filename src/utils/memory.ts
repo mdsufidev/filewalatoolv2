@@ -78,10 +78,9 @@ export function isValidImageFile(file: File): boolean {
 }
 
 /**
- * Downloads a Blob directly with custom filename without sending data to any server.
- * Automatically saves the document into the local Recent Files history in localStorage.
+ * Executes the actual browser Blob download and records into Recent Files.
  */
-export function triggerFileDownload(
+export function executeRawFileDownload(
   blob: Blob,
   filename: string,
   toolMeta?: Partial<RecentFileRecord>
@@ -99,4 +98,42 @@ export function triggerFileDownload(
   addRecentFile(blob, filename, toolMeta).catch((err) => {
     console.warn('Failed to add to recent files history', err);
   });
+}
+
+/**
+ * Downloads a Blob directly with custom filename without sending data to any server.
+ * On the user's very first tool download (if not yet rated/prompted), triggers the
+ * download immediately and then dispatches a one-time post-download rating prompt.
+ */
+export function triggerFileDownload(
+  blob: Blob,
+  filename: string,
+  toolMeta?: Partial<RecentFileRecord>
+): void {
+  executeRawFileDownload(blob, filename, toolMeta);
+
+  if (typeof window !== 'undefined') {
+    try {
+      const alreadyHandled =
+        localStorage.getItem('fwt_has_rated_v1') === '1' ||
+        localStorage.getItem('fwt_rating_prompt_shown_v1') === '1';
+
+      const hasModalListener = Boolean(
+        (window as unknown as { __fwtRatingModalMounted?: boolean })
+          .__fwtRatingModalMounted
+      );
+
+      if (!alreadyHandled && hasModalListener) {
+        setTimeout(() => {
+          window.dispatchEvent(
+            new CustomEvent('fwt:show-rating-after-download', {
+              detail: { filename },
+            })
+          );
+        }, 450);
+      }
+    } catch {
+      // Ignore storage/event errors
+    }
+  }
 }

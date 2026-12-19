@@ -24,6 +24,7 @@ import { ToolCategoryFilter } from '../tools/ToolCategoryFilter';
 import { ToolGrid } from '../tools/ToolGrid';
 import { GovtToolsSeoGuide } from '../seo/GovtToolsSeoGuide';
 import { CategoryHubGuide } from '../seo/CategoryHubGuide';
+import { AppRatingBand } from './AppRatingBand';
 
 interface HomePageProps {
   selectedCategory?: ToolCategory;
@@ -561,6 +562,9 @@ export const HomePage: React.FC<HomePageProps> = ({
           </p>
         </div>
       </section>
+
+      {/* Community Ratings & Admin-Curated Top 5 Rotating Reviews */}
+      <AppRatingBand />
     </div>
   );
 };

@@ -30,6 +30,7 @@ import {
   AlertTriangle,
   UserCheck,
   UserX,
+  Star,
 } from 'lucide-react';
 import {
   fetchAllUsers,
@@ -42,6 +43,9 @@ import {
   fetchUserFiles,
   saveUserFileRecord,
   deleteUserFileRecord,
+  fetchAppRatings,
+  toggleAppRatingFeatured,
+  deleteAppRating,
   grantLocalAdmin,
   checkIsAdmin,
   checkFirestoreHealth,
@@ -49,6 +53,7 @@ import {
   type AppUserRecord,
   type ContactInquiry,
   type UserFileRecord,
+  type AppRatingRecord,
   type AuthUserProfile,
   type FirestoreHealthStatus,
 } from '../../core/firebase';
@@ -61,7 +66,7 @@ interface AdminPanelProps {
   onNotify?: (title: string, desc?: string, type?: 'success' | 'error' | 'info') => void;
 }
 
-type AdminTab = 'overview' | 'users' | 'files' | 'messages';
+type AdminTab = 'overview' | 'users' | 'files' | 'messages' | 'ratings';
 
 export const AdminPanel: React.FC<AdminPanelProps> = ({
   currentUser,
@@ -76,6 +81,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   // Data states
   const [users, setUsers] = useState<AppUserRecord[]>([]);
   const [messages, setMessages] = useState<ContactInquiry[]>([]);
+  const [ratings, setRatings] = useState<AppRatingRecord[]>([]);
   const [allFiles, setAllFiles] = useState<UserFileRecord[]>([]);
   const [selectedUserForFiles, setSelectedUserForFiles] = useState<AppUserRecord | null>(null);
   const [userFiles, setUserFiles] = useState<UserFileRecord[]>([]);
@@ -119,10 +125,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const loadAdminData = async () => {
     setIsLoading(true);
     try {
-      const [health, loadedUsers, loadedMessages] = await Promise.all([
+      const [health, loadedUsers, loadedMessages, loadedRatings] = await Promise.all([
         checkFirestoreHealth(),
         fetchAllUsers(),
         fetchContactMessages(),
+        fetchAppRatings(),
       ]);
       setFirestoreHealth(health);
 
@@ -147,6 +154,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
       setUsers(finalUsers);
       setMessages(loadedMessages);
+      setRatings(loadedRatings);
 
       // If a user is already selected for files, reload their files
       if (selectedUserForFiles) {
@@ -697,6 +705,22 @@ service cloud.firestore {
             </span>
           )}
         </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('ratings')}
+          className={`flex items-center gap-2 px-3.5 py-2 text-xs font-medium border-b-2 -mb-px transition-colors cursor-pointer ${
+            activeTab === 'ratings'
+              ? 'border-zinc-950 text-zinc-950 font-semibold'
+              : 'border-transparent text-zinc-500 hover:text-zinc-800'
+          }`}
+        >
+          <Star className="w-3.5 h-3.5" />
+          <span>Ratings &amp; Top 5</span>
+          <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-zinc-200 text-zinc-700 font-semibold">
+            {ratings.filter((r) => r.featured).length}/5
+          </span>
+        </button>
       </div>
 
       {/* ========================================================================= */}
@@ -986,6 +1010,144 @@ service cloud.firestore {
                       </td>
                     </tr>
                   ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* TAB 5: RATINGS & TOP 5 CURATION */}
+      {/* ========================================================================= */}
+      {activeTab === 'ratings' && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-zinc-200 bg-zinc-50 px-4 py-3 text-xs">
+            <div>
+              <span className="font-semibold text-zinc-900">
+                Top 5 Featured Reviews ({ratings.filter((r) => r.featured).length}/5 selected)
+              </span>
+              <p className="text-zinc-500 mt-0.5">
+                Only ratings marked &ldquo;In Top 5&rdquo; rotate publicly on the home page.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void loadAdminData()}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700 font-medium cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Refresh</span>
+            </button>
+          </div>
+
+          <div className="overflow-x-auto rounded-lg border border-zinc-200 bg-white">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-zinc-50 border-b border-zinc-200 text-zinc-500 font-mono uppercase text-[10px]">
+                <tr>
+                  <th className="py-2.5 px-3">User</th>
+                  <th className="py-2.5 px-3">Rating</th>
+                  <th className="py-2.5 px-3">Comment</th>
+                  <th className="py-2.5 px-3">Date</th>
+                  <th className="py-2.5 px-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-zinc-100">
+                {ratings.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="py-10 text-center text-zinc-400">
+                      No ratings submitted yet.
+                    </td>
+                  </tr>
+                ) : (
+                  ratings.map((item) => {
+                    const featuredCount = ratings.filter((r) => r.featured).length;
+                    return (
+                      <tr key={item.id} className="hover:bg-zinc-50/70">
+                        <td className="py-2.5 px-3">
+                          <div className="flex items-center gap-2">
+                            <UserAvatar
+                              src={item.userAvatar}
+                              name={item.userName}
+                              size="xs"
+                            />
+                            <div className="min-w-0">
+                              <div className="font-semibold text-zinc-900 truncate max-w-[140px]">
+                                {item.userName}
+                              </div>
+                              <div className="text-[10px] font-mono text-zinc-500">
+                                {item.isGuest ? 'Guest' : item.userEmail || 'Account'}
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-3 font-mono font-bold text-[#C84B31]">
+                          {item.rating} / 5 ★
+                        </td>
+                        <td className="py-2.5 px-3 max-w-xs text-zinc-700">
+                          {item.comment || <span className="text-zinc-400 italic">No comment</span>}
+                        </td>
+                        <td className="py-2.5 px-3 font-mono text-[11px] text-zinc-500 whitespace-nowrap">
+                          {new Date(item.createdAt).toLocaleDateString()}
+                        </td>
+                        <td className="py-2.5 px-3 text-right">
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                if (!item.featured && featuredCount >= 5) {
+                                  onNotify?.(
+                                    'Top 5 Limit Reached',
+                                    'Unpin one existing review before adding another to Top 5.',
+                                    'error'
+                                  );
+                                  return;
+                                }
+                                const nextFeatured = !item.featured;
+                                await toggleAppRatingFeatured(item.id, nextFeatured);
+                                setRatings((prev) =>
+                                  prev.map((r) =>
+                                    r.id === item.id
+                                      ? {
+                                          ...r,
+                                          featured: nextFeatured,
+                                          featuredOrder: nextFeatured ? Date.now() : 0,
+                                        }
+                                      : r
+                                  )
+                                );
+                                onNotify?.(
+                                  nextFeatured ? 'Added to Top 5' : 'Removed from Top 5',
+                                  `${item.userName}'s review updated.`,
+                                  'success'
+                                );
+                              }}
+                              className={`px-2.5 py-1 rounded text-[11px] font-semibold border cursor-pointer transition-colors ${
+                                item.featured
+                                  ? 'bg-[#C84B31] text-white border-[#C84B31]'
+                                  : 'bg-white text-zinc-700 border-zinc-200 hover:border-zinc-900'
+                              }`}
+                            >
+                              {item.featured ? 'In Top 5 ★' : 'Show in Top 5'}
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await deleteAppRating(item.id);
+                                setRatings((prev) => prev.filter((r) => r.id !== item.id));
+                                onNotify?.('Deleted', 'Rating removed.', 'info');
+                              }}
+                              className="p-1 rounded border border-zinc-200 bg-white hover:bg-rose-50 text-rose-600 cursor-pointer"
+                              title="Delete rating"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
@@ -1294,6 +1456,144 @@ service cloud.firestore {
                       </td>
                     </tr>
                   ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* TAB 5: RATINGS & TOP 5 CURATION */}
+      {/* ========================================================================= */}
+      {activeTab === 'ratings' && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-zinc-200 bg-zinc-50 px-4 py-3 text-xs">
+            <div>
+              <span className="font-semibold text-zinc-900">
+                Top 5 Featured Reviews ({ratings.filter((r) => r.featured).length}/5 selected)
+              </span>
+              <p className="text-zinc-500 mt-0.5">
+                Only ratings marked &ldquo;In Top 5&rdquo; rotate publicly on the home page.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void loadAdminData()}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700 font-medium cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Refresh</span>
+            </button>
+          </div>
+
+          <div className="overflow-x-auto rounded-lg border border-zinc-200 bg-white">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-zinc-50 border-b border-zinc-200 text-zinc-500 font-mono uppercase text-[10px]">
+                <tr>
+                  <th className="py-2.5 px-3">User</th>
+                  <th className="py-2.5 px-3">Rating</th>
+                  <th className="py-2.5 px-3">Comment</th>
+                  <th className="py-2.5 px-3">Date</th>
+                  <th className="py-2.5 px-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-zinc-100">
+                {ratings.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="py-10 text-center text-zinc-400">
+                      No ratings submitted yet.
+                    </td>
+                  </tr>
+                ) : (
+                  ratings.map((item) => {
+                    const featuredCount = ratings.filter((r) => r.featured).length;
+                    return (
+                      <tr key={item.id} className="hover:bg-zinc-50/70">
+                        <td className="py-2.5 px-3">
+                          <div className="flex items-center gap-2">
+                            <UserAvatar
+                              src={item.userAvatar}
+                              name={item.userName}
+                              size="xs"
+                            />
+                            <div className="min-w-0">
+                              <div className="font-semibold text-zinc-900 truncate max-w-[140px]">
+                                {item.userName}
+                              </div>
+                              <div className="text-[10px] font-mono text-zinc-500">
+                                {item.isGuest ? 'Guest' : item.userEmail || 'Account'}
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-3 font-mono font-bold text-[#C84B31]">
+                          {item.rating} / 5 ★
+                        </td>
+                        <td className="py-2.5 px-3 max-w-xs text-zinc-700">
+                          {item.comment || <span className="text-zinc-400 italic">No comment</span>}
+                        </td>
+                        <td className="py-2.5 px-3 font-mono text-[11px] text-zinc-500 whitespace-nowrap">
+                          {new Date(item.createdAt).toLocaleDateString()}
+                        </td>
+                        <td className="py-2.5 px-3 text-right">
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                if (!item.featured && featuredCount >= 5) {
+                                  onNotify?.(
+                                    'Top 5 Limit Reached',
+                                    'Unpin one existing review before adding another to Top 5.',
+                                    'error'
+                                  );
+                                  return;
+                                }
+                                const nextFeatured = !item.featured;
+                                await toggleAppRatingFeatured(item.id, nextFeatured);
+                                setRatings((prev) =>
+                                  prev.map((r) =>
+                                    r.id === item.id
+                                      ? {
+                                          ...r,
+                                          featured: nextFeatured,
+                                          featuredOrder: nextFeatured ? Date.now() : 0,
+                                        }
+                                      : r
+                                  )
+                                );
+                                onNotify?.(
+                                  nextFeatured ? 'Added to Top 5' : 'Removed from Top 5',
+                                  `${item.userName}'s review updated.`,
+                                  'success'
+                                );
+                              }}
+                              className={`px-2.5 py-1 rounded text-[11px] font-semibold border cursor-pointer transition-colors ${
+                                item.featured
+                                  ? 'bg-[#C84B31] text-white border-[#C84B31]'
+                                  : 'bg-white text-zinc-700 border-zinc-200 hover:border-zinc-900'
+                              }`}
+                            >
+                              {item.featured ? 'In Top 5 ★' : 'Show in Top 5'}
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await deleteAppRating(item.id);
+                                setRatings((prev) => prev.filter((r) => r.id !== item.id));
+                                onNotify?.('Deleted', 'Rating removed.', 'info');
+                              }}
+                              className="p-1 rounded border border-zinc-200 bg-white hover:bg-rose-50 text-rose-600 cursor-pointer"
+                              title="Delete rating"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>

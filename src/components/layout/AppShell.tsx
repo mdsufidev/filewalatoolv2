@@ -8,6 +8,7 @@ import { ToastContainer, ToastMessage } from '../ui/Toast';
 import { GlobalDropOverlay } from '../navigation/GlobalDropOverlay';
 import { ToolSelectorModal } from '../navigation/ToolSelectorModal';
 import { CommandPalette } from '../navigation/CommandPalette';
+import { PostDownloadRatingModal } from './PostDownloadRatingModal';
 import { ShortcutsHelpModal } from '../navigation/ShortcutsHelpModal';
 import { SignInModal, UserProfile } from '../auth/SignInModal';
 import { ResetPasswordModal } from '../auth/ResetPasswordModal';
@@ -193,6 +194,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           handleSelectSection(section, subToolId);
         }}
       />
+
+      <PostDownloadRatingModal />
 
       <ShortcutsHelpModal
         isOpen={isShortcutsHelpOpen}
