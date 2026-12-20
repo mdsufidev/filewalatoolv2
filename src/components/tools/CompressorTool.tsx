@@ -581,7 +581,15 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
         await validateAndLoadFile(items[0].file, items[0].name);
       } else {
         setActiveWorkingImage([items[0].file]);
-        setQueue((prev) => [...prev, ...items]);
+        setQueue((prev) => {
+          const existingKeys = new Set(
+            prev.map((p) => `${p.file.name}::${p.file.size}`)
+          );
+          const uniqueNew = items.filter(
+            (it) => !existingKeys.has(`${it.file.name}::${it.file.size}`)
+          );
+          return uniqueNew.length > 0 ? [...prev, ...uniqueNew] : prev;
+        });
         setActiveQueueId(items[0].id);
         await validateAndLoadFile(items[0].file, items[0].name);
       }

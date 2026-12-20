@@ -164,10 +164,19 @@ export const UniversalDropzone: React.FC<UniversalDropzoneProps> = ({
   }, []);
 
   const isFileFormatValid = useCallback(
-    (file: File): boolean => {
+    (file: File, fromClipboard = false): boolean => {
       if (allowedExts.size === 0 && allowedMimes.size === 0) return true;
       const mime = file.type.toLowerCase();
       if (mime && allowedMimes.has(mime)) return true;
+
+      // Windows/browser clipboards often emit image/bmp, image/x-png, etc.
+      if (
+        fromClipboard &&
+        mime.startsWith('image/') &&
+        Array.from(allowedMimes).some((m) => m.startsWith('image/'))
+      ) {
+        return true;
+      }
 
       const dotIdx = file.name.lastIndexOf('.');
       const ext = dotIdx >= 0 ? file.name.slice(dotIdx).toLowerCase() : '';
@@ -179,7 +188,7 @@ export const UniversalDropzone: React.FC<UniversalDropzoneProps> = ({
   );
 
   const processIncomingFiles = useCallback(
-    (incoming: FileList | File[]) => {
+    (incoming: FileList | File[], fromClipboard = false) => {
       if (disabled || isLoading) return;
       const list = Array.from(incoming);
       if (list.length === 0) return;
@@ -188,7 +197,7 @@ export const UniversalDropzone: React.FC<UniversalDropzoneProps> = ({
       const validFiles: File[] = [];
 
       for (const file of candidates) {
-        if (!isFileFormatValid(file)) {
+        if (!isFileFormatValid(file, fromClipboard)) {
           triggerError(`Unsupported file: ${file.name}`);
           return;
         }
@@ -211,11 +220,21 @@ export const UniversalDropzone: React.FC<UniversalDropzoneProps> = ({
   useEffect(() => {
     if (disabled || isLoading) return;
 
+    let pasteHandledAt = 0;
+    let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
+
     const handlePaste = (e: ClipboardEvent) => {
       const clipboardFiles = e.clipboardData?.files;
       if (clipboardFiles && clipboardFiles.length > 0) {
+        pasteHandledAt = Date.now();
+        if (fallbackTimer) {
+          clearTimeout(fallbackTimer);
+          fallbackTimer = null;
+        }
         e.preventDefault();
-        processIncomingFiles(clipboardFiles);
+        e.stopPropagation();
+        e.stopImmediatePropagation?.();
+        processIncomingFiles(clipboardFiles, true);
         return;
       }
 
@@ -226,17 +245,78 @@ export const UniversalDropzone: React.FC<UniversalDropzoneProps> = ({
       for (let i = 0; i < items.length; i++) {
         if (items[i].kind === 'file') {
           const f = items[i].getAsFile();
-          if (f) pastedFiles.push(f);
+          if (f) {
+            const namedFile = f.name
+              ? f
+              : new File([f], `pasted-image-${Date.now()}.png`, {
+                  type: f.type || 'image/png',
+                });
+            pastedFiles.push(namedFile);
+          }
         }
       }
 
       if (pastedFiles.length === 0) return;
+
+      pasteHandledAt = Date.now();
+      if (fallbackTimer) {
+        clearTimeout(fallbackTimer);
+        fallbackTimer = null;
+      }
       e.preventDefault();
-      processIncomingFiles(pastedFiles);
+      e.stopPropagation();
+      e.stopImmediatePropagation?.();
+      processIncomingFiles(pastedFiles, true);
     };
 
-    window.addEventListener('paste', handlePaste);
-    return () => window.removeEventListener('paste', handlePaste);
+    const handleKeyDownPasteFallback = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'v') return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
+      if (fallbackTimer) clearTimeout(fallbackTimer);
+      fallbackTimer = setTimeout(async () => {
+        fallbackTimer = null;
+        if (Date.now() - pasteHandledAt < 400) return;
+        if (!navigator.clipboard?.read) return;
+        try {
+          const clipboardItems = await navigator.clipboard.read();
+          const extracted: File[] = [];
+          for (const item of clipboardItems) {
+            const imageType = item.types.find((t) => t.startsWith('image/'));
+            if (imageType) {
+              const blob = await item.getType(imageType);
+              const ext = imageType.split('/')[1]?.replace('jpeg', 'jpg') || 'png';
+              extracted.push(
+                new File([blob], `pasted-image-${Date.now()}.${ext}`, {
+                  type: imageType,
+                })
+              );
+            }
+          }
+          if (extracted.length > 0) {
+            processIncomingFiles(extracted, true);
+          }
+        } catch {
+          // Clipboard permission denied or empty — ignore silently
+        }
+      }, 80);
+    };
+
+    document.addEventListener('paste', handlePaste, true);
+    document.addEventListener('keydown', handleKeyDownPasteFallback, true);
+    return () => {
+      if (fallbackTimer) clearTimeout(fallbackTimer);
+      document.removeEventListener('paste', handlePaste, true);
+      document.removeEventListener('keydown', handleKeyDownPasteFallback, true);
+    };
   }, [disabled, isLoading, processIncomingFiles]);
 
   const openFilePicker = useCallback(() => {

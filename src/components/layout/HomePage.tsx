@@ -19,6 +19,9 @@ import {
 } from '../../core/toolsData';
 import { useTheme } from '../../core/themeContext';
 import { useLanguage } from '../../core/languageContext';
+import { useFileTransfer } from '../../core/fileTransferContext';
+import { revokeAllSafeObjectURLs } from '../../utils/memory';
+import { clearRecentFiles, clearPendingReProcess } from '../../utils/recentFiles';
 import { getCategoryRouteUrl } from '../../core/urlRoutes';
 import { ToolCategoryFilter } from '../tools/ToolCategoryFilter';
 import { ToolGrid } from '../tools/ToolGrid';
@@ -52,6 +55,17 @@ export const HomePage: React.FC<HomePageProps> = ({
   const { theme } = useTheme();
   const isDark = theme === 'dark';
   const { tToolName, tToolDesc, language } = useLanguage();
+
+  const { setPendingFiles, setActiveWorkingImage } = useFileTransfer();
+
+  // Clear all in-memory and locally cached files whenever user returns to Home Page
+  useEffect(() => {
+    setPendingFiles(null);
+    setActiveWorkingImage(null);
+    revokeAllSafeObjectURLs();
+    clearRecentFiles();
+    clearPendingReProcess();
+  }, [setPendingFiles, setActiveWorkingImage]);
 
   // Synchronize internal category state with external prop changes
   useEffect(() => {
