@@ -1880,6 +1880,102 @@ export const BackgroundRemoverTool: React.FC<BackgroundRemoverToolProps> = ({
             </div>
           </>
         }
+        mobilePanels={[
+          {
+            id: 'cutout',
+            label: 'Cutout',
+            content: (
+              <div className="space-y-2 py-1">
+                <div className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">
+                  <button
+                    type="button"
+                    disabled={isAiProcessing}
+                    onClick={() => setEngineMode('ai')}
+                    className={`py-1.5 px-2 rounded-md text-xs font-semibold ${
+                      engineMode === 'ai'
+                        ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-xs'
+                        : 'text-zinc-500'
+                    }`}
+                  >
+                    AI Cutout
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isAiProcessing}
+                    onClick={() => setEngineMode('fast')}
+                    className={`py-1.5 px-2 rounded-md text-xs font-semibold ${
+                      engineMode === 'fast'
+                        ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-xs'
+                        : 'text-zinc-500'
+                    }`}
+                  >
+                    Fast Chroma
+                  </button>
+                </div>
+                <div className="grid grid-cols-4 gap-1">
+                  {(
+                    [
+                      { id: 'transparent', label: 'Clear' },
+                      { id: 'white', label: 'White' },
+                      { id: 'passport-blue', label: 'Blue' },
+                      { id: 'custom-color', label: 'Color' },
+                    ] as const
+                  ).map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => setBgMode(m.id)}
+                      className={`py-1.5 rounded text-[11px] font-semibold ${
+                        bgMode === m.id
+                          ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                          : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300'
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ),
+          },
+          {
+            id: 'brush',
+            label: 'Brush',
+            content: (
+              <div className="space-y-1.5">
+                <Slider
+                  label="Brush Size"
+                  min={5}
+                  max={120}
+                  step={1}
+                  value={brushSize}
+                  onChange={setBrushSize}
+                  unit="px"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <Slider
+                    label="Softness"
+                    min={0}
+                    max={10}
+                    step={1}
+                    value={feather}
+                    onChange={setFeather}
+                    unit="px"
+                  />
+                  <Slider
+                    label="Edge Shift"
+                    min={-5}
+                    max={5}
+                    step={1}
+                    value={shiftEdge}
+                    onChange={setShiftEdge}
+                    unit="px"
+                  />
+                </div>
+              </div>
+            ),
+          },
+        ]}
         rightControls={
           <>
             <div className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">

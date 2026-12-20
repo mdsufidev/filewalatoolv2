@@ -1472,7 +1472,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
           {/* LEFT COLUMN: Fixed-Height Before & After Comparison Preview Card */}
           <div className="lg:col-span-7 xl:col-span-8 flex flex-col">
             <div
-              className="border rounded-[6px] p-3 sm:p-3.5 flex flex-col justify-between space-y-2 lg:h-[550px] transition-colors relative overflow-hidden bg-[#FAF9F6] border-[#E2E0D8] dark:bg-[#1B1B19] dark:border-[#2A2A27]"
+              className="border rounded-[6px] p-3 sm:p-3.5 flex flex-col justify-between space-y-2 lg:h-[510px] xl:h-[545px] transition-colors relative overflow-hidden bg-[#FAF9F6] border-[#E2E0D8] dark:bg-[#1B1B19] dark:border-[#2A2A27]"
             >
               {/* Header bar inside left card with editable filename */}
               <div className="flex items-center justify-between gap-3 px-0.5 shrink-0">
@@ -1515,7 +1515,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
 
               {/* Strictly Fixed Comparison Canvas Area (Never shifts or resizes on slider tweaks) */}
               <div
-                className="relative rounded-[6px] overflow-hidden bg-[#F5F4F0] dark:bg-[#161615] h-[430px] shrink-0 flex items-center justify-center border border-[#E2E0D8] dark:border-[#2A2A27]"
+                className="relative rounded-[6px] overflow-hidden bg-[#F5F4F0] dark:bg-[#161615] h-[395px] xl:h-[425px] shrink-0 flex items-center justify-center border border-[#E2E0D8] dark:border-[#2A2A27]"
                 style={{
                   backgroundImage: isDark
                     ? 'radial-gradient(circle, rgba(255,255,255,0.06) 1px, transparent 1px)'
@@ -1535,7 +1535,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
                   processedSrc={compressedResult?.url || sourceImage.previewUrl}
                   originalLabel="Original"
                   processedLabel="Compressed"
-                  maxHeightClass="max-h-[410px]"
+                  maxHeightClass="max-h-[380px] xl:max-h-[410px]"
                 />
               </div>
 
@@ -1571,7 +1571,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
         </div>
 
         {/* RIGHT COLUMN: Fixed-Height Compact Tool Panel */}
-        <div className="lg:col-span-5 xl:col-span-4 flex flex-col gap-2.5 lg:h-[550px]">
+        <div className="lg:col-span-5 xl:col-span-4 flex flex-col gap-2.5 lg:h-[510px] xl:h-[545px]">
           {/* Card 1: Compact Output Summary */}
           <div className="p-3 rounded-[6px] border border-[#E2E0D8] bg-[#FAF9F6] space-y-2 transition-colors shrink-0 dark:border-[#2A2A27] dark:bg-[#1B1B19]">
             <div className="flex items-center justify-between gap-2">

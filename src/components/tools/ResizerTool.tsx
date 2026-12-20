@@ -1260,7 +1260,7 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
               src={showOriginalPreview || !resizedResult ? sourceImage.previewUrl : resizedResult.url}
               alt={showOriginalPreview ? 'Original preview' : 'Resized preview'}
               draggable={false}
-              className="max-h-[280px] sm:max-h-[360px] lg:max-h-[410px] max-w-full object-contain select-none"
+              className="max-h-full lg:max-h-[410px] max-w-full object-contain select-none"
             />
           </>
         }
@@ -1308,6 +1308,236 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
             </div>
           </>
         }
+        mobilePanels={[
+          {
+            id: 'size',
+            label: 'Size',
+            content: (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className={`inline-flex p-0.5 rounded-md text-[11px] ${isDark ? 'bg-zinc-800' : 'bg-zinc-100'}`}>
+                    {(
+                      [
+                        { id: 'pixels', label: 'px' },
+                        { id: 'percentage', label: '%' },
+                        { id: 'cm', label: 'cm' },
+                        { id: 'in', label: 'in' },
+                      ] as const
+                    ).map((u) => (
+                      <button
+                        key={u.id}
+                        type="button"
+                        onClick={() => switchUnitMode(u.id)}
+                        className={`px-2 py-0.5 rounded text-[11px] font-medium cursor-pointer ${
+                          unitMode === u.id
+                            ? isDark
+                              ? 'bg-zinc-700 text-white font-semibold'
+                              : 'bg-white text-zinc-900 font-semibold'
+                            : 'text-zinc-500'
+                        }`}
+                      >
+                        {u.label}
+                      </button>
+                    ))}
+                  </div>
+                  <span className="font-mono text-[11px] text-zinc-500">
+                    {width}×{height} px
+                  </span>
+                </div>
+
+                {unitMode === 'pixels' ? (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={width || ''}
+                        onChange={(e) => handleWidthChange(e.target.value)}
+                        placeholder="Width"
+                        className={`w-full px-2 py-1.5 text-xs font-mono rounded-md border ${
+                          isDark ? 'bg-zinc-850 border-zinc-750 text-white' : 'bg-white border-zinc-200 text-zinc-900'
+                        }`}
+                      />
+                      <button
+                        type="button"
+                        onClick={handleToggleLockRatio}
+                        className={`p-1.5 rounded-md border shrink-0 ${
+                          lockRatio
+                            ? 'bg-zinc-900 text-white border-zinc-900 dark:bg-zinc-100 dark:text-zinc-900'
+                            : 'bg-zinc-100 text-zinc-500 border-zinc-200 dark:bg-zinc-800 dark:border-zinc-700'
+                        }`}
+                      >
+                        {lockRatio ? <LinkIcon className="w-3.5 h-3.5" /> : <Unlink className="w-3.5 h-3.5" />}
+                      </button>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={height || ''}
+                        onChange={(e) => handleHeightChange(e.target.value)}
+                        placeholder="Height"
+                        className={`w-full px-2 py-1.5 text-xs font-mono rounded-md border ${
+                          isDark ? 'bg-zinc-850 border-zinc-750 text-white' : 'bg-white border-zinc-200 text-zinc-900'
+                        }`}
+                      />
+                    </div>
+                    <div className="grid grid-cols-3 gap-1">
+                      {POPULAR_PRESETS.slice(0, 6).map((p) => (
+                        <button
+                          key={p.label}
+                          type="button"
+                          onClick={() => applyPreset(p)}
+                          className={`py-1 px-1 rounded text-[10px] font-medium truncate ${
+                            width === p.width && height === p.height
+                              ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                              : isDark ? 'bg-zinc-800 text-zinc-300' : 'bg-zinc-100 text-zinc-700'
+                          }`}
+                        >
+                          {p.shortLabel}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : unitMode === 'percentage' ? (
+                  <div className="space-y-1.5">
+                    <input
+                      type="range"
+                      min="10"
+                      max="200"
+                      step="5"
+                      value={percentage}
+                      onChange={(e) => handlePercentageChange(parseInt(e.target.value, 10))}
+                      className="w-full h-2 rounded-lg appearance-none cursor-pointer accent-red-600 bg-zinc-200 dark:bg-zinc-700"
+                    />
+                    <div className="grid grid-cols-5 gap-1">
+                      {[25, 50, 75, 100, 150].map((pct) => (
+                        <button
+                          key={pct}
+                          type="button"
+                          onClick={() => handlePercentageChange(pct)}
+                          className={`py-1 rounded text-[10px] font-mono ${
+                            percentage === pct ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900' : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600'
+                          }`}
+                        >
+                          {pct}%
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={physicalWidthInput}
+                      onChange={(e) => handlePhysicalWidthChange(e.target.value)}
+                      placeholder={`W (${unitMode})`}
+                      className={`w-full px-2 py-1.5 text-xs font-mono rounded-md border ${
+                        isDark ? 'bg-zinc-850 border-zinc-750 text-white' : 'bg-white border-zinc-200 text-zinc-900'
+                      }`}
+                    />
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={physicalHeightInput}
+                      onChange={(e) => handlePhysicalHeightChange(e.target.value)}
+                      placeholder={`H (${unitMode})`}
+                      className={`w-full px-2 py-1.5 text-xs font-mono rounded-md border ${
+                        isDark ? 'bg-zinc-850 border-zinc-750 text-white' : 'bg-white border-zinc-200 text-zinc-900'
+                      }`}
+                    />
+                  </div>
+                )}
+              </div>
+            ),
+          },
+          {
+            id: 'fit',
+            label: 'Fit',
+            content: (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setNoUpscale((prev) => !prev)}
+                    className={`px-2.5 py-1.5 rounded-md text-xs font-semibold ${
+                      noUpscale ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900' : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600'
+                    }`}
+                  >
+                    {noUpscale ? 'No Enlarge: ON' : 'No Enlarge: OFF'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleToggleLockRatio}
+                    className={`px-2.5 py-1.5 rounded-md text-xs font-semibold ${
+                      lockRatio ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900' : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600'
+                    }`}
+                  >
+                    {lockRatio ? 'Ratio: Locked' : 'Ratio: Free'}
+                  </button>
+                </div>
+                {!lockRatio && (
+                  <div className="grid grid-cols-3 gap-1.5 text-xs">
+                    {(['stretch', 'contain', 'cover'] as const).map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => setFitMode(m)}
+                        className={`py-1.5 rounded-md font-medium capitalize ${
+                          fitMode === m ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900' : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600'
+                        }`}
+                      >
+                        {m}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ),
+          },
+          {
+            id: 'format',
+            label: 'Format',
+            content: (
+              <div className="space-y-2">
+                <div className="grid grid-cols-4 gap-1.5">
+                  {(
+                    [
+                      { id: 'original', name: 'Auto' },
+                      { id: 'image/webp', name: 'WEBP' },
+                      { id: 'image/jpeg', name: 'JPG' },
+                      { id: 'image/png', name: 'PNG' },
+                    ] as const
+                  ).map((fmt) => (
+                    <button
+                      key={fmt.id}
+                      type="button"
+                      onClick={() => setOutputFormat(fmt.id)}
+                      className={`py-2 rounded-lg text-xs font-semibold ${
+                        outputFormat === fmt.id ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900' : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600'
+                      }`}
+                    >
+                      {fmt.name}
+                    </button>
+                  ))}
+                </div>
+                {getEffectiveFormat() !== 'image/png' && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-zinc-500 shrink-0">Quality {quality}%</span>
+                    <input
+                      type="range"
+                      min="20"
+                      max="100"
+                      step="5"
+                      value={quality}
+                      onChange={(e) => setQuality(parseInt(e.target.value, 10))}
+                      className="w-full h-2 rounded-lg appearance-none cursor-pointer accent-red-600 bg-zinc-200 dark:bg-zinc-700"
+                    />
+                  </div>
+                )}
+              </div>
+            ),
+          },
+        ]}
         rightControls={
           <>
             {/* Header + Mode Switcher */}

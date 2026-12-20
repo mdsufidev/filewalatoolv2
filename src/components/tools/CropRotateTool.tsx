@@ -1493,6 +1493,149 @@ export const CropRotateTool: React.FC<CropRotateToolProps> = ({
             </div>
           </>
         }
+        mobilePanels={[
+          {
+            id: 'ratio',
+            label: 'Ratio',
+            content: (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-1.5">
+                  <button
+                    type="button"
+                    onClick={handleToggleCircleCrop}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-semibold border ${
+                      circleCrop
+                        ? 'bg-zinc-900 text-white border-zinc-900 dark:bg-zinc-100 dark:text-zinc-900'
+                        : 'bg-zinc-100 border-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-300'
+                    }`}
+                  >
+                    <Circle className="w-3 h-3" />
+                    <span>Circle</span>
+                  </button>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={handleCenterCrop}
+                      className="px-2 py-1 rounded text-[11px] font-medium border bg-zinc-100 border-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-300"
+                    >
+                      Center
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleFitToImage}
+                      className="px-2 py-1 rounded text-[11px] font-medium border bg-zinc-100 border-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-300"
+                    >
+                      Fit
+                    </button>
+                  </div>
+                </div>
+                <div className="grid grid-cols-5 gap-1">
+                  {ASPECT_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => applyAspectPreset(preset.id)}
+                      className={`text-[10.5px] py-1.5 px-0.5 rounded-md font-medium truncate ${
+                        aspectRatio === preset.id
+                          ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 font-semibold'
+                          : 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300'
+                      }`}
+                    >
+                      {preset.id === 'free' ? 'Free' : preset.id === '35:45' ? 'Passp.' : preset.id}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ),
+          },
+          {
+            id: 'rotate',
+            label: 'Rotate',
+            content: (
+              <div className="space-y-2">
+                <div className="grid grid-cols-4 gap-1">
+                  <button
+                    type="button"
+                    onClick={handleRotateCounterClockwise}
+                    className="py-1.5 rounded-md text-[11px] font-medium flex items-center justify-center gap-1 bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    <span>-90°</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleRotateClockwise}
+                    className="py-1.5 rounded-md text-[11px] font-medium flex items-center justify-center gap-1 bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
+                  >
+                    <RotateCw className="w-3 h-3" />
+                    <span>+90°</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleToggleFlipH}
+                    className={`py-1.5 rounded-md text-[11px] font-medium flex items-center justify-center gap-1 ${
+                      flipH ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900' : 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300'
+                    }`}
+                  >
+                    <FlipHorizontal className="w-3 h-3" />
+                    <span>Flip H</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleToggleFlipV}
+                    className={`py-1.5 rounded-md text-[11px] font-medium flex items-center justify-center gap-1 ${
+                      flipV ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900' : 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300'
+                    }`}
+                  >
+                    <FlipVertical className="w-3 h-3" />
+                    <span>Flip V</span>
+                  </button>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] text-zinc-500 shrink-0">
+                    {straightenAngle > 0 ? `+${straightenAngle}°` : `${straightenAngle}°`}
+                  </span>
+                  <input
+                    type="range"
+                    min={-45}
+                    max={45}
+                    step={0.5}
+                    value={straightenAngle}
+                    onChange={(e) => setStraightenAngle(parseFloat(e.target.value))}
+                    className="w-full h-2 rounded-lg appearance-none cursor-pointer accent-red-600 bg-zinc-200 dark:bg-zinc-700"
+                  />
+                </div>
+              </div>
+            ),
+          },
+          {
+            id: 'format',
+            label: 'Format',
+            content: (
+              <div className="grid grid-cols-4 gap-1.5 py-2">
+                {(
+                  [
+                    { id: 'original', name: 'Auto' },
+                    { id: 'image/webp', name: 'WEBP' },
+                    { id: 'image/jpeg', name: 'JPG' },
+                    { id: 'image/png', name: 'PNG' },
+                  ] as const
+                ).map((fmt) => (
+                  <button
+                    key={fmt.id}
+                    type="button"
+                    onClick={() => setOutputFormat(fmt.id)}
+                    className={`py-2 rounded-lg text-xs font-semibold ${
+                      outputFormat === fmt.id ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900' : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600'
+                    }`}
+                  >
+                    {fmt.name}
+                  </button>
+                ))}
+              </div>
+            ),
+          },
+        ]}
         rightControls={
           <>
               {/* Header + Center / Fit / Circle */}

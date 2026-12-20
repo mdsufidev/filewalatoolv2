@@ -1074,6 +1074,98 @@ export const FaceEnhancerTool: React.FC<FaceEnhancerToolProps> = ({ onNotify, in
             </div>
           </>
         }
+        mobilePanels={[
+          {
+            id: 'engine',
+            label: 'AI Mode',
+            content: (
+              <div className="space-y-2">
+                <div className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-zinc-200/70 dark:bg-zinc-900">
+                  <button
+                    type="button"
+                    disabled={isProcessing}
+                    onClick={() => setAiPipelineMode('face-only')}
+                    className={`py-1.5 px-2 rounded-md text-xs font-medium ${
+                      aiPipelineMode === 'face-only'
+                        ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-xs'
+                        : 'text-zinc-600 dark:text-zinc-400'
+                    }`}
+                  >
+                    Face AI (Fast)
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isProcessing}
+                    onClick={() => setAiPipelineMode('studio-ultra')}
+                    className={`py-1.5 px-2 rounded-md text-xs font-medium ${
+                      aiPipelineMode === 'studio-ultra'
+                        ? 'bg-white dark:bg-zinc-800 text-purple-600 dark:text-purple-400 shadow-xs'
+                        : 'text-zinc-600 dark:text-zinc-400'
+                    }`}
+                  >
+                    Studio Ultra (4K)
+                  </button>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-zinc-600 dark:text-zinc-300">Upscale</span>
+                  <div className="inline-flex p-0.5 rounded-lg bg-zinc-100 dark:bg-zinc-800">
+                    {([1, 2, 4] as const).map((factor) => (
+                      <button
+                        key={factor}
+                        type="button"
+                        onClick={() => handleUpscaleChange(factor)}
+                        className={`px-3 py-1 rounded-md text-xs font-semibold ${
+                          upscaleFactor === factor
+                            ? isDark ? 'bg-zinc-700 text-white' : 'bg-white text-zinc-900 shadow-2xs'
+                            : 'text-zinc-500'
+                        }`}
+                      >
+                        {factor}x
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ),
+          },
+          {
+            id: 'enhance',
+            label: 'Enhance',
+            content: (
+              <div className="space-y-2 py-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-zinc-700 dark:text-zinc-200">Studio Vivid Colors</span>
+                  <button
+                    type="button"
+                    onClick={() => updateSetting('samsungVivid', !settings.samsungVivid)}
+                    className={`px-3 py-1 rounded-md text-xs font-bold ${
+                      settings.samsungVivid
+                        ? 'bg-red-600 text-white'
+                        : 'bg-zinc-200 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400'
+                    }`}
+                  >
+                    {settings.samsungVivid ? 'ON' : 'OFF'}
+                  </button>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-zinc-700 dark:text-zinc-200">Dark / Low-Light Fix</span>
+                  <button
+                    type="button"
+                    disabled={isProcessing}
+                    onClick={() => setLowLightBoost((v) => !v)}
+                    className={`px-3 py-1 rounded-md text-xs font-bold ${
+                      lowLightBoost
+                        ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                        : 'bg-zinc-200 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400'
+                    }`}
+                  >
+                    {lowLightBoost ? 'ON' : 'OFF'}
+                  </button>
+                </div>
+              </div>
+            ),
+          },
+        ]}
         rightControls={
           <>
             {/* Scale 1x / 2x / 4x */}
