@@ -91,6 +91,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [router]);
 
   const handleGoHome = useCallback(() => {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('fwt:go-home'));
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
     router.push('/');
   }, [router]);
 

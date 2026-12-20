@@ -60,11 +60,26 @@ export const HomePage: React.FC<HomePageProps> = ({
 
   // Clear all in-memory and locally cached files whenever user returns to Home Page
   useEffect(() => {
-    setPendingFiles(null);
-    setActiveWorkingImage(null);
-    revokeAllSafeObjectURLs();
-    clearRecentFiles();
-    clearPendingReProcess();
+    const clearAll = () => {
+      setPendingFiles(null);
+      setActiveWorkingImage(null);
+      revokeAllSafeObjectURLs();
+      clearRecentFiles();
+      clearPendingReProcess();
+    };
+    clearAll();
+
+    const onGoHome = () => {
+      setActiveCategory('all');
+      setSearchQuery('');
+      clearAll();
+      try {
+        window.history.replaceState(null, '', '/');
+      } catch { }
+    };
+
+    window.addEventListener('fwt:go-home', onGoHome);
+    return () => window.removeEventListener('fwt:go-home', onGoHome);
   }, [setPendingFiles, setActiveWorkingImage]);
 
   // Synchronize internal category state with external prop changes
