@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Pencil, Copy, Share2 } from 'lucide-react';
 import { isShareSupported } from '../../../utils/clipboardAndShare';
 
@@ -68,6 +68,38 @@ export const ImageWorkbenchFrame: React.FC<ImageWorkbenchFrameProps> = ({
 }) => {
   const showShare = Boolean(onShare && isShareSupported());
   const [mobileDockTab, setMobileDockTab] = useState<'controls' | 'export'>('controls');
+  const mobileStageRef = useRef<HTMLDivElement>(null);
+  const desktopStageRef = useRef<HTMLDivElement>(null);
+  const [mobileStageSize, setMobileStageSize] = useState<{ w: number; h: number } | null>(null);
+  const [desktopStageSize, setDesktopStageSize] = useState<{ w: number; h: number } | null>(null);
+
+  useEffect(() => {
+    const observeEl = (
+      el: HTMLDivElement | null,
+      setter: React.Dispatch<React.SetStateAction<{ w: number; h: number } | null>>
+    ) => {
+      if (!el) return undefined;
+      const update = () => {
+        const w = Math.max(0, el.clientWidth - 8);
+        const h = Math.max(0, el.clientHeight - 8);
+        if (w > 0 && h > 0) {
+          setter((prev) => (prev && prev.w === w && prev.h === h ? prev : { w, h }));
+        }
+      };
+      update();
+      if (typeof ResizeObserver === 'undefined') return undefined;
+      const ro = new ResizeObserver(update);
+      ro.observe(el);
+      return () => ro.disconnect();
+    };
+
+    const cleanupMobile = observeEl(mobileStageRef.current, setMobileStageSize);
+    const cleanupDesktop = observeEl(desktopStageRef.current, setDesktopStageSize);
+    return () => {
+      cleanupMobile?.();
+      cleanupDesktop?.();
+    };
+  }, []);
 
   return (
     <>
@@ -133,15 +165,28 @@ export const ImageWorkbenchFrame: React.FC<ImageWorkbenchFrameProps> = ({
 
           {/* Full-Height Canvas Stage */}
           <div
+            ref={mobileStageRef}
             className={`relative flex-1 min-h-0 rounded-[6px] overflow-hidden bg-[#F5F4F0] dark:bg-[#161615] border border-[#E2E0D8] dark:border-[#2A2A27] ${canvasClassName}`}
             style={{
               backgroundImage: isDark
                 ? 'radial-gradient(circle, rgba(255,255,255,0.06) 1px, transparent 1px)'
                 : 'radial-gradient(circle, rgba(0,0,0,0.07) 1px, transparent 1px)',
               backgroundSize: '16px 16px',
+              ...(mobileStageSize
+                ? ({
+                    '--fwt-stage-w': `${mobileStageSize.w}px`,
+                    '--fwt-stage-h': `${mobileStageSize.h}px`,
+                  } as React.CSSProperties)
+                : {}),
             }}
           >
-            <div className="absolute inset-0 flex items-center justify-center p-1">
+            <div
+              className={`absolute inset-0 flex items-center justify-center p-1 ${
+                mobileStageSize
+                  ? '[&_img.object-contain]:max-w-[var(--fwt-stage-w)] [&_img.object-contain]:max-h-[var(--fwt-stage-h)] [&_canvas]:max-w-[var(--fwt-stage-w)] [&_canvas]:max-h-[var(--fwt-stage-h)]'
+                  : ''
+              }`}
+            >
               {canvasContent}
             </div>
           </div>
@@ -278,12 +323,23 @@ export const ImageWorkbenchFrame: React.FC<ImageWorkbenchFrameProps> = ({
 
             {/* Locked Dot-Grid Preview Canvas Area (lg:h-[430px]) */}
             <div
-              className={`relative rounded-[6px] overflow-hidden bg-[#F5F4F0] dark:bg-[#161615] lg:h-[430px] shrink-0 flex items-center justify-center border border-[#E2E0D8] dark:border-[#2A2A27] ${canvasClassName}`}
+              ref={desktopStageRef}
+              className={`relative rounded-[6px] overflow-hidden bg-[#F5F4F0] dark:bg-[#161615] lg:h-[430px] shrink-0 flex items-center justify-center border border-[#E2E0D8] dark:border-[#2A2A27] ${
+                desktopStageSize
+                  ? '[&_img.object-contain]:max-w-[var(--fwt-stage-w)] [&_img.object-contain]:max-h-[var(--fwt-stage-h)] [&_canvas]:max-w-[var(--fwt-stage-w)] [&_canvas]:max-h-[var(--fwt-stage-h)]'
+                  : ''
+              } ${canvasClassName}`}
               style={{
                 backgroundImage: isDark
                   ? 'radial-gradient(circle, rgba(255,255,255,0.06) 1px, transparent 1px)'
                   : 'radial-gradient(circle, rgba(0,0,0,0.07) 1px, transparent 1px)',
                 backgroundSize: '16px 16px',
+                ...(desktopStageSize
+                  ? ({
+                      '--fwt-stage-w': `${desktopStageSize.w}px`,
+                      '--fwt-stage-h': `${desktopStageSize.h}px`,
+                    } as React.CSSProperties)
+                  : {}),
               }}
             >
               {canvasContent}
