@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef, useCallback } from 'react';
+import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { useTheme } from '../../core/themeContext';
 
 interface ComparisonSliderProps {
@@ -21,10 +21,29 @@ export const ComparisonSlider: React.FC<ComparisonSliderProps> = ({
   maxHeightClass,
 }) => {
   const [position, setPosition] = useState<number>(50); // percentage 0-100
+  const wrapperRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const isDragging = useRef<boolean>(false);
+  const [stageBounds, setStageBounds] = useState<{ w: number; h: number } | null>(null);
   const { theme } = useTheme();
   const isDark = theme === 'dark';
+
+  useEffect(() => {
+    const el = wrapperRef.current;
+    if (!el) return;
+    const update = () => {
+      const w = Math.max(0, el.clientWidth - 4);
+      const h = Math.max(0, el.clientHeight - 4);
+      if (w > 0 && h > 0) {
+        setStageBounds((prev) => (prev && prev.w === w && prev.h === h ? prev : { w, h }));
+      }
+    };
+    update();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   const updatePosition = useCallback((clientX: number) => {
     if (!containerRef.current) return;
@@ -77,7 +96,7 @@ export const ComparisonSlider: React.FC<ComparisonSliderProps> = ({
   const cleanClassName = className.replace(/\bw-full\b/g, '').trim();
 
   return (
-    <div className="w-full h-full flex items-center justify-center p-1 select-none">
+    <div ref={wrapperRef} className="w-full h-full flex items-center justify-center p-0.5 select-none overflow-hidden">
       <div
         ref={containerRef}
         role="slider"
@@ -91,19 +110,24 @@ export const ComparisonSlider: React.FC<ComparisonSliderProps> = ({
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
-        className={`relative inline-block max-w-full overflow-hidden rounded-xl border transition-colors cursor-ew-resize select-none shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-red-500 ${
+        className={`relative inline-flex items-center justify-center max-w-full max-h-full overflow-hidden rounded-xl border transition-colors cursor-ew-resize select-none shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-red-500 ${
           isDark
             ? 'border-zinc-800 bg-zinc-950/90'
             : 'border-zinc-200 bg-zinc-50'
         } ${cleanClassName}`}
         style={{ touchAction: 'pan-y' }}
       >
-        {/* Base Image (Original) - Locks container dimensions so size/scale changes never resize preview */}
+        {/* Base Image (Original) - Automatically scales to fill full width or full height of stage without cropping */}
         <img
           src={originalSrc}
           alt={originalLabel}
           draggable={false}
-          className={`block ${maxHeightClass || 'max-h-[500px]'} w-auto max-w-full object-contain pointer-events-none select-none mx-auto`}
+          style={
+            stageBounds
+              ? { maxWidth: `${stageBounds.w}px`, maxHeight: `${stageBounds.h}px` }
+              : undefined
+          }
+          className={`block ${maxHeightClass || 'max-h-[500px]'} w-auto h-auto max-w-full object-contain pointer-events-none select-none mx-auto`}
         />
 
         {/* Foreground Image (Processed / Compressed) - Stretches to match original frame, clipped right of divider */}

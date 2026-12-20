@@ -1186,13 +1186,15 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
             </div>
           )}
 
-          <ComparisonSlider
-            originalSrc={sourceImage.previewUrl}
-            processedSrc={compressedResult?.url || sourceImage.previewUrl}
-            originalLabel="Original"
-            processedLabel="Compressed"
-            maxHeightClass="max-h-full"
-          />
+          <div className="absolute inset-0 flex items-center justify-center p-0.5">
+            <ComparisonSlider
+              originalSrc={sourceImage.previewUrl}
+              processedSrc={compressedResult?.url || sourceImage.previewUrl}
+              originalLabel="Original"
+              processedLabel="Compressed"
+              maxHeightClass="max-h-full"
+            />
+          </div>
         </div>
 
         {/* Mobile Bottom Control Dock (1-Row Editorial Tabs + Active Panel + Pinned Download) */}

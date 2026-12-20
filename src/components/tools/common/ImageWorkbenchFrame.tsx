@@ -133,7 +133,7 @@ export const ImageWorkbenchFrame: React.FC<ImageWorkbenchFrameProps> = ({
 
           {/* Full-Height Canvas Stage */}
           <div
-            className={`relative flex-1 min-h-0 rounded-[6px] overflow-hidden bg-[#F5F4F0] dark:bg-[#161615] flex items-center justify-center border border-[#E2E0D8] dark:border-[#2A2A27] ${canvasClassName}`}
+            className={`relative flex-1 min-h-0 rounded-[6px] overflow-hidden bg-[#F5F4F0] dark:bg-[#161615] border border-[#E2E0D8] dark:border-[#2A2A27] ${canvasClassName}`}
             style={{
               backgroundImage: isDark
                 ? 'radial-gradient(circle, rgba(255,255,255,0.06) 1px, transparent 1px)'
@@ -141,7 +141,9 @@ export const ImageWorkbenchFrame: React.FC<ImageWorkbenchFrameProps> = ({
               backgroundSize: '16px 16px',
             }}
           >
-            {canvasContent}
+            <div className="absolute inset-0 flex items-center justify-center p-1">
+              {canvasContent}
+            </div>
           </div>
 
           {(footerLeft || footerRightExtra) && (
