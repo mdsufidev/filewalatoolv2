@@ -1165,7 +1165,7 @@ export const PdfToWordTool: React.FC<PdfToWordToolProps> = ({ onNotify, initialF
         /* WORKSPACE: DROPZONE & CONFIGURATION */
         <div className="space-y-2 sm:space-y-2.5">
           {!file ? (
-            <div className="max-w-[700px] mx-auto">
+            <div className="max-w-4xl mx-auto">
               <Dropzone
                 onFilesSelected={(files: File[]) => handleProcessFile(files[0])}
                 accept="application/pdf,.pdf"

@@ -452,6 +452,9 @@ export const HomePage: React.FC<HomePageProps> = ({
         )}
       </section>
 
+      {/* Community Ratings & Admin-Curated Top 5 Rotating Reviews */}
+      <AppRatingBand />
+
       {/* =========================================================
           CREATOR & BRAND TRUST STRIP (Minimal, Compact & Clean)
       ========================================================= */}
@@ -562,9 +565,6 @@ export const HomePage: React.FC<HomePageProps> = ({
           </p>
         </div>
       </section>
-
-      {/* Community Ratings & Admin-Curated Top 5 Rotating Reviews */}
-      <AppRatingBand />
     </div>
   );
 };

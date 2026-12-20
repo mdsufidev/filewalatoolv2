@@ -212,7 +212,7 @@ export const AppRatingBand: React.FC = () => {
         {isEditing && existingRating && (
           <form
             onSubmit={handleSaveEdit}
-            className="mb-6 rounded-[6px] border border-[#E2E0D8] bg-[#FAF9F6] p-4 space-y-3 dark:border-[#2A2A27] dark:bg-[#1B1B19]"
+            className="mb-6 rounded-xl border border-[#E2E0D8] bg-[#FAF9F6] p-4 space-y-3 dark:border-[#2A2A27] dark:bg-[#1B1B19]"
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-[#171717] dark:text-[#F5F4F0]">
@@ -274,7 +274,7 @@ export const AppRatingBand: React.FC = () => {
         <div
           onMouseEnter={() => setIsPaused(true)}
           onMouseLeave={() => setIsPaused(false)}
-          className="rounded-[6px] border border-[#E2E0D8] bg-[#FFFFFF] p-5 sm:p-6 dark:border-[#2A2A27] dark:bg-[#1B1B19]"
+          className="rounded-xl border border-[#E2E0D8] bg-[#FFFFFF] p-5 sm:p-6 dark:border-[#2A2A27] dark:bg-[#1B1B19]"
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">

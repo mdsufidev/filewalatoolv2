@@ -318,7 +318,7 @@ export const PROGRAMMATIC_SEO_PAGES: Record<string, ProgrammaticTargetPage> = {
   'neet-photo-signature-resize': buildSpecializedPortalPage({
     slug: 'neet-photo-signature-resize',
     toolName: 'NEET Photo & Signature Resizer',
-    title: 'NEET UG Photo, Postcard Size & Signature Resizer Online | FileWala',
+    title: 'NEET UG Photo, Postcard & Signature Resizer | FileWala',
     description: 'Resize NEET UG passport photo (10KB-200KB), 4x6 postcard photo, and signature strictly per NTA specifications in-browser with zero uploads.',
     intro: 'Prepare NEET UG application passport photos, 4×6 postcard images, and white-background signatures cleanly inside your browser without uploading documents.',
     section: 'document-tools',
@@ -333,7 +333,7 @@ export const PROGRAMMATIC_SEO_PAGES: Record<string, ProgrammaticTargetPage> = {
   'jee-main-photo-resizer': buildSpecializedPortalPage({
     slug: 'jee-main-photo-resizer',
     toolName: 'JEE Main Photo & Signature Resizer',
-    title: 'JEE Main Photo & Signature Resizer Online Free (NTA Specs) | FileWala',
+    title: 'JEE Main Photo & Signature Resizer (NTA Specs) | FileWala',
     description: 'Format JEE Main passport photo (10KB-200KB) and signature (4KB-30KB) accurately per NTA guidelines 100% locally in your browser.',
     intro: 'Resize and compress JEE Main candidate photos and ink signatures strictly to NTA portal dimensions and KB bounds in seconds.',
     section: 'document-tools',
@@ -348,7 +348,7 @@ export const PROGRAMMATIC_SEO_PAGES: Record<string, ProgrammaticTargetPage> = {
   'gate-photo-signature-resize': buildSpecializedPortalPage({
     slug: 'gate-photo-signature-resize',
     toolName: 'GATE Photo & Signature Resizer',
-    title: 'GATE Photo & Signature Resizer Online Free (Exact PX & KB) | FileWala',
+    title: 'GATE Photo & Signature Resizer (Exact PX & KB) | FileWala',
     description: 'Crop and resize GATE exam candidate photo and signature cleanly to exact pixel aspect ratio and KB quota client-side.',
     intro: 'Format GATE application photographs and rectangular signatures cleanly with crisp ink whitening and exact KB limits.',
     section: 'document-tools',
@@ -363,7 +363,7 @@ export const PROGRAMMATIC_SEO_PAGES: Record<string, ProgrammaticTargetPage> = {
   'ibps-photo-signature-resize': buildSpecializedPortalPage({
     slug: 'ibps-photo-signature-resize',
     toolName: 'IBPS & SBI Bank Photo Signature Resizer',
-    title: 'IBPS PO/Clerk & SBI Photo Signature Resizer (20KB-50KB) | FileWala',
+    title: 'IBPS PO/Clerk & SBI Photo Signature (20–50KB) | FileWala',
     description: 'Resize IBPS and SBI banking exam photo (200x230px, 20-50KB) and signature/thumb impression (140x60px, 10-20KB) online free.',
     intro: 'Create compliant IBPS, SBI, and RBI banking exam photos, signatures, and thumb impressions offline in browser RAM.',
     section: 'document-tools',
@@ -393,7 +393,7 @@ export const PROGRAMMATIC_SEO_PAGES: Record<string, ProgrammaticTargetPage> = {
   'resize-image-to-1080x1080': buildSpecializedPortalPage({
     slug: 'resize-image-to-1080x1080',
     toolName: 'Resize Image to 1080x1080 (Instagram Square)',
-    title: 'Resize Image to 1080x1080 Pixels Online Free (No Crop Loss) | FileWala',
+    title: 'Resize Image to 1080x1080 Pixels Free (No Crop) | FileWala',
     description: 'Resize any photo to exact 1080x1080 pixels for Instagram posts and profile icons using Cover, Contain, or Stretch modes in-browser.',
     intro: 'Convert landscape or portrait photos into crisp 1080×1080 square images using smart contain padding or center cover crop locally.',
     section: 'image-tools',
@@ -408,7 +408,7 @@ export const PROGRAMMATIC_SEO_PAGES: Record<string, ProgrammaticTargetPage> = {
   'youtube-thumbnail-resizer-1280x720': buildSpecializedPortalPage({
     slug: 'youtube-thumbnail-resizer-1280x720',
     toolName: 'YouTube Thumbnail Resizer (1280x720)',
-    title: 'YouTube Thumbnail Resizer 1280x720 Online Free (<2MB) | FileWala',
+    title: 'YouTube Thumbnail Resizer 1280x720 (<2MB) | FileWala',
     description: 'Resize images to crisp 1280x720 HD 16:9 YouTube thumbnail dimensions directly in your browser with instant WebP/JPG/PNG export.',
     intro: 'Resize graphics and screenshots to exact 1280×720 HD pixels for YouTube thumbnails with zero uploads.',
     section: 'image-tools',
@@ -423,7 +423,7 @@ export const PROGRAMMATIC_SEO_PAGES: Record<string, ProgrammaticTargetPage> = {
   'passport-size-photo-35x45mm': buildSpecializedPortalPage({
     slug: 'passport-size-photo-35x45mm',
     toolName: '35x45mm Passport Size Photo Maker',
-    title: '35x45mm Passport Size Photo Maker (3.5 x 4.5 cm, 300 DPI) | FileWala',
+    title: '35x45mm Passport Photo Maker (3.5×4.5cm, 300DPI) | FileWala',
     description: 'Create exact 35x45mm (3.5x4.5 cm / 350x450px) Indian Passport and visa photos with clean white background offline in-browser.',
     intro: 'Crop and export exact 35×45mm (3.5×4.5 cm) passport size photos compliant with Passport Seva and visa portals.',
     section: 'document-tools',
@@ -438,7 +438,7 @@ export const PROGRAMMATIC_SEO_PAGES: Record<string, ProgrammaticTargetPage> = {
   'rotate-image': buildSpecializedPortalPage({
     slug: 'rotate-image',
     toolName: 'Rotate & Straighten Image',
-    title: 'Rotate Image Online Free (90°, 180°, Straighten Angle) | FileWala',
+    title: 'Rotate Image Free (90°, 180°, Straighten) | FileWala',
     description: 'Rotate JPG, PNG, WebP & HEIC photos 90 degrees left/right, 180°, or straighten tilted horizons with -45° to +45° angle control offline in-browser.',
     intro: 'Fix sideways phone pictures or tilted document scans in seconds with lossless 90° rotation and precision -45° to +45° straightening in browser RAM.',
     section: 'image-tools',
@@ -453,7 +453,7 @@ export const PROGRAMMATIC_SEO_PAGES: Record<string, ProgrammaticTargetPage> = {
   'flip-image': buildSpecializedPortalPage({
     slug: 'flip-image',
     toolName: 'Flip & Mirror Image Online',
-    title: 'Flip Image Horizontally & Vertically Online Free (Mirror Photo) | FileWala',
+    title: 'Flip Image Horizontally & Vertically Free | FileWala',
     description: 'Mirror flip selfie photos, logos, and scanned images horizontally or upside-down vertically in one click with zero uploads.',
     intro: 'Mirror selfies and reverse inverted graphics horizontally or vertically locally in your browser with instant Auto, PNG, JPG, or WebP download.',
     section: 'image-tools',
@@ -468,7 +468,7 @@ export const PROGRAMMATIC_SEO_PAGES: Record<string, ProgrammaticTargetPage> = {
   'circle-crop-image': buildSpecializedPortalPage({
     slug: 'circle-crop-image',
     toolName: 'Circle Crop Image (Round PNG)',
-    title: 'Circle Crop Image Online Free - Transparent Round Avatar Maker | FileWala',
+    title: 'Circle Crop Image Free – Round Avatar Maker | FileWala',
     description: 'Crop any photo into a crisp circular avatar with transparent PNG/WebP background for WhatsApp, LinkedIn, YouTube, and websites offline.',
     intro: 'Turn square or rectangular portraits into crisp transparent round profile images locally with interactive 1:1 framing.',
     section: 'image-tools',
@@ -514,7 +514,7 @@ export const PROGRAMMATIC_SEO_PAGES: Record<string, ProgrammaticTargetPage> = {
   'agniveer-photo-signature-resize': buildSpecializedPortalPage({
     slug: 'agniveer-photo-signature-resize',
     toolName: 'Agniveer & Army Photo Resizer',
-    title: 'Agniveer Photo & Signature Resizer (10KB–50KB, Date Strip) | FileWala',
+    title: 'Agniveer Photo & Signature Resizer (10–50KB) | FileWala',
     description: 'Create Indian Army & Agniveer Bharti recruitment photos (10KB–50KB) with optional Name & Date stamp and clear signature scans in-browser.',
     intro: 'Prepare Agniveer and defense recruitment passport photos strictly within 10KB–50KB with clean date-of-photo text strip and instant client-side download.',
     section: 'document-tools',
@@ -530,7 +530,7 @@ export const PROGRAMMATIC_SEO_PAGES: Record<string, ProgrammaticTargetPage> = {
   'ssc-gd-photo-resize': buildSpecializedPortalPage({
     slug: 'ssc-gd-photo-resize',
     toolName: 'SSC GD / CGL Photo & Signature Resizer',
-    title: 'SSC GD, CGL & CHSL Photo Resizer (20KB–50KB, 3.5×4.5cm) | FileWala',
+    title: 'SSC GD, CGL & CHSL Photo Resizer (20–50KB) | FileWala',
     description: 'Resize SSC GD, CGL, CHSL, and MTS photo (3.5×4.5cm, 20KB–50KB) and signature (10KB–20KB) offline in your browser with zero uploads.',
     intro: 'Pre-configured 3.5×4.5cm proportion and 20KB–50KB compression for SSC GD, CGL, CHSL, and MTS portal uploads with zero server transmission.',
     section: 'document-tools',
@@ -546,7 +546,7 @@ export const PROGRAMMATIC_SEO_PAGES: Record<string, ProgrammaticTargetPage> = {
   'pan-card-photo-resize-nsdl': buildSpecializedPortalPage({
     slug: 'pan-card-photo-resize-nsdl',
     toolName: 'NSDL / Protean PAN Photo Resizer',
-    title: 'NSDL (Protean) PAN Card Photo Resizer 213×213px (<50KB) | FileWala',
+    title: 'NSDL PAN Card Photo Resizer 213×213px (<50KB) | FileWala',
     description: 'Resize PAN card photo to exact 213×213px (2.5×3.5cm) at 300 DPI under 50KB for NSDL / Protean online PAN application with zero uploads.',
     intro: 'Exact Protean (formerly NSDL) PAN card photo resizer pre-set to 213×213px and under 50KB JPEG in local browser RAM.',
     section: 'document-tools',
@@ -562,7 +562,7 @@ export const PROGRAMMATIC_SEO_PAGES: Record<string, ProgrammaticTargetPage> = {
   'utiitsl-pan-photo-signature': buildSpecializedPortalPage({
     slug: 'utiitsl-pan-photo-signature',
     toolName: 'UTIITSL PAN Photo & Signature Resizer',
-    title: 'UTIITSL PAN Photo (213×213px <30KB) & Signature Resizer | FileWala',
+    title: 'UTIITSL PAN Photo (213×213px) & Sign Resizer | FileWala',
     description: 'Format UTIITSL PAN card photo (213×213px, <30KB, 300 DPI) and signature (<60KB, 600 DPI) cleanly inside your browser without uploading files.',
     intro: 'Compliant UTIITSL PAN photo and signature formatter with strict sub-30KB photo and sub-60KB signature compression in-browser.',
     section: 'document-tools',
@@ -578,7 +578,7 @@ export const PROGRAMMATIC_SEO_PAGES: Record<string, ProgrammaticTargetPage> = {
   'us-visa-photo-maker': buildSpecializedPortalPage({
     slug: 'us-visa-photo-maker',
     toolName: 'US Visa Photo Maker (2×2 Inch)',
-    title: 'US Visa / DS-160 Photo Maker Online Free (2×2 Inch, 600×600px) | FileWala',
+    title: 'US Visa / DS-160 Photo Maker (2×2 Inch, 600px) | FileWala',
     description: 'Crop and resize US Visa DS-160 & Green Card lottery photos to 2×2 inches (600×600px, under 240KB) in-browser with zero cloud uploads.',
     intro: 'Create compliant 2×2 inch (600×600px to 1200×1200px) US Visa DS-160 photos strictly under 240KB JPEG locally on your device.',
     section: 'document-tools',
@@ -594,7 +594,7 @@ export const PROGRAMMATIC_SEO_PAGES: Record<string, ProgrammaticTargetPage> = {
   'digilocker-certificate-pdf-100kb': buildSpecializedPortalPage({
     slug: 'digilocker-certificate-pdf-100kb',
     toolName: 'Certificate & DigiLocker PDF Compressor',
-    title: 'Compress Caste, Income & Domicile Certificate PDF Under 100KB | FileWala',
+    title: 'Compress Caste & Income Certificate PDF <100KB | FileWala',
     description: 'Compress Aadhaar, DigiLocker, Caste, Income, and Domicile certificate PDFs under 100KB or 200KB locally with crisp readable text.',
     intro: 'Compress scanned or vector government certificates, marksheets, and DigiLocker PDFs strictly under 100KB with readable text clarity.',
     section: 'document-tools',
@@ -610,7 +610,7 @@ export const PROGRAMMATIC_SEO_PAGES: Record<string, ProgrammaticTargetPage> = {
   'transparent-png-maker': buildSpecializedPortalPage({
     slug: 'transparent-png-maker',
     toolName: 'Transparent PNG Maker',
-    title: 'Transparent PNG Maker Online Free — AI Background Eraser | FileWala',
+    title: 'Transparent PNG Maker Free – AI BG Eraser | FileWala',
     description: 'Convert any photo or logo into a clean transparent PNG cutout in-browser using WebGPU AI, Magic Wand, and Erase/Restore brush with zero uploads.',
     intro: 'Generate alpha-transparent PNG stickers, portraits, and product cutouts directly in your browser with BRIA RMBG-1.4 AI and precision brush tools.',
     section: 'image-tools',
@@ -625,7 +625,7 @@ export const PROGRAMMATIC_SEO_PAGES: Record<string, ProgrammaticTargetPage> = {
   'passport-photo-white-background': buildSpecializedPortalPage({
     slug: 'passport-photo-white-background',
     toolName: 'White Background Photo Maker',
-    title: 'Change Photo Background to White Free — Passport & ID Ready | FileWala',
+    title: 'Change Photo Background to White Free – ID Ready | FileWala',
     description: 'Remove busy backgrounds and replace with pure solid white (#FFFFFF) or passport blue for ID cards and exam forms 100% in-browser.',
     intro: 'Isolate your portrait with AI and apply a clean studio White or Passport Blue background in one click, then send directly to Passport/PAN resizers.',
     section: 'image-tools',
@@ -640,7 +640,7 @@ export const PROGRAMMATIC_SEO_PAGES: Record<string, ProgrammaticTargetPage> = {
   'unblur-face-photo': buildSpecializedPortalPage({
     slug: 'unblur-face-photo',
     toolName: 'Unblur Face Photo AI',
-    title: 'Unblur Face Photo Online Free — Clear Blurry Portraits AI | FileWala',
+    title: 'Unblur Face Photo Free – Clear Blurry Portraits | FileWala',
     description: 'Unblur and sharpen blurry portraits and group photos online free using in-browser Multi-Face GFPGAN and Studio Ultra 4K AI with zero uploads.',
     intro: 'Restore blurry faces, eyes, and smiles in single portraits or group photos using client-side WebGPU/WASM neural networks with zero server uploads.',
     section: 'image-tools',
@@ -655,7 +655,7 @@ export const PROGRAMMATIC_SEO_PAGES: Record<string, ProgrammaticTargetPage> = {
   'old-photo-restoration-online': buildSpecializedPortalPage({
     slug: 'old-photo-restoration-online',
     toolName: 'Old & Dark Photo Restoration AI',
-    title: 'Old & Dark Photo Restoration Online Free — AI Face & Shadow Fix | FileWala',
+    title: 'Old & Dark Photo Restoration Free – AI Face Fix | FileWala',
     description: 'Restore vintage, faded, and dark shadow photos free in your browser with Zero-DCE++ Low-Light AI, Real-ESRGAN 4K, and GFPGAN v1.4.',
     intro: 'Bring old, low-light, and low-resolution family photos back to life locally in your browser with optional Dark Shadow AI and 4K Studio Ultra.',
     section: 'image-tools',

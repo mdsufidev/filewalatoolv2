@@ -2,7 +2,6 @@
 
 import React, { useState, useCallback, useEffect } from 'react';
 import dynamic from 'next/dynamic';
-import { Loader2 } from 'lucide-react';
 import { AppErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { Breadcrumbs } from '@/components/navigation/Breadcrumbs';
 import { useToast } from '@/core/toastContext';
@@ -48,9 +47,25 @@ const DocumentTools = dynamic(
 
 function ToolLoadingFallback({ name }: { name: string }) {
   return (
-    <div className="min-h-[50vh] flex flex-col items-center justify-center space-y-3 py-16 text-zinc-500 dark:text-zinc-400">
-      <Loader2 className="w-8 h-8 animate-spin text-[#e11d2a]" />
-      <span className="text-xs font-mono">Initializing {name} in-browser...</span>
+    <div
+      aria-label={`Loading ${name}`}
+      className="w-full max-w-6xl mx-auto space-y-3 sm:space-y-3.5 select-none animate-pulse"
+    >
+      {/* Title Skeleton */}
+      <div className="text-center max-w-xl mx-auto pt-1 flex flex-col items-center gap-2">
+        <div className="h-7 sm:h-8 w-56 rounded-lg bg-[#E2E0D8]/80 dark:bg-[#2A2A27]" />
+        <div className="h-4 w-80 max-w-full rounded-md bg-[#E2E0D8]/50 dark:bg-[#2A2A27]/60" />
+      </div>
+
+      {/* Exact Dropzone Size Skeleton (Zero Layout Shift) */}
+      <div className="w-full max-w-4xl mx-auto">
+        <div className="rounded-xl p-2.5 sm:p-3 bg-[#16A34A]/20 dark:bg-[#15803D]/25">
+          <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-[#16A34A]/35 h-[300px] sm:h-[340px] lg:h-[365px] p-5 gap-3.5">
+            <div className="h-11 sm:h-12 w-56 rounded-lg bg-[#FACC15]/45 dark:bg-[#FACC15]/30" />
+            <div className="h-3.5 w-64 max-w-full rounded bg-[#16A34A]/25 dark:bg-white/10" />
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

@@ -691,7 +691,7 @@ export const SscResizer: React.FC<SscResizerProps> = ({
           </p>
         </div>
 
-        <div className="max-w-[700px] mx-auto">
+        <div className="max-w-4xl mx-auto">
           <Dropzone
             onFilesSelected={handleFileSelected}
             accept="image/*"

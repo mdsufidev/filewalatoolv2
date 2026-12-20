@@ -1006,7 +1006,7 @@ export const MergePdfTool: React.FC<MergePdfToolProps> = ({ onNotify, initialFil
         /* WORKSPACE: DROPZONE & QUEUE MANAGEMENT */
         <div className="space-y-6">
           {files.length === 0 ? (
-            <div className="max-w-[700px] mx-auto space-y-2.5">
+            <div className="max-w-4xl mx-auto space-y-2.5">
               <Dropzone
                 onFilesSelected={(files: File[]) => handleAddFiles(files)}
                 multiple

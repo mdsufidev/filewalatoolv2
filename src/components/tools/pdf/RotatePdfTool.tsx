@@ -312,7 +312,7 @@ export const RotatePdfTool: React.FC<RotatePdfToolProps> = ({ onNotify, initialF
 
       {/* Direct Clean Dropzone */}
       {!file ? (
-        <div className="max-w-[700px] mx-auto">
+        <div className="max-w-4xl mx-auto">
           <Dropzone
             onFilesSelected={(files) => handlePdfLoaded(files[0])}
             accept="application/pdf,.pdf"

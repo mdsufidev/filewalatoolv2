@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { resolveRouteFromUrl } from '@/core/urlRoutes';
@@ -9,6 +8,7 @@ import { PDF_TOOLS_CONTENT } from '@/core/pdfToolsContent';
 import { GOV_TOOLS_CONTENT } from '@/core/govToolsContent';
 import { ALL_TOOLS } from '@/core/toolsData';
 import { ToolWorkspace } from '@/components/tools/ToolWorkspace';
+import { ToolEditorialSeoSection } from '@/components/tools/ToolEditorialSeoSection';
 
 export const dynamicParams = true;
 
@@ -206,52 +206,15 @@ export default async function ToolPage({ params }: Props) {
         canonicalPath={progSeo ? `/${slug}` : undefined}
       />
 
-      {(summaryText || faqs.length > 0) && (
-        <section className="w-full max-w-3xl mx-auto px-4 pb-8">
-          <details className="group rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/40">
-            <summary className="flex items-center justify-between px-4 py-2.5 text-xs font-medium text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 cursor-pointer list-none [&::-webkit-details-marker]:hidden select-none">
-              <span>About {displayName} &amp; FAQs</span>
-              <span className="text-[11px] text-zinc-400 transition-transform group-open:rotate-180">▾</span>
-            </summary>
-            <div className="px-4 pb-4 pt-2.5 border-t border-zinc-200/60 dark:border-zinc-800/60 space-y-3 text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
-              {summaryText && <p>{summaryText}</p>}
-              {faqs.length > 0 && (
-                <div className="space-y-2.5 pt-1">
-                  {faqs.map((faq, idx) => (
-                    <div key={idx}>
-                      <h2 className="font-semibold text-zinc-800 dark:text-zinc-200">{faq.question}</h2>
-                      <p className="mt-0.5">{faq.answer}</p>
-                    </div>
-                  ))}
-                </div>
-              )}
-              {(subToolId === 'compressor' ||
-                subToolId === 'gov-compressor' ||
-                subToolId === 'compress-pdf' ||
-                subToolId === 'resizer' ||
-                subToolId === 'cropper' ||
-                subToolId === 'passport-photo-resize' ||
-                subToolId === 'ssc-resizer' ||
-                subToolId === 'pan-photo-resize' ||
-                subToolId === 'signature-resize' ||
-                subToolId === 'upsc-photo-maker') && (
-                <div className="pt-2 border-t border-zinc-200/60 dark:border-zinc-800/60 flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] font-medium text-zinc-500">Quick limits &amp; portals:</span>
-                  {Object.keys(PROGRAMMATIC_SEO_PAGES).map((kbSlug) => (
-                    <Link
-                      key={kbSlug}
-                      href={`/${kbSlug}`}
-                      className="px-2 py-0.5 rounded-md bg-white dark:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-700 text-[11px] hover:border-zinc-400 transition-colors"
-                    >
-                      {PROGRAMMATIC_SEO_PAGES[kbSlug].toolName}
-                    </Link>
-                  ))}
-                </div>
-              )}
-            </div>
-          </details>
-        </section>
-      )}
+      <div className="px-4">
+        <ToolEditorialSeoSection
+          slug={slug}
+          section={section}
+          displayName={displayName}
+          summaryText={summaryText}
+          faqs={faqs}
+        />
+      </div>
     </main>
   );
 }
