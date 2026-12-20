@@ -983,7 +983,7 @@ export const SignatureResizer: React.FC<SignatureResizerProps> = ({ onNotify, in
                     <img
                       src={resultUrl}
                       alt="Final white-washed PAN signature"
-                      className="w-full h-full object-fill pointer-events-none select-none"
+                      className="w-full h-full object-contain pointer-events-none select-none"
                       draggable={false}
                     />
                   ) : (

@@ -1777,7 +1777,7 @@ export const BackgroundRemoverTool: React.FC<BackgroundRemoverToolProps> = ({
               }}
             >
               <div
-                className="shadow-2xl rounded-sm overflow-hidden"
+                className="relative shadow-2xl rounded-sm overflow-hidden"
                 style={{
                   backgroundImage: isDark
                     ? 'linear-gradient(45deg, #27272a 25%, transparent 25%), linear-gradient(-45deg, #27272a 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #27272a 75%), linear-gradient(-45deg, transparent 75%, #27272a 75%)'
@@ -1787,18 +1787,17 @@ export const BackgroundRemoverTool: React.FC<BackgroundRemoverToolProps> = ({
                   backgroundColor: isDark ? '#18181b' : '#ffffff',
                 }}
               >
-                {showOriginal ? (
+                <canvas
+                  ref={canvasRef}
+                  data-free-canvas="true"
+                  className={`block pointer-events-none ${showOriginal ? 'opacity-0' : ''}`}
+                />
+                {showOriginal && (
                   <img
                     src={currentImage.previewUrl}
                     alt="Original"
-                    className="max-w-none block pointer-events-none"
-                    style={{
-                      width: currentImage.width,
-                      height: currentImage.height,
-                    }}
+                    className="absolute inset-0 w-full h-full object-contain block pointer-events-none"
                   />
-                ) : (
-                  <canvas ref={canvasRef} className="block pointer-events-none" />
                 )}
               </div>
             </div>

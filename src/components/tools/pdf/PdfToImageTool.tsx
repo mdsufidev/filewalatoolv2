@@ -968,7 +968,7 @@ export const PdfToImageTool: React.FC<PdfToImageToolProps> = ({ onNotify, initia
                       alt={`Page ${livePreview.pageNum} preview`}
                       onClick={() => setExpandedImage(livePreview)}
                       draggable={false}
-                      className="max-h-full max-w-full object-contain rounded-md shadow-md cursor-zoom-in transition-opacity"
+                      className="w-full h-full max-h-full max-w-full object-contain rounded-md shadow-md cursor-zoom-in transition-opacity"
                       style={{ opacity: isPreviewRendering ? 0.72 : 1 }}
                     />
                   ) : (

@@ -968,7 +968,7 @@ export const FaceEnhancerTool: React.FC<FaceEnhancerToolProps> = ({ onNotify, in
                   processedSrc={previewSrc}
                   originalLabel="Original"
                   processedLabel={`Enhanced (${upscaleFactor}x)`}
-                  maxHeightClass="max-h-[225px] sm:max-h-[325px] lg:max-h-[410px]"
+                  maxHeightClass="max-h-full"
                 />
               ) : previewSrc ? (
                 <img

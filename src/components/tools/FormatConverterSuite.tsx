@@ -612,7 +612,7 @@ export const FormatConverterSuite: React.FC<FormatConverterSuiteProps> = ({
                 src={showOriginalPreview ? (sourcePreviewUrl || '') : (convertedPreviewUrl || sourcePreviewUrl || '')}
                 alt={showOriginalPreview ? 'Original preview' : 'Converted Output Preview'}
                 draggable={false}
-                className="max-h-[280px] sm:max-h-[360px] lg:max-h-[410px] max-w-full object-contain select-none"
+                className="w-full h-full max-h-full max-w-full object-contain select-none"
               />
             ) : (
               <div className="text-center p-4">

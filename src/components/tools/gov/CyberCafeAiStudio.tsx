@@ -488,20 +488,25 @@ export const CyberCafeAiStudio: React.FC<CyberCafeAiStudioProps> = ({
               onProcessingChange?.(false);
               return;
             }
-            if (activeBlobUrlRef.current) {
-              URL.revokeObjectURL(activeBlobUrlRef.current);
-            }
             const blobUrl = URL.createObjectURL(blob);
-            activeBlobUrlRef.current = blobUrl;
 
             const processedImg = new Image();
             processedImg.onload = () => {
-              if (seq !== compositeSeqRef.current) return;
+              if (seq !== compositeSeqRef.current) {
+                URL.revokeObjectURL(blobUrl);
+                return;
+              }
+              const prevUrl = activeBlobUrlRef.current;
+              activeBlobUrlRef.current = blobUrl;
               onProcessedImage(processedImg);
+              if (prevUrl && prevUrl !== blobUrl) {
+                URL.revokeObjectURL(prevUrl);
+              }
               setIsProcessing(false);
               onProcessingChange?.(false);
             };
             processedImg.onerror = () => {
+              URL.revokeObjectURL(blobUrl);
               if (seq !== compositeSeqRef.current) return;
               setIsProcessing(false);
               onProcessingChange?.(false);

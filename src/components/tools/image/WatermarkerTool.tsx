@@ -661,12 +661,12 @@ export const WatermarkerTool: React.FC<{
                     Drag to position watermark
                   </span>
                 )}
-                {(showOriginalPreview ? currentImage.previewUrl : resultUrl) && (
+                {(showOriginalPreview ? currentImage.previewUrl : (resultUrl || currentImage.previewUrl)) && (
                   <img
-                    src={showOriginalPreview ? currentImage.previewUrl : (resultUrl || '')}
+                    src={showOriginalPreview ? currentImage.previewUrl : (resultUrl || currentImage.previewUrl)}
                     alt={showOriginalPreview ? 'Original image' : 'Watermarked preview'}
                     draggable={false}
-                    className="max-h-full max-w-full object-contain rounded-md shadow-xs pointer-events-none"
+                    className="w-full h-full max-h-full max-w-full object-contain rounded-md shadow-xs pointer-events-none"
                   />
                 )}
               </div>

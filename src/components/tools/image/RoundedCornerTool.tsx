@@ -635,12 +635,12 @@ export const RoundedCornerTool: React.FC<{
                     Drag to position · {cropZoom.toFixed(1)}×
                   </span>
                 )}
-                {(showOriginalPreview ? currentImage.previewUrl : resultUrl) && (
+                {(showOriginalPreview ? currentImage.previewUrl : (resultUrl || currentImage.previewUrl)) && (
                   <img
-                    src={showOriginalPreview ? currentImage.previewUrl : (resultUrl || '')}
+                    src={showOriginalPreview ? currentImage.previewUrl : (resultUrl || currentImage.previewUrl)}
                     alt={showOriginalPreview ? 'Original image' : 'Rounded preview'}
                     draggable={false}
-                    className="max-h-full max-w-full object-contain drop-shadow-sm pointer-events-none"
+                    className="w-full h-full max-h-full max-w-full object-contain drop-shadow-sm pointer-events-none"
                   />
                 )}
               </div>

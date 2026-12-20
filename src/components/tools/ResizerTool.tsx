@@ -1260,7 +1260,7 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
               src={showOriginalPreview || !resizedResult ? sourceImage.previewUrl : resizedResult.url}
               alt={showOriginalPreview ? 'Original preview' : 'Resized preview'}
               draggable={false}
-              className="max-h-full lg:max-h-[410px] max-w-full object-contain select-none"
+              className="w-full h-full max-h-full max-w-full object-contain select-none"
             />
           </>
         }

@@ -124,13 +124,16 @@ export const SscResizer: React.FC<SscResizerProps> = ({
     boxW = Math.round(boxH * cropAspectRatio);
   }
 
-  // Base rendered image size in viewport:
+  // Base rendered image size in viewport (rotation-aware so 90°/270° never leaves blank bars):
   // Photo -> cover mode (fill frame)
   // Signature -> contain mode (fit frame)
+  const isSideways = rotation === 90 || rotation === 270;
+  const effNatW = isSideways ? imageNaturalSize.height : imageNaturalSize.width;
+  const effNatH = isSideways ? imageNaturalSize.width : imageNaturalSize.height;
   let baseW = boxW;
   let baseH = boxH;
-  if (imageNaturalSize.width > 0 && imageNaturalSize.height > 0) {
-    const imgAspect = imageNaturalSize.width / imageNaturalSize.height;
+  if (effNatW > 0 && effNatH > 0) {
+    const imgAspect = effNatW / effNatH;
     if (itemType === 'photo') {
       if (imgAspect > cropAspectRatio) {
         baseH = boxH;
@@ -207,8 +210,9 @@ export const SscResizer: React.FC<SscResizerProps> = ({
     const file = files[0];
     if (!file) return;
 
-    if (!file.type.startsWith('image/')) {
-      onNotify('Invalid File', 'Please select a valid JPEG, PNG, or WebP image.', 'error');
+    const isHeic = /\.(heic|heif)$/i.test(file.name);
+    if (!file.type.startsWith('image/') && !isHeic) {
+      onNotify('Invalid File', 'Please select a valid JPEG, PNG, WebP, or HEIC image.', 'error');
       return;
     }
 

@@ -286,7 +286,7 @@ export const CropRotateTool: React.FC<CropRotateToolProps> = ({
     const img = sourceImage.imageElement;
     ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
     ctx.restore();
-  }, [sourceImage, showResultPreview, currentTransformedW, currentTransformedH, rotation, straightenAngle, coverScale, flipH, flipV]);
+  }, [sourceImage, showResultPreview, currentTransformedW, currentTransformedH, rotation, straightenAngle, coverScale, flipH, flipV, stageDisplaySize]);
 
   // Build an in-memory transformed canvas (rotated, straightened and flipped) for crop exports
   const renderTransformedCanvas = useCallback((): HTMLCanvasElement | null => {
@@ -759,25 +759,30 @@ export const CropRotateTool: React.FC<CropRotateToolProps> = ({
 
     const recomputeSize = () => {
       const rect = container.getBoundingClientRect();
+      if (rect.width < 60 || rect.height < 60) return;
       const style = window.getComputedStyle(container);
       const padX = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
       const padY = (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0);
-      const availW = Math.max(40, rect.width - padX);
-      const availH = Math.max(40, rect.height - padY);
+      const availW = Math.max(60, rect.width - padX);
+      const availH = Math.max(60, rect.height - padY);
       const scale = Math.min(availW / currentTransformedW, availH / currentTransformedH);
-      const nextW = Math.max(40, Math.floor(currentTransformedW * scale));
-      const nextH = Math.max(40, Math.floor(currentTransformedH * scale));
+      const nextW = Math.max(60, Math.floor(currentTransformedW * scale));
+      const nextH = Math.max(60, Math.floor(currentTransformedH * scale));
       setStageDisplaySize((prev) =>
         prev && prev.width === nextW && prev.height === nextH ? prev : { width: nextW, height: nextH }
       );
     };
 
     recomputeSize();
-    if (typeof ResizeObserver !== 'undefined') {
-      const observer = new ResizeObserver(() => recomputeSize());
-      observer.observe(container);
-      return () => observer.disconnect();
-    }
+    const rafId = requestAnimationFrame(recomputeSize);
+    window.addEventListener('resize', recomputeSize);
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => recomputeSize()) : null;
+    observer?.observe(container);
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', recomputeSize);
+      observer?.disconnect();
+    };
   }, [sourceImage, showResultPreview, currentTransformedW, currentTransformedH]);
 
   /* -------------------------------------------------------------
@@ -1299,7 +1304,7 @@ export const CropRotateTool: React.FC<CropRotateToolProps> = ({
                   src={previewBlobUrl}
                   alt="Cropped result preview"
                   draggable={false}
-                  className="max-h-[270px] sm:max-h-[340px] lg:max-h-[395px] max-w-full object-contain select-none"
+                  className="w-full h-full max-h-full max-w-full object-contain select-none"
                 />
               </div>
             </div>

@@ -737,12 +737,12 @@ export const MemeGeneratorTool: React.FC<{
                     Drag to move &ldquo;{selectedBox.text.slice(0, 18) || 'Box'}&rdquo;
                   </span>
                 )}
-                {(showOriginalPreview ? currentImage.previewUrl : resultUrl) && (
+                {(showOriginalPreview ? currentImage.previewUrl : (resultUrl || currentImage.previewUrl)) && (
                   <img
-                    src={showOriginalPreview ? currentImage.previewUrl : (resultUrl || '')}
+                    src={showOriginalPreview ? currentImage.previewUrl : (resultUrl || currentImage.previewUrl)}
                     alt={showOriginalPreview ? 'Original image' : 'Generated Meme Preview'}
                     draggable={false}
-                    className="max-h-full max-w-full object-contain rounded-md shadow-xs pointer-events-none"
+                    className="w-full h-full max-h-full max-w-full object-contain rounded-md shadow-xs pointer-events-none"
                   />
                 )}
               </div>

@@ -1210,7 +1210,7 @@ export const PanPhotoResizer: React.FC<PanPhotoResizerProps> = ({ onNotify, init
                     <img
                       src={resultUrl}
                       alt="Final compressed PAN photo"
-                      className="w-full h-full object-fill pointer-events-none select-none"
+                      className="w-full h-full object-contain pointer-events-none select-none"
                       draggable={false}
                     />
                   ) : (

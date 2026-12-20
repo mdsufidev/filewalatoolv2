@@ -104,11 +104,13 @@ export const RotatePdfTool: React.FC<RotatePdfToolProps> = ({ onNotify, initialF
 
         const viewport = page.getViewport({ scale: 0.35 });
         const canvas = document.createElement('canvas');
-        canvas.width = viewport.width;
-        canvas.height = viewport.height;
+        canvas.width = Math.max(1, Math.round(viewport.width));
+        canvas.height = Math.max(1, Math.round(viewport.height));
         const ctx = canvas.getContext('2d');
 
         if (ctx) {
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
           await page.render({
             canvasContext: ctx,
             viewport,
@@ -522,7 +524,9 @@ export const RotatePdfTool: React.FC<RotatePdfToolProps> = ({ onNotify, initialF
                           style={{
                             transform: `rotate(${rotationDelta}deg)`,
                           }}
-                          className="max-h-full max-w-full object-contain transition-transform duration-300"
+                          className={`object-contain transition-transform duration-300 ${
+                            rotationDelta % 180 !== 0 ? 'max-h-[72%] max-w-[72%]' : 'max-h-full max-w-full'
+                          }`}
                         />
                       ) : (
                         <div className="text-zinc-500 text-xs font-mono">

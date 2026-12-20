@@ -184,7 +184,10 @@ export const PdfPageView: React.FC<PdfPageViewProps> = ({
         const page = await doc.getPage(pageNumber);
         if (seq !== seqRef.current) return;
 
-        const viewport = page.getViewport({ scale: computedScale, rotation });
+        const viewport = page.getViewport({
+          scale: computedScale,
+          rotation: ((page.rotate || 0) + rotation) % 360,
+        });
         const pixelW = Math.max(1, Math.round(viewport.width * dpr));
         const pixelH = Math.max(1, Math.round(viewport.height * dpr));
 

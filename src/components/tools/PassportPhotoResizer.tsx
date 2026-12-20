@@ -1196,7 +1196,7 @@ export const PassportPhotoResizer: React.FC<PassportPhotoResizerProps> = ({ onNo
                     <img
                       src={resultUrl}
                       alt="Final compressed passport photo"
-                      className="w-full h-full object-fill pointer-events-none select-none"
+                      className="w-full h-full object-contain pointer-events-none select-none"
                       draggable={false}
                     />
                   ) : (

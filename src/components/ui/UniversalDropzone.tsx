@@ -169,9 +169,8 @@ export const UniversalDropzone: React.FC<UniversalDropzoneProps> = ({
       const mime = file.type.toLowerCase();
       if (mime && allowedMimes.has(mime)) return true;
 
-      // Windows/browser clipboards often emit image/bmp, image/x-png, etc.
+      // Mobile browsers & clipboards often emit image/jpg, image/pjpeg, image/bmp, image/x-png, etc.
       if (
-        fromClipboard &&
         mime.startsWith('image/') &&
         Array.from(allowedMimes).some((m) => m.startsWith('image/'))
       ) {

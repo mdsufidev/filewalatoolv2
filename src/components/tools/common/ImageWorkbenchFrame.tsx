@@ -84,6 +84,19 @@ export const ImageWorkbenchFrame: React.FC<ImageWorkbenchFrameProps> = ({
   const [mobileStageSize, setMobileStageSize] = useState<{ w: number; h: number } | null>(null);
   const [desktopStageSize, setDesktopStageSize] = useState<{ w: number; h: number } | null>(null);
 
+  const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 1024 : false
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const mq = window.matchMedia('(max-width: 1023px)');
+    const sync = () => setIsMobileViewport(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+
   useEffect(() => {
     const observeEl = (
       el: HTMLDivElement | null,
@@ -104,13 +117,17 @@ export const ImageWorkbenchFrame: React.FC<ImageWorkbenchFrameProps> = ({
       return () => ro.disconnect();
     };
 
-    const cleanupMobile = observeEl(mobileStageRef.current, setMobileStageSize);
-    const cleanupDesktop = observeEl(desktopStageRef.current, setDesktopStageSize);
+    const cleanupMobile = isMobileViewport
+      ? observeEl(mobileStageRef.current, setMobileStageSize)
+      : undefined;
+    const cleanupDesktop = !isMobileViewport
+      ? observeEl(desktopStageRef.current, setDesktopStageSize)
+      : undefined;
     return () => {
       cleanupMobile?.();
       cleanupDesktop?.();
     };
-  }, []);
+  }, [isMobileViewport]);
 
   return (
     <>
@@ -118,6 +135,7 @@ export const ImageWorkbenchFrame: React.FC<ImageWorkbenchFrameProps> = ({
           MOBILE NO-SCROLL VIEWPORT EDITOR (< 1024px ONLY)
           Normal flow so scrolling down reveals SEO guide & Footer
       ========================================================= */}
+      {isMobileViewport ? (
       <div className="lg:hidden h-[calc(100dvh-118px)] min-h-[460px] flex flex-col justify-between gap-1.5 pb-[64px]">
         {/* Large Live Preview Stage (~55%+ of viewport) */}
         <div className="flex-1 min-h-[240px] border rounded-[6px] p-2 flex flex-col justify-between gap-1 overflow-hidden bg-[#FAF9F6] border-[#E2E0D8] dark:bg-[#1B1B19] dark:border-[#2A2A27]">
@@ -194,7 +212,7 @@ export const ImageWorkbenchFrame: React.FC<ImageWorkbenchFrameProps> = ({
             <div
               className={`absolute inset-0 flex items-center justify-center p-1 ${
                 mobileStageSize
-                  ? '[&_img.object-contain]:max-w-[var(--fwt-stage-w)] [&_img.object-contain]:max-h-[var(--fwt-stage-h)] [&_canvas]:max-w-[var(--fwt-stage-w)] [&_canvas]:max-h-[var(--fwt-stage-h)]'
+                  ? '[&_img.object-contain]:max-w-[var(--fwt-stage-w)] [&_img.object-contain]:max-h-[var(--fwt-stage-h)] [&_canvas:not([data-free-canvas])]:max-w-[var(--fwt-stage-w)] [&_canvas:not([data-free-canvas])]:max-h-[var(--fwt-stage-h)] [&_canvas:not([data-free-canvas])]:object-contain'
                   : ''
               }`}
             >
@@ -211,7 +229,7 @@ export const ImageWorkbenchFrame: React.FC<ImageWorkbenchFrameProps> = ({
         </div>
 
         {/* Docked Mobile Controls / Export Panel */}
-        <div className="shrink-0 rounded-[6px] border border-[#E2E0D8] bg-[#FAF9F6] p-2.5 space-y-2 dark:border-[#2A2A27] dark:bg-[#1B1B19]">
+        <div className="shrink-0 h-[27dvh] min-h-[175px] max-h-[220px] flex flex-col rounded-[6px] border border-[#E2E0D8] bg-[#FAF9F6] p-2.5 space-y-2 overflow-hidden dark:border-[#2A2A27] dark:bg-[#1B1B19]">
           {mobilePanels && mobilePanels.length > 0 ? (
             <>
               <div
@@ -254,7 +272,7 @@ export const ImageWorkbenchFrame: React.FC<ImageWorkbenchFrameProps> = ({
                 </button>
               </div>
 
-              <div className="pt-0.5 space-y-1.5">
+              <div className="pt-0.5 space-y-1.5 flex-1 min-h-0 overflow-y-auto no-scrollbar pr-0.5">
                 {mobileDockTab === 'export' ? (
                   <div className="space-y-2.5">
                     {onFilenameChange && (
@@ -306,7 +324,7 @@ export const ImageWorkbenchFrame: React.FC<ImageWorkbenchFrameProps> = ({
                 </button>
               </div>
 
-              <div className="max-h-[30dvh] overflow-y-auto no-scrollbar pr-0.5 space-y-2.5">
+              <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pr-0.5 space-y-2.5">
                 {mobileDockTab !== 'export' ? (
                   rightControls
                 ) : (
@@ -336,10 +354,10 @@ export const ImageWorkbenchFrame: React.FC<ImageWorkbenchFrameProps> = ({
           )}
         </div>
       </div>
-
-      {/* =========================================================
+      ) : (
+      /* =========================================================
           DESKTOP 2-COLUMN WORKBENCH (lg: UNCHANGED)
-      ========================================================= */}
+      ========================================================= */
       <div className="hidden lg:grid lg:grid-cols-12 gap-4 items-start">
         {/* LEFT COLUMN: Fixed-Height lg:h-[550px] Canvas Card */}
         <div className="lg:col-span-7 xl:col-span-8 flex flex-col">
@@ -408,7 +426,7 @@ export const ImageWorkbenchFrame: React.FC<ImageWorkbenchFrameProps> = ({
               ref={desktopStageRef}
               className={`relative rounded-[6px] overflow-hidden bg-[#F5F4F0] dark:bg-[#161615] lg:h-[395px] xl:h-[425px] shrink-0 flex items-center justify-center border border-[#E2E0D8] dark:border-[#2A2A27] ${
                 desktopStageSize
-                  ? '[&_img.object-contain]:max-w-[var(--fwt-stage-w)] [&_img.object-contain]:max-h-[var(--fwt-stage-h)] [&_canvas]:max-w-[var(--fwt-stage-w)] [&_canvas]:max-h-[var(--fwt-stage-h)]'
+                  ? '[&_img.object-contain]:max-w-[var(--fwt-stage-w)] [&_img.object-contain]:max-h-[var(--fwt-stage-h)] [&_canvas:not([data-free-canvas])]:max-w-[var(--fwt-stage-w)] [&_canvas:not([data-free-canvas])]:max-h-[var(--fwt-stage-h)] [&_canvas:not([data-free-canvas])]:object-contain'
                   : ''
               } ${canvasClassName}`}
               style={{
@@ -478,6 +496,7 @@ export const ImageWorkbenchFrame: React.FC<ImageWorkbenchFrameProps> = ({
           </div>
         </div>
       </div>
+      )}
     </>
   );
 };

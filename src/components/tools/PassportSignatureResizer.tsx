@@ -992,7 +992,7 @@ export const PassportSignatureResizer: React.FC<PassportSignatureResizerProps> =
                     <img
                       src={resultUrl}
                       alt="Final white-washed Passport Seva signature"
-                      className="w-full h-full object-fill pointer-events-none select-none"
+                      className="w-full h-full object-contain pointer-events-none select-none"
                       draggable={false}
                     />
                   ) : (

@@ -160,7 +160,7 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
     }
     window.addEventListener('resize', measure);
     return () => window.removeEventListener('resize', measure);
-  }, []);
+  }, [Boolean(file)]);
 
   // Load PDF document + progressive page dimensions
   const loadDocument = useCallback(async (password?: string) => {

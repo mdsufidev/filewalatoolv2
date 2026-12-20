@@ -1254,7 +1254,7 @@ export const UpscPhotoMaker: React.FC<UpscPhotoMakerProps> = ({ onNotify, initia
                     <img
                       src={resultUrl}
                       alt="Final UPSC OTR compliant photo"
-                      className="w-full h-full object-fill pointer-events-none select-none"
+                      className="w-full h-full object-contain pointer-events-none select-none"
                       draggable={false}
                     />
                   ) : (

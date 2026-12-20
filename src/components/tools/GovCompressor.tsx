@@ -249,6 +249,20 @@ export const GovCompressor: React.FC<GovCompressorProps> = ({
   resultUrlRef.current = resultUrl;
   resultThumbUrlRef.current = resultThumbUrl;
 
+  // Invalidate stale compressed output if preset, KB limits, or clarity boost change
+  useEffect(() => {
+    setResultBlob(null);
+    setResultSizeBytes(0);
+    if (resultUrlRef.current) {
+      revokeSafeObjectURL(resultUrlRef.current);
+      setResultUrl(null);
+    }
+    if (resultThumbUrlRef.current) {
+      revokeSafeObjectURL(resultThumbUrlRef.current);
+      setResultThumbUrl(null);
+    }
+  }, [selectedPreset, customMinKb, customMaxKb, textClarityBoost]);
+
   const activePreset = GOV_PRESETS[selectedPreset];
   const maxKb =
     selectedPreset === 'custom' ? Math.max(10, Math.min(2500, customMaxKb || 100)) : activePreset.targetMaxKb;

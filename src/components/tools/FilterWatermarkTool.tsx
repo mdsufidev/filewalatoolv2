@@ -706,7 +706,7 @@ export const FilterWatermarkTool: React.FC<{
                 }
                 alt={showOriginalPreview ? 'Original image' : 'Filtered preview'}
                 draggable={false}
-                className="max-h-full max-w-full object-contain rounded-lg shadow-sm select-none"
+                className="w-full h-full max-h-full max-w-full object-contain rounded-lg shadow-sm select-none"
                 style={{
                   filter: showOriginalPreview || isSyncedWithCanvas ? undefined : liveCssFilter,
                 }}
