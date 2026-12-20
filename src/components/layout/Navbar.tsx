@@ -377,14 +377,16 @@ export const Navbar: React.FC<NavbarProps> = ({
                   </button>
 
                   {isOpen && (
-                    <div className="absolute left-0 top-full pt-1 z-50">
+                    <div className="absolute left-0 top-full -mt-1 pt-1 z-50">
                       <div
                         id={popoverId}
                         role="menu"
                         aria-label={`${category.label} tools`}
-                        className="w-72 rounded-[6px] border border-[#E2E0D8] bg-[#F5F4F0] py-1.5 dark:border-[#2E2E2B] dark:bg-[#1B1B19]"
+                        className={`rounded-lg border border-[#D6D3C9] bg-[#FFFFFF] py-1 shadow-xl shadow-black/[0.08] dark:border-[#2E2E2B] dark:bg-[#1E1E1C] dark:shadow-black/50 ${
+                          items.length > 7 ? 'w-[470px]' : 'w-72'
+                        }`}
                       >
-                        <div className="flex items-center justify-between border-b border-[#E2E0D8] px-3.5 py-2 dark:border-[#2E2E2B]">
+                        <div className="flex items-center justify-between border-b border-[#E2E0D8] px-3 py-1.5 dark:border-[#2E2E2B]">
                           <span className="text-[11px] font-semibold uppercase tracking-wider text-[#5E5D59] dark:text-[#9D9B95]">
                             {category.label}
                           </span>
@@ -398,7 +400,13 @@ export const Navbar: React.FC<NavbarProps> = ({
                           </a>
                         </div>
 
-                        <ul className="max-h-[65vh] overflow-y-auto py-1">
+                        <ul
+                          className={`max-h-[65vh] overflow-y-auto ${
+                            items.length > 7
+                              ? 'grid grid-cols-2 gap-x-1 gap-y-0.5 p-1.5'
+                              : 'space-y-0.5 p-1.5'
+                          }`}
+                        >
                           {items.map((tool) => {
                             const isCurrentTool = activeToolId === tool.id;
                             return (
@@ -416,10 +424,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                                       tool.subToolId
                                     )
                                   }
-                                  className={`group/item flex items-center justify-between px-3.5 py-2 text-[14.5px] font-medium tracking-[-0.01em] transition-colors ${
+                                  className={`group/item flex items-center justify-between rounded-md px-2.5 py-1.5 text-[13.5px] font-medium tracking-[-0.01em] transition-colors ${
                                     isCurrentTool
-                                      ? 'bg-[#EAE8E1] font-semibold text-[#171717] dark:bg-[#262623] dark:text-[#F5F4F0]'
-                                      : 'text-[#3A3936] hover:bg-[#EAE8E1] hover:text-[#171717] dark:text-[#C5C3BC] dark:hover:bg-[#262623] dark:hover:text-[#F5F4F0]'
+                                      ? 'bg-[#F5F4F0] font-semibold text-[#171717] dark:bg-[#2A2A27] dark:text-[#F5F4F0]'
+                                      : 'text-[#3A3936] hover:bg-[#F5F4F0] hover:text-[#171717] dark:text-[#C5C3BC] dark:hover:bg-[#2A2A27] dark:hover:text-[#F5F4F0]'
                                   }`}
                                 >
                                   <span className="truncate">{tool.name}</span>

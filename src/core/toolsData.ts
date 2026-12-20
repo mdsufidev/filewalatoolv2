@@ -123,7 +123,7 @@ export const ALL_TOOLS: ToolItem[] = [
   },
   {
     id: 'face-enhancer',
-    name: 'AI Face Enhancer & Retouch',
+    name: 'Face Enhancer',
     category: 'image-tools',
     description: 'Enhance portrait photos with AI skin smoothing, eye & hair sharpening, blemish softening, and 2x/4x HD upscaling in real-time.',
     targetKeyword: 'AI Face Enhancer online free / Photo face retouch and skin smoother',
@@ -147,7 +147,7 @@ export const ALL_TOOLS: ToolItem[] = [
   },
   {
     id: 'base64-img',
-    name: 'Image to Base64 Converter',
+    name: 'Image to Base64',
     category: 'image-tools',
     description: 'Convert images to Base64 Data URI strings, HTML <img> tags, and CSS background code.',
     targetKeyword: 'Convert image to Base64 string online',
@@ -159,7 +159,7 @@ export const ALL_TOOLS: ToolItem[] = [
   },
   {
     id: 'rounded-img',
-    name: 'Rounded Corner Image Maker',
+    name: 'Round Image Corners',
     category: 'image-tools',
     description: 'Add custom border radius or create 50% circle profile avatars with transparent outer edges.',
     targetKeyword: 'Add border radius to image / Round image corners online',
@@ -171,7 +171,7 @@ export const ALL_TOOLS: ToolItem[] = [
   },
   {
     id: 'watermark-img',
-    name: 'Image Watermarker (Add Text/Logo)',
+    name: 'Watermark Image',
     category: 'image-tools',
     description: 'Protect photos with custom text or logo watermarks, adjustable opacity, and diagonal tiling.',
     targetKeyword: 'Add watermark to images online for free',
@@ -183,7 +183,7 @@ export const ALL_TOOLS: ToolItem[] = [
   },
   {
     id: 'meme-img',
-    name: 'Meme Generator / Image Captioner',
+    name: 'Meme Generator',
     category: 'image-tools',
     description: 'Add bold top and bottom captions in classic Impact font with outline strokes for social media.',
     targetKeyword: 'Add text to image / Meme generator online',
@@ -195,7 +195,7 @@ export const ALL_TOOLS: ToolItem[] = [
   },
   {
     id: 'palette-img',
-    name: 'Color Palette Extractor',
+    name: 'Color Palette',
     category: 'image-tools',
     description: 'Extract dominant color palettes, test pixel colors with an interactive eyedropper, and copy HEX/RGB codes.',
     targetKeyword: 'Extract color palette from image / Image color picker',
@@ -207,7 +207,7 @@ export const ALL_TOOLS: ToolItem[] = [
   },
   {
     id: 'image-to-text',
-    name: 'Image to Text (OCR)',
+    name: 'Image to Text',
     category: 'image-tools',
     description: 'Extract editable English & Hindi text from photos, screenshots, and documents locally in your browser.',
     targetKeyword: 'Extract text from image online / Photo to Text OCR',
@@ -219,7 +219,7 @@ export const ALL_TOOLS: ToolItem[] = [
   },
   {
     id: 'batch-img',
-    name: 'Batch Image Processor',
+    name: 'Batch Image Editor',
     category: 'image-tools',
     description: 'Bulk process, compress, crop, and convert dozens of images simultaneously and download as a ZIP archive.',
     targetKeyword: 'Bulk process multiple images and download as ZIP archive',
@@ -231,7 +231,7 @@ export const ALL_TOOLS: ToolItem[] = [
   },
   {
     id: 'adjust-img',
-    name: 'Image Filters & Adjust',
+    name: 'Photo Filters',
     category: 'image-tools',
     description: 'Fine-tune brightness, contrast, saturation, exposure, and apply monochrome filters right in your browser.',
     targetKeyword: 'Brightness, contrast, saturation & blur photo editing',
@@ -271,7 +271,7 @@ export const ALL_TOOLS: ToolItem[] = [
   },
   {
     id: 'pdf-to-jpg',
-    name: 'PDF to Image Converter',
+    name: 'PDF to Image',
     category: 'pdf-tools',
     secondaryCategories: ['convert'],
     description: 'Convert PDF pages to high-resolution JPG, PNG, or WebP images client-side with custom DPI scale and bulk ZIP download.',
@@ -284,7 +284,7 @@ export const ALL_TOOLS: ToolItem[] = [
   },
   {
     id: 'image-to-pdf',
-    name: 'Image to PDF Converter',
+    name: 'Image to PDF',
     category: 'pdf-tools',
     secondaryCategories: ['convert'],
     description: 'Turn JPG or PNG photos into a single PDF document with custom margins and page orientations.',
@@ -309,7 +309,7 @@ export const ALL_TOOLS: ToolItem[] = [
   },
   {
     id: 'rotate-pdf',
-    name: 'Rotate PDF Pages',
+    name: 'Rotate PDF',
     category: 'pdf-tools',
     description: 'Rotate PDF orientation (Portrait/Landscape) by 90°, 180°, or 270° degrees permanently.',
     targetKeyword: 'Rotate PDF orientation (Portrait/Landscape)',
@@ -321,7 +321,7 @@ export const ALL_TOOLS: ToolItem[] = [
   },
   {
     id: 'pdf-to-text',
-    name: 'PDF to Searchable Text (OCR)',
+    name: 'PDF to Text',
     category: 'pdf-tools',
     description: 'Extract searchable, editable text from scanned or digital PDF documents directly in the browser with client-side Tesseract.js OCR.',
     targetKeyword: 'PDF OCR: Extract text from scanned PDF documents online',
@@ -333,7 +333,7 @@ export const ALL_TOOLS: ToolItem[] = [
   },
   {
     id: 'pdf-to-word',
-    name: 'PDF to Word Converter',
+    name: 'PDF to Word',
     category: 'pdf-tools',
     description: 'Convert PDF documents into editable Microsoft Word (.docx) documents client-side, preserving text flow and headings.',
     targetKeyword: 'Convert PDF to Word DOCX online for free',
@@ -349,7 +349,7 @@ export const ALL_TOOLS: ToolItem[] = [
   // ==========================================
   {
     id: 'convert-png-webp',
-    name: 'PNG to WebP Converter',
+    name: 'PNG to WebP',
     category: 'convert',
     description: 'Convert PNG graphics to next-generation Google WebP preserving transparency and reducing size.',
     targetKeyword: 'PNG to WebP converter online',
@@ -361,7 +361,7 @@ export const ALL_TOOLS: ToolItem[] = [
   },
   {
     id: 'convert-webp-jpg',
-    name: 'WebP to JPG Converter',
+    name: 'WebP to JPG',
     category: 'convert',
     description: 'Convert WebP photos to universal standard JPEG images for compatibility with all programs.',
     targetKeyword: 'WebP to JPG converter online',
@@ -373,7 +373,7 @@ export const ALL_TOOLS: ToolItem[] = [
   },
   {
     id: 'convert-heic-jpg',
-    name: 'HEIC to JPG Converter',
+    name: 'HEIC to JPG',
     category: 'convert',
     description: 'Convert Apple iPhone & iPad HEIC camera photos to standard JPG right inside your browser.',
     targetKeyword: 'HEIC to JPG converter for iPhone',
@@ -385,7 +385,7 @@ export const ALL_TOOLS: ToolItem[] = [
   },
   {
     id: 'convert-jpg-webp',
-    name: 'JPG to WebP Converter',
+    name: 'JPG to WebP',
     category: 'convert',
     description: 'Compress standard JPEG photos into lightweight Google WebP files with high visual fidelity.',
     targetKeyword: 'JPG to WebP converter online',
@@ -397,7 +397,7 @@ export const ALL_TOOLS: ToolItem[] = [
   },
   {
     id: 'convert-png-jpg',
-    name: 'PNG to JPG Converter',
+    name: 'PNG to JPG',
     category: 'convert',
     description: 'Convert transparent or heavy PNG files to compressed JPG files with clean white background fill.',
     targetKeyword: 'PNG to JPG converter online',
@@ -409,7 +409,7 @@ export const ALL_TOOLS: ToolItem[] = [
   },
   {
     id: 'convert-jpg-png',
-    name: 'JPG to PNG Converter',
+    name: 'JPG to PNG',
     category: 'convert',
     description: 'Convert compressed JPEG into lossless raster PNG format without further lossy recompression.',
     targetKeyword: 'JPG to PNG converter online',
@@ -421,7 +421,7 @@ export const ALL_TOOLS: ToolItem[] = [
   },
   {
     id: 'convert-avif-jpg',
-    name: 'AVIF to JPG Converter',
+    name: 'AVIF to JPG',
     category: 'convert',
     description: 'Modern AVIF images converted into legacy JPG format compatible with all operating systems.',
     targetKeyword: 'AVIF to JPG converter online',
@@ -433,7 +433,7 @@ export const ALL_TOOLS: ToolItem[] = [
   },
   {
     id: 'convert-svg-png',
-    name: 'SVG to PNG Converter',
+    name: 'SVG to PNG',
     category: 'convert',
     description: 'Convert vector SVG graphics into raster high-resolution PNG format with transparent backgrounds.',
     targetKeyword: 'SVG to PNG vector rasterizer',
@@ -497,7 +497,7 @@ export const ALL_TOOLS: ToolItem[] = [
   },
   {
     id: 'upsc-photo-maker',
-    name: 'UPSC Photo Maker (Name + Date)',
+    name: 'UPSC Photo Maker',
     category: 'document-tools',
     description: 'Generate UPSC OTR compliant photographs with candidate Name & Date of Photo (DOP) printed on bottom banner (350×350 px, 20–300 KB).',
     targetKeyword: 'UPSC photo resizer online with name and date stamp DOP',
@@ -509,7 +509,7 @@ export const ALL_TOOLS: ToolItem[] = [
   },
   {
     id: 'ssc-resizer',
-    name: 'SSC Photo & Signature Resizer',
+    name: 'SSC Photo & Sign',
     category: 'document-tools',
     description: 'Strict byte-bound compressor for SSC CGL, CHSL, MTS, and GD. Photo: 350×450 px (20–50 KB); Signature: strictly 10–20 KB (140×60 px).',
     targetKeyword: 'SSC photo and signature resizer 20kb 50kb 10kb 20kb',
@@ -521,7 +521,7 @@ export const ALL_TOOLS: ToolItem[] = [
   },
   {
     id: 'gov-compressor',
-    name: 'Gov Form Document Compressor',
+    name: 'Gov Doc Compressor',
     category: 'document-tools',
     description: 'Shrink Aadhaar card, marksheets, and certificates strictly under 100 KB, 200 KB, or 500 KB for EPFO, Banking, and State PSC portals.',
     targetKeyword: 'Compress document under 100kb 200kb online pdf image',
