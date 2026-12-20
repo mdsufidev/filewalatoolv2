@@ -995,7 +995,7 @@ export const CompressPdfTool: React.FC<CompressPdfToolProps> = ({ onNotify, init
             </div>
 
             {/* File Queue Items */}
-            <div className="space-y-2.5 max-h-[320px] overflow-y-auto pr-0.5">
+            <div className="space-y-2.5 max-h-[220px] lg:max-h-[320px] overflow-y-auto pr-0.5">
               {items.map((item) => (
                 <div
                   key={item.id}

@@ -1143,7 +1143,7 @@ export const MergePdfTool: React.FC<MergePdfToolProps> = ({ onNotify, initialFil
               </div>
 
               {/* Items List (Supports Drag & Drop Reorder + Page 1 Thumbnails + Per-File Page Range) */}
-              <div className="space-y-1.5 max-h-[280px] sm:max-h-[340px] overflow-y-auto pr-1">
+              <div className="space-y-1.5 max-h-[220px] sm:max-h-[280px] lg:max-h-[340px] overflow-y-auto pr-1">
                 {files.map((item, index) => {
                   const selectedPageCount =
                     item.pageCount !== null

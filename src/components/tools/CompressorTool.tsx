@@ -32,6 +32,8 @@ import {
   Loader2,
   Archive,
   Pencil,
+  RotateCcw,
+  Plus,
 } from 'lucide-react';
 import { UniversalDropzone } from '../ui/UniversalDropzone';
 import JSZip from 'jszip';
@@ -349,6 +351,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
   const [activeQueueId, setActiveQueueId] = useState<string | null>(null);
   const [isZipping, setIsZipping] = useState<boolean>(false);
   const [zipProgress, setZipProgress] = useState<{ done: number; total: number } | null>(null);
+  const [mobileTab, setMobileTab] = useState<'quality' | 'format' | 'scale' | 'more'>('quality');
 
   // File input ref
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -1084,7 +1087,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
       onDragOver={handleWorkspaceDragOver}
       onDragLeave={handleWorkspaceDragLeave}
       onDrop={handleWorkspaceDrop}
-      className="w-full max-w-6xl mx-auto space-y-2 sm:space-y-2.5 animate-in fade-in duration-200 relative select-none pb-16 lg:pb-0"
+      className="w-full max-w-6xl mx-auto h-[calc(100dvh-118px)] min-h-[480px] flex flex-col justify-between lg:h-auto lg:min-h-0 lg:block lg:space-y-2.5 animate-in fade-in duration-200 relative select-none"
     >
       {/* Hidden input for adding or replacing images from workspace */}
       <input
@@ -1116,95 +1119,423 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
         </div>
       )}
 
-      {/* Compact Top Workbench Header */}
-      <WorkbenchHeader
-        title={customTitle || (initialTargetKb ? `Compress Image to ${initialTargetKb}KB` : 'Image Compressor')}
-        onReset={handleReset}
-        onReplace={() => workspaceFileInputRef.current?.click()}
-        replaceLabel="Add / Change"
-      />
+      {/* =========================================================
+          MOBILE NO-SCROLL EDITOR SHELL (< 1024px ONLY)
+      ========================================================= */}
+      <div className="lg:hidden flex-1 min-h-0 flex flex-col justify-between gap-2">
+        {/* Mobile Top Compact Bar */}
+        <div className="flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <button
+              type="button"
+              onClick={handleReset}
+              aria-label="Reset and upload new image"
+              className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-[#E2E0D8] bg-[#FFFFFF] px-2.5 text-xs font-medium text-[#171717] dark:border-[#2E2E2B] dark:bg-[#1B1B19] dark:text-[#F5F4F0] shrink-0"
+            >
+              <RotateCcw className="h-3.5 w-3.5 text-[#5E5D59]" />
+              <span>New</span>
+            </button>
 
-      {/* Horizontal Batch Queue Filmstrip (auto-appears when 2+ images loaded) */}
-      <ImageQueueStrip
-        items={queue}
-        activeId={activeQueueId}
-        onSelect={handleSelectQueueItem}
-        onRemove={handleRemoveQueueItem}
-        onAddFiles={(files) => void enqueueFiles(files, 'append')}
-        isDark={isDark}
-      />
+            <div className="min-w-0">
+              <p className="truncate text-xs font-semibold text-[#171717] dark:text-[#F5F4F0]">
+                {customFilename || sourceImage.name}
+              </p>
+              <p className="text-[10px] font-mono text-[#5E5D59] dark:text-[#9D9B95]">
+                {sourceImage.width}×{sourceImage.height} · {formatFileSize(sourceImage.originalSize)}
+              </p>
+            </div>
+          </div>
 
-      {/* Main Grid: Left Fixed Comparison Canvas / Right Controls */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4 items-start">
-        {/* LEFT COLUMN: Fixed-Height Before & After Comparison Preview Card */}
-        <div className="lg:col-span-7 xl:col-span-8 flex flex-col">
-          <div
-            className="border rounded-[6px] p-3 sm:p-3.5 flex flex-col justify-between space-y-2 lg:h-[550px] transition-colors relative overflow-hidden bg-[#FAF9F6] border-[#E2E0D8] dark:bg-[#1B1B19] dark:border-[#2A2A27]"
-          >
-            {/* Header bar inside left card with editable filename */}
-            <div className="flex items-center justify-between gap-3 px-0.5 shrink-0">
-              <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                <div
-                  className="w-7 h-7 rounded-[6px] shrink-0 flex items-center justify-center border bg-[#F5F4F0] border-[#E2E0D8] text-[#5E5D59] dark:bg-[#161615] dark:border-[#2E2E2B] dark:text-[#9D9B95]"
-                >
-                  <ImageIcon className="w-3.5 h-3.5" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1 max-w-xs sm:max-w-sm">
-                    <input
-                      type="text"
-                      value={customFilename}
-                      onChange={(e) => {
-                        const nextBase = e.target.value;
-                        setCustomFilename(nextBase);
-                        if (activeQueueId) {
-                          const origExt = sourceImage.name.match(/\.[^/.]+$/)?.[0] || '.jpg';
-                          const clean = nextBase.trim() || sourceImage.name.replace(/\.[^/.]+$/, '');
-                          setQueue((prev) =>
-                            prev.map((it) => (it.id === activeQueueId ? { ...it, name: `${clean}${origExt}` } : it))
-                          );
-                        }
-                      }}
-                      aria-label="Output picture filename"
-                      placeholder="Image name"
-                      className="w-full min-w-0 px-1.5 py-0.5 rounded-[4px] text-xs font-semibold border border-transparent hover:border-[#E2E0D8] focus:border-[#C84B31] focus:bg-[#FFFFFF] text-[#171717] bg-transparent transition-colors focus:outline-none dark:text-[#F5F4F0] dark:focus:bg-[#161615]"
-                    />
-                    <Pencil className="w-3 h-3 text-[#5E5D59] shrink-0 pointer-events-none" />
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => workspaceFileInputRef.current?.click()}
+              aria-label="Add or change image"
+              className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-[#E2E0D8] bg-[#FFFFFF] px-2.5 text-xs font-medium text-[#171717] dark:border-[#2E2E2B] dark:bg-[#1B1B19] dark:text-[#F5F4F0]"
+            >
+              <Plus className="h-3.5 w-3.5 text-[#5E5D59]" />
+              <span>Add</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Optional Batch Strip (if 2+ images) */}
+        <ImageQueueStrip
+          items={queue}
+          activeId={activeQueueId}
+          onSelect={handleSelectQueueItem}
+          onRemove={handleRemoveQueueItem}
+          onAddFiles={(files) => void enqueueFiles(files, 'append')}
+          isDark={isDark}
+        />
+
+        {/* Large Full-Viewport Photo Stage (Takes ~50%+ of Phone Screen) */}
+        <div
+          className="relative flex-1 min-h-[200px] rounded-[6px] overflow-hidden border border-[#E2E0D8] bg-[#FAF9F6] flex items-center justify-center dark:border-[#2A2A27] dark:bg-[#1B1B19]"
+          style={{
+            backgroundImage: isDark
+              ? 'radial-gradient(circle, rgba(255,255,255,0.06) 1px, transparent 1px)'
+              : 'radial-gradient(circle, rgba(0,0,0,0.07) 1px, transparent 1px)',
+            backgroundSize: '16px 16px',
+          }}
+        >
+          {isProcessing && (
+            <div className="absolute top-2 right-2 z-20 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] text-[10.5px] font-mono bg-[#171717] text-[#F5F4F0] pointer-events-none">
+              <Loader2 className="w-3 h-3 animate-spin text-[#C84B31]" />
+              <span>Updating...</span>
+            </div>
+          )}
+
+          <ComparisonSlider
+            originalSrc={sourceImage.previewUrl}
+            processedSrc={compressedResult?.url || sourceImage.previewUrl}
+            originalLabel="Original"
+            processedLabel="Compressed"
+            maxHeightClass="max-h-full"
+          />
+        </div>
+
+        {/* Mobile Bottom Control Dock (1-Row Editorial Tabs + Active Panel + Pinned Download) */}
+        <div className="shrink-0 rounded-[6px] border border-[#E2E0D8] bg-[#FAF9F6] p-2.5 space-y-2.5 dark:border-[#2A2A27] dark:bg-[#1B1B19]">
+          {/* 1-Row Tab Selector */}
+          <div className="grid grid-cols-4 gap-1 rounded-[6px] border border-[#E2E0D8] bg-[#F5F4F0] p-0.5 dark:border-[#2E2E2B] dark:bg-[#161615]">
+            {(
+              [
+                { id: 'quality', label: mode === 'quality' ? `Quality ${quality}%` : `${targetKb} KB` },
+                {
+                  id: 'format',
+                  label:
+                    outputFormat === 'original'
+                      ? 'Format'
+                      : outputFormat.replace('image/', '').toUpperCase(),
+                },
+                { id: 'scale', label: `${scalePercentage}%` },
+                { id: 'more', label: 'Tools' },
+              ] as const
+            ).map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setMobileTab(t.id)}
+                className={`py-1.5 rounded-[4px] text-[11px] font-semibold truncate px-1 transition-colors ${
+                  mobileTab === t.id
+                    ? 'bg-[#FFFFFF] text-[#171717] border border-[#E2E0D8] dark:bg-[#242421] dark:text-[#F5F4F0] dark:border-[#3A3A36]'
+                    : 'text-[#5E5D59] dark:text-[#9D9B95]'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Active Control Panel (Only 1 shown at a time — Zero Scrolling) */}
+          <div className="min-h-[68px] flex flex-col justify-center">
+            {mobileTab === 'quality' && (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="inline-flex p-0.5 rounded-[4px] border border-[#E2E0D8] bg-[#F5F4F0] dark:border-[#2E2E2B] dark:bg-[#161615]">
+                    <button
+                      type="button"
+                      onClick={() => setMode('quality')}
+                      className={`px-2 py-0.5 rounded-[3px] text-[11px] font-semibold ${
+                        mode === 'quality'
+                          ? 'bg-[#FFFFFF] text-[#171717] dark:bg-[#242421] dark:text-[#F5F4F0]'
+                          : 'text-[#5E5D59]'
+                      }`}
+                    >
+                      Quality
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMode('target-size')}
+                      className={`px-2 py-0.5 rounded-[3px] text-[11px] font-semibold ${
+                        mode === 'target-size'
+                          ? 'bg-[#FFFFFF] text-[#171717] dark:bg-[#242421] dark:text-[#F5F4F0]'
+                          : 'text-[#5E5D59]'
+                      }`}
+                    >
+                      Target KB
+                    </button>
                   </div>
-                  <div className="flex items-center gap-1 px-1.5 text-[11px] font-mono tabular-nums text-[#5E5D59] dark:text-[#9D9B95]">
-                    <span>{sourceImage.width} × {sourceImage.height} px</span>
-                    <span>·</span>
-                    <span className="font-semibold text-[#171717] dark:text-[#F5F4F0]">{formatFileSize(sourceImage.originalSize)}</span>
+
+                  {mode === 'quality' ? (
+                    <span className="font-mono text-xs font-bold tabular-nums text-[#171717] dark:text-[#F5F4F0]">
+                      {quality}%
+                    </span>
+                  ) : (
+                    <div className="flex items-center gap-1">
+                      <input
+                        type="number"
+                        min={5}
+                        max={25000}
+                        value={targetKbInput}
+                        aria-label="Target file size in kilobytes"
+                        onChange={(e) => {
+                          const valStr = e.target.value;
+                          setTargetKbInput(valStr);
+                          const parsed = parseInt(valStr, 10);
+                          if (!isNaN(parsed) && parsed >= 5 && parsed <= 25000) {
+                            hasUserSetTargetKbRef.current = true;
+                            setTargetKb(parsed);
+                          }
+                        }}
+                        className="w-20 px-2 py-1 rounded-[4px] text-xs font-mono font-semibold border border-[#E2E0D8] bg-[#FFFFFF] text-[#171717] dark:bg-[#161615] dark:border-[#2E2E2B] dark:text-[#F5F4F0]"
+                      />
+                      <span className="text-[11px] font-mono text-[#5E5D59]">KB</span>
+                    </div>
+                  )}
+                </div>
+
+                {mode === 'quality' ? (
+                  <input
+                    type="range"
+                    min={10}
+                    max={100}
+                    step={1}
+                    value={quality}
+                    aria-label="Compression quality slider"
+                    onChange={(e) => setQuality(parseInt(e.target.value, 10))}
+                    className="w-full h-2 rounded-[4px] appearance-none cursor-pointer accent-[#C84B31] bg-[#E2E0D8] dark:bg-[#2E2E2B]"
+                  />
+                ) : (
+                  <div className="grid grid-cols-5 gap-1">
+                    {[20, 50, 100, 200, 500].map((kb) => (
+                      <button
+                        key={kb}
+                        type="button"
+                        onClick={() => applyTargetKbPreset(kb)}
+                        className={`py-1.5 rounded-[4px] text-[11px] font-mono font-semibold ${
+                          targetKb === kb
+                            ? 'bg-[#C84B31] text-white'
+                            : 'border border-[#E2E0D8] bg-[#FFFFFF] text-[#5E5D59] dark:border-[#2E2E2B] dark:bg-[#161615]'
+                        }`}
+                      >
+                        {kb}K
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {mobileTab === 'format' && (
+              <div className="grid grid-cols-4 gap-1.5">
+                {[
+                  { id: 'image/webp', label: 'WEBP' },
+                  { id: 'image/jpeg', label: 'JPG' },
+                  { id: 'image/png', label: 'PNG' },
+                  { id: 'original', label: 'Auto' },
+                ].map((fmt) => (
+                  <button
+                    key={fmt.id}
+                    type="button"
+                    onClick={() => setOutputFormat(fmt.id as OutputFormat)}
+                    className={`py-2.5 rounded-[6px] text-xs font-semibold ${
+                      outputFormat === fmt.id
+                        ? 'bg-[#171717] text-[#F5F4F0] dark:bg-[#F5F4F0] dark:text-[#171717]'
+                        : 'border border-[#E2E0D8] bg-[#FFFFFF] text-[#5E5D59] dark:border-[#2E2E2B] dark:bg-[#161615]'
+                    }`}
+                  >
+                    {fmt.label}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {mobileTab === 'scale' && (
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-[11px] text-[#5E5D59]">
+                  <span>Resize Scale</span>
+                  <span className="font-mono">
+                    {compressedResult ? `${compressedResult.width}×${compressedResult.height} px` : `${scalePercentage}%`}
+                  </span>
+                </div>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {[100, 75, 50, 25].map((pct) => (
+                    <button
+                      key={pct}
+                      type="button"
+                      onClick={() => setScalePercentage(pct)}
+                      className={`py-2 rounded-[6px] text-xs font-semibold ${
+                        scalePercentage === pct
+                          ? 'bg-[#171717] text-[#F5F4F0] dark:bg-[#F5F4F0] dark:text-[#171717]'
+                          : 'border border-[#E2E0D8] bg-[#FFFFFF] text-[#5E5D59] dark:border-[#2E2E2B] dark:bg-[#161615]'
+                      }`}
+                    >
+                      {pct}%
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {mobileTab === 'more' && (
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={handleCopyToClipboard}
+                  disabled={!compressedResult}
+                  className="flex-1 inline-flex h-9 items-center justify-center gap-1.5 rounded-[6px] border border-[#E2E0D8] bg-[#FFFFFF] text-xs font-medium text-[#171717] disabled:opacity-40 dark:border-[#2E2E2B] dark:bg-[#161615] dark:text-[#F5F4F0]"
+                >
+                  <Copy className="w-3.5 h-3.5 text-[#5E5D59]" />
+                  <span>{isCopied ? 'Copied' : 'Copy'}</span>
+                </button>
+                {typeof navigator !== 'undefined' && 'share' in navigator && (
+                  <button
+                    type="button"
+                    onClick={handleShare}
+                    disabled={!compressedResult}
+                    className="flex-1 inline-flex h-9 items-center justify-center gap-1.5 rounded-[6px] border border-[#E2E0D8] bg-[#FFFFFF] text-xs font-medium text-[#171717] disabled:opacity-40 dark:border-[#2E2E2B] dark:bg-[#161615] dark:text-[#F5F4F0]"
+                  >
+                    <Share2 className="w-3.5 h-3.5 text-[#5E5D59]" />
+                    <span>Share</span>
+                  </button>
+                )}
+                <input
+                  type="text"
+                  value={customFilename}
+                  onChange={(e) => setCustomFilename(e.target.value)}
+                  aria-label="Output filename"
+                  placeholder="Filename"
+                  className="flex-1 min-w-0 h-9 px-2.5 rounded-[6px] text-xs border border-[#E2E0D8] bg-[#FFFFFF] text-[#171717] dark:border-[#2E2E2B] dark:bg-[#161615] dark:text-[#F5F4F0]"
+                />
+              </div>
+            )}
+          </div>
+
+          {/* Pinned Bottom Stats + Primary Download */}
+          <div className="flex items-center justify-between gap-2.5 pt-1.5 border-t border-[#E2E0D8] dark:border-[#2A2A27]">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 font-mono text-xs tabular-nums">
+                <span className="font-bold text-[#171717] dark:text-[#F5F4F0]">
+                  {compressedResult ? formatFileSize(compressedResult.size) : '...'}
+                </span>
+                {isReduced && (
+                  <span className="px-1.5 py-0.5 rounded-[4px] text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 dark:text-emerald-400 dark:bg-emerald-950/60 dark:border-emerald-800/50">
+                    -{savedPercentage}%
+                  </span>
+                )}
+              </div>
+              <p className="text-[10px] font-mono text-[#5E5D59] truncate">
+                {compressedResult ? `${compressedResult.width}×${compressedResult.height}` : 'Updating...'}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              disabled={queue.length > 1 ? isZipping || isProcessing : !compressedResult || isProcessing}
+              onClick={queue.length > 1 ? handleDownloadAllZip : handleDownload}
+              className="h-9 px-4 rounded-[6px] bg-[#C84B31] hover:bg-[#b03e26] text-white text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 disabled:opacity-60"
+            >
+              {isProcessing || isZipping ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <span>{isZipping ? 'Zipping...' : 'Updating...'}</span>
+                </>
+              ) : (
+                <>
+                  <Download className="w-3.5 h-3.5 stroke-[2.2]" />
+                  <span>{queue.length > 1 ? `ZIP (${queue.length})` : 'Download'}</span>
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* =========================================================
+          DESKTOP WORKSPACE (lg: UNCHANGED)
+      ========================================================= */}
+      <div className="hidden lg:block space-y-2.5">
+        {/* Compact Top Workbench Header */}
+        <WorkbenchHeader
+          title={customTitle || (initialTargetKb ? `Compress Image to ${initialTargetKb}KB` : 'Image Compressor')}
+          onReset={handleReset}
+          onReplace={() => workspaceFileInputRef.current?.click()}
+          replaceLabel="Add / Change"
+        />
+
+        {/* Horizontal Batch Queue Filmstrip (auto-appears when 2+ images loaded) */}
+        <ImageQueueStrip
+          items={queue}
+          activeId={activeQueueId}
+          onSelect={handleSelectQueueItem}
+          onRemove={handleRemoveQueueItem}
+          onAddFiles={(files) => void enqueueFiles(files, 'append')}
+          isDark={isDark}
+        />
+
+        {/* Main Grid: Left Fixed Comparison Canvas / Right Controls */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4 items-start">
+          {/* LEFT COLUMN: Fixed-Height Before & After Comparison Preview Card */}
+          <div className="lg:col-span-7 xl:col-span-8 flex flex-col">
+            <div
+              className="border rounded-[6px] p-3 sm:p-3.5 flex flex-col justify-between space-y-2 lg:h-[550px] transition-colors relative overflow-hidden bg-[#FAF9F6] border-[#E2E0D8] dark:bg-[#1B1B19] dark:border-[#2A2A27]"
+            >
+              {/* Header bar inside left card with editable filename */}
+              <div className="flex items-center justify-between gap-3 px-0.5 shrink-0">
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                  <div
+                    className="w-7 h-7 rounded-[6px] shrink-0 flex items-center justify-center border bg-[#F5F4F0] border-[#E2E0D8] text-[#5E5D59] dark:bg-[#161615] dark:border-[#2E2E2B] dark:text-[#9D9B95]"
+                  >
+                    <ImageIcon className="w-3.5 h-3.5" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1 max-w-xs sm:max-w-sm">
+                      <input
+                        type="text"
+                        value={customFilename}
+                        onChange={(e) => {
+                          const nextBase = e.target.value;
+                          setCustomFilename(nextBase);
+                          if (activeQueueId) {
+                            const origExt = sourceImage.name.match(/\.[^/.]+$/)?.[0] || '.jpg';
+                            const clean = nextBase.trim() || sourceImage.name.replace(/\.[^/.]+$/, '');
+                            setQueue((prev) =>
+                              prev.map((it) => (it.id === activeQueueId ? { ...it, name: `${clean}${origExt}` } : it))
+                            );
+                          }
+                        }}
+                        aria-label="Output picture filename"
+                        placeholder="Image name"
+                        className="w-full min-w-0 px-1.5 py-0.5 rounded-[4px] text-xs font-semibold border border-transparent hover:border-[#E2E0D8] focus:border-[#C84B31] focus:bg-[#FFFFFF] text-[#171717] bg-transparent transition-colors focus:outline-none dark:text-[#F5F4F0] dark:focus:bg-[#161615]"
+                      />
+                      <Pencil className="w-3 h-3 text-[#5E5D59] shrink-0 pointer-events-none" />
+                    </div>
+                    <div className="flex items-center gap-1 px-1.5 text-[11px] font-mono tabular-nums text-[#5E5D59] dark:text-[#9D9B95]">
+                      <span>{sourceImage.width} × {sourceImage.height} px</span>
+                      <span>·</span>
+                      <span className="font-semibold text-[#171717] dark:text-[#F5F4F0]">{formatFileSize(sourceImage.originalSize)}</span>
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
 
-            {/* Strictly Fixed Comparison Canvas Area (Never shifts or resizes on slider tweaks) */}
-            <div
-              className="relative rounded-[6px] overflow-hidden bg-[#F5F4F0] dark:bg-[#161615] h-[300px] sm:h-[380px] lg:h-[430px] shrink-0 flex items-center justify-center border border-[#E2E0D8] dark:border-[#2A2A27]"
-              style={{
-                backgroundImage: isDark
-                  ? 'radial-gradient(circle, rgba(255,255,255,0.06) 1px, transparent 1px)'
-                  : 'radial-gradient(circle, rgba(0,0,0,0.07) 1px, transparent 1px)',
-                backgroundSize: '16px 16px',
-              }}
-            >
-              {isProcessing && (
-                <div className="absolute top-2.5 right-2.5 z-20 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] text-[11px] font-mono bg-[#171717] text-[#F5F4F0] pointer-events-none">
-                  <Loader2 className="w-3 h-3 animate-spin text-[#C84B31]" />
-                  <span>Updating...</span>
-                </div>
-              )}
+              {/* Strictly Fixed Comparison Canvas Area (Never shifts or resizes on slider tweaks) */}
+              <div
+                className="relative rounded-[6px] overflow-hidden bg-[#F5F4F0] dark:bg-[#161615] h-[430px] shrink-0 flex items-center justify-center border border-[#E2E0D8] dark:border-[#2A2A27]"
+                style={{
+                  backgroundImage: isDark
+                    ? 'radial-gradient(circle, rgba(255,255,255,0.06) 1px, transparent 1px)'
+                    : 'radial-gradient(circle, rgba(0,0,0,0.07) 1px, transparent 1px)',
+                  backgroundSize: '16px 16px',
+                }}
+              >
+                {isProcessing && (
+                  <div className="absolute top-2.5 right-2.5 z-20 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] text-[11px] font-mono bg-[#171717] text-[#F5F4F0] pointer-events-none">
+                    <Loader2 className="w-3 h-3 animate-spin text-[#C84B31]" />
+                    <span>Updating...</span>
+                  </div>
+                )}
 
-              <ComparisonSlider
-                originalSrc={sourceImage.previewUrl}
-                processedSrc={compressedResult?.url || sourceImage.previewUrl}
-                originalLabel="Original"
-                processedLabel="Compressed"
-                maxHeightClass="max-h-[280px] sm:max-h-[360px] lg:max-h-[410px]"
-              />
-            </div>
+                <ComparisonSlider
+                  originalSrc={sourceImage.previewUrl}
+                  processedSrc={compressedResult?.url || sourceImage.previewUrl}
+                  originalLabel="Original"
+                  processedLabel="Compressed"
+                  maxHeightClass="max-h-[410px]"
+                />
+              </div>
 
             {/* Quick Action footer inside left card */}
             <div className="flex items-center justify-end text-xs text-zinc-500 px-0.5 pt-0.5 gap-2 shrink-0">
@@ -1322,8 +1653,8 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
                 </div>
               </div>
 
-              {/* Fixed-Height Mode Box (Prevents buttons below from jumping) */}
-              <div className="h-[72px] flex flex-col justify-center pt-1.5 border-t border-zinc-100 dark:border-zinc-800/80">
+              {/* Mode Box (Flexible on mobile for comfortable tap targets, fixed 72px on desktop) */}
+              <div className="min-h-[72px] lg:h-[72px] flex flex-col justify-center pt-1.5 border-t border-zinc-100 dark:border-zinc-800/80">
                 {mode === 'quality' ? (
                   <div className="space-y-2">
                     <div className="flex items-center justify-between text-xs">
@@ -1387,7 +1718,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
                           key={kb}
                           type="button"
                           onClick={() => applyTargetKbPreset(kb)}
-                          className={`text-[10px] py-1 rounded-[4px] font-mono font-semibold text-center transition-colors cursor-pointer ${targetKb === kb
+                          className={`text-[11px] lg:text-[10px] py-2 lg:py-1 rounded-[4px] font-mono font-semibold text-center transition-colors cursor-pointer ${targetKb === kb
                             ? 'bg-[#C84B31] text-white'
                             : 'border border-[#E2E0D8] bg-[#FFFFFF] text-[#5E5D59] hover:border-[#171717] hover:text-[#171717] dark:border-[#2E2E2B] dark:bg-[#161615] dark:text-[#9D9B95]'
                             }`}
@@ -1426,7 +1757,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
                       key={fmt.id}
                       type="button"
                       onClick={() => setOutputFormat(fmt.id as OutputFormat)}
-                      className={`py-1.5 px-1 rounded-[6px] text-xs font-semibold text-center transition-colors cursor-pointer ${outputFormat === fmt.id
+                      className={`py-2 lg:py-1.5 px-1 rounded-[6px] text-xs font-semibold text-center transition-colors cursor-pointer ${outputFormat === fmt.id
                         ? 'bg-[#171717] text-[#F5F4F0] dark:bg-[#F5F4F0] dark:text-[#171717]'
                         : 'border border-[#E2E0D8] bg-[#FFFFFF] text-[#5E5D59] hover:border-[#171717] hover:text-[#171717] dark:border-[#2E2E2B] dark:bg-[#161615] dark:text-[#9D9B95]'
                         }`}
@@ -1454,7 +1785,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
                       key={pct}
                       type="button"
                       onClick={() => setScalePercentage(pct)}
-                      className={`py-1.5 rounded-[6px] text-xs font-semibold transition-colors cursor-pointer ${scalePercentage === pct
+                      className={`py-2 lg:py-1.5 rounded-[6px] text-xs font-semibold transition-colors cursor-pointer ${scalePercentage === pct
                         ? 'bg-[#171717] text-[#F5F4F0] dark:bg-[#F5F4F0] dark:text-[#171717]'
                         : 'border border-[#E2E0D8] bg-[#FFFFFF] text-[#5E5D59] hover:border-[#171717] hover:text-[#171717] dark:border-[#2E2E2B] dark:bg-[#161615] dark:text-[#9D9B95]'
                         }`}
@@ -1510,7 +1841,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
                   type="button"
                   disabled={!compressedResult || isProcessing}
                   onClick={handleDownload}
-                  className="w-full py-2.5 px-4 rounded-[6px] text-xs sm:text-sm font-semibold bg-[#C84B31] hover:bg-[#b03e26] text-white flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                  className="hidden lg:flex w-full py-2.5 px-4 rounded-[6px] text-xs sm:text-sm font-semibold bg-[#C84B31] hover:bg-[#b03e26] text-white items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   {!compressedResult || isProcessing ? (
                     <>
@@ -1551,21 +1882,13 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
         </div>
       </div>
 
-      {/* Floating Mobile Sticky Action Bar */}
-      {compressedResult && (
-        <MobileStickyBar
-          onDownload={handleDownload}
-          disabled={!compressedResult || isProcessing}
-          isProcessing={isProcessing}
-          statsLabel={formatFileSize(compressedResult.size)}
-          statsSubLabel={`${mode === 'quality' ? `${quality}% quality` : `${targetKb} KB limit`} · ${outputFormat === 'original' ? 'Original' : outputFormat.replace('image/', '').toUpperCase()}`}
-          badge={savedPercentage > 0 ? `-${savedPercentage}%` : undefined}
-          downloadLabel={`Download (${formatFileSize(compressedResult.size)})`}
-        />
-      )}
+      </div>
+      {/* End hidden lg:block desktop workspace */}
 
       {/* Detailed Reference, Format Matrix, Presets Guide & FAQ */}
-      <CompressionGuideAndFaq isDark={isDark} />
+      <div className="hidden lg:block">
+        <CompressionGuideAndFaq isDark={isDark} />
+      </div>
     </div>
   );
 };

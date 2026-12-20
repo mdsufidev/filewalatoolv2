@@ -96,7 +96,7 @@ export const ComparisonSlider: React.FC<ComparisonSliderProps> = ({
             ? 'border-zinc-800 bg-zinc-950/90'
             : 'border-zinc-200 bg-zinc-50'
         } ${cleanClassName}`}
-        style={{ touchAction: 'none' }}
+        style={{ touchAction: 'pan-y' }}
       >
         {/* Base Image (Original) - Locks container dimensions so size/scale changes never resize preview */}
         <img

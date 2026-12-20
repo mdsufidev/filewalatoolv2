@@ -712,8 +712,8 @@ export const SscResizer: React.FC<SscResizerProps> = ({
   return (
     <div className="w-full max-w-6xl mx-auto space-y-2 sm:space-y-2.5 animate-in fade-in duration-200 select-none">
       {/* Top Inline Hero Row */}
-      <div className="flex items-center justify-between gap-2 px-1 py-0.5">
-        <div className="flex items-center gap-2 min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1 py-0.5">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
           <span className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-zinc-100 truncate flex items-center gap-1.5">
             {itemType === 'photo' ? (
               <Camera className="w-3.5 h-3.5 text-zinc-500" />
@@ -781,7 +781,7 @@ export const SscResizer: React.FC<SscResizerProps> = ({
           <div
             ref={canvasContainerRef}
             tabIndex={0}
-            className="relative overflow-hidden rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-100/70 dark:bg-zinc-950/70 flex items-center justify-center select-none cursor-grab active:cursor-grabbing focus:outline-none transition-colors touch-none h-[380px] sm:h-[430px] lg:h-[480px] xl:h-[510px] flex-1 min-h-[360px] sm:min-h-[400px] lg:min-h-[460px] xl:min-h-[490px]"
+            className="relative overflow-hidden rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-100/70 dark:bg-zinc-950/70 flex items-center justify-center select-none cursor-grab active:cursor-grabbing focus:outline-none transition-colors touch-none h-[240px] sm:h-[300px] lg:h-[480px] xl:h-[510px] flex-1 min-h-[220px] sm:min-h-[280px] lg:min-h-[460px] xl:min-h-[490px]"
             style={{
               backgroundImage: isDark
                 ? 'radial-gradient(circle, rgba(255,255,255,0.06) 1px, transparent 1px)'

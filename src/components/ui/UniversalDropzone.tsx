@@ -464,7 +464,7 @@ export const UniversalDropzone: React.FC<UniversalDropzoneProps> = ({
                 type="button"
                 disabled={disabled}
                 onClick={openFilePicker}
-                className="inline-flex h-11 sm:h-12 items-center gap-2 px-5 sm:px-6 text-sm font-semibold tracking-tight hover:bg-[#EAB308]/80 transition-colors cursor-pointer"
+                className="inline-flex h-11 sm:h-12 items-center gap-1.5 sm:gap-2 px-3.5 sm:px-6 text-xs sm:text-sm font-semibold tracking-tight hover:bg-[#EAB308]/80 transition-colors cursor-pointer"
               >
                 <FolderOpen className="h-4 w-4 stroke-[2]" aria-hidden="true" />
                 <span>
@@ -487,7 +487,7 @@ export const UniversalDropzone: React.FC<UniversalDropzoneProps> = ({
                     onClick={() => void handleOpenDropbox()}
                     title="Dropbox"
                     aria-label="Import from Dropbox"
-                    className="inline-flex h-11 sm:h-12 w-11 items-center justify-center hover:bg-[#EAB308]/80 transition-colors cursor-pointer"
+                    className="inline-flex h-11 sm:h-12 w-9 sm:w-11 items-center justify-center hover:bg-[#EAB308]/80 transition-colors cursor-pointer"
                   >
                     <svg className="h-4 w-4 fill-[#171717]" viewBox="0 0 24 24" aria-hidden="true">
                       <path d="M6 2L0 6l6 4 6-4-6-4zm12 0l-6 4 6 4 6-4-6-4zM0 14l6 4 6-4-6-4-6 4zm18-4l-6 4 6 4 6-4-6-4zM6 19.5l6 4 6-4-6-4-6 4z" />
@@ -505,7 +505,7 @@ export const UniversalDropzone: React.FC<UniversalDropzoneProps> = ({
                     }
                     title="Google Drive (Coming soon)"
                     aria-label="Google Drive (Coming soon)"
-                    className="inline-flex h-11 sm:h-12 w-11 items-center justify-center border-l border-[#171717]/10 hover:bg-[#EAB308]/80 transition-colors cursor-pointer"
+                    className="inline-flex h-11 sm:h-12 w-9 sm:w-11 items-center justify-center border-l border-[#171717]/10 hover:bg-[#EAB308]/80 transition-colors cursor-pointer"
                   >
                     <svg className="h-4 w-4 fill-[#171717]" viewBox="0 0 24 24" aria-hidden="true">
                       <path d="M7.71 3.5L1.15 15l3.43 6 6.55-11.5L7.71 3.5zm1.14 0l6.56 11.5h6.86L15.71 3.5H8.85zm6.14 12.5H4.99L1.56 22h17l3.43-6h-7z" />
@@ -521,7 +521,7 @@ export const UniversalDropzone: React.FC<UniversalDropzoneProps> = ({
                     }
                     title="OneDrive"
                     aria-label="Import from OneDrive"
-                    className="inline-flex h-11 sm:h-12 w-11 items-center justify-center border-l border-[#171717]/10 hover:bg-[#EAB308]/80 transition-colors cursor-pointer"
+                    className="inline-flex h-11 sm:h-12 w-9 sm:w-11 items-center justify-center border-l border-[#171717]/10 hover:bg-[#EAB308]/80 transition-colors cursor-pointer"
                   >
                     <svg className="h-4 w-4 fill-[#171717]" viewBox="0 0 24 24" aria-hidden="true">
                       <path d="M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z" />
