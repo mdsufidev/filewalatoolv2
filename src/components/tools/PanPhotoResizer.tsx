@@ -204,8 +204,9 @@ export const PanPhotoResizer: React.FC<PanPhotoResizerProps> = ({ onNotify, init
   const [isLiveSyncing, setIsLiveSyncing] = useState<boolean>(false);
 
   // Viewport Box Dimensions (strictly proportional to targetWidth / targetHeight)
-  const BOX_MAX_W = 260;
-  const BOX_MAX_H = 320;
+  const isMobileBox = typeof window !== 'undefined' && window.innerWidth < 1024;
+  const BOX_MAX_W = isMobileBox ? 210 : 260;
+  const BOX_MAX_H = isMobileBox ? 210 : 320;
   let boxW = BOX_MAX_W;
   let boxH = Math.round(boxW / cropAspectRatio);
   if (boxH > BOX_MAX_H) {
@@ -1117,6 +1118,7 @@ export const PanPhotoResizer: React.FC<PanPhotoResizerProps> = ({ onNotify, init
 
           <ImageWorkbenchFrame
             isDark={isDark}
+            hideMobileExportTab
             thumbnailSrc={imageSrc}
             iconFallback={<ImageIcon className="w-3.5 h-3.5" />}
             filename={customFilename}

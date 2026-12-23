@@ -636,6 +636,7 @@ export const WatermarkerTool: React.FC<{
 
           <ImageWorkbenchFrame
             isDark={isDark}
+            hideMobileExportTab
             filename={customFilename}
             onFilenameChange={setCustomFilename}
             metaText={`${outputDims?.width || currentImage.width}×${outputDims?.height || currentImage.height}px · ${resultBlob ? formatBytes(resultBlob.size) : formatBytes(currentImage.sizeBytes)}`}

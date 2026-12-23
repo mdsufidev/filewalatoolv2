@@ -1,6 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  allowedDevOrigins: ['192.168.1.14', '192.168.1.*', '192.168.0.131', '192.168.0.*', '*.loca.lt', '*.lhr.life', '*.devtunnels.ms', 'localhost'],
   images: {
     unoptimized: true,
   },

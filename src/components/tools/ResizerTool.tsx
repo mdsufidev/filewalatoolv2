@@ -1308,6 +1308,7 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
             </div>
           </>
         }
+        hideMobileExportTab
         mobilePanels={[
           {
             id: 'size',
@@ -1328,11 +1329,11 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
                         key={u.id}
                         type="button"
                         onClick={() => switchUnitMode(u.id)}
-                        className={`px-2 py-0.5 rounded text-[11px] font-medium cursor-pointer ${
+                        className={`px-2.5 py-1 rounded text-[11px] font-medium cursor-pointer ${
                           unitMode === u.id
                             ? isDark
                               ? 'bg-zinc-700 text-white font-semibold'
-                              : 'bg-white text-zinc-900 font-semibold'
+                              : 'bg-white text-zinc-900 font-semibold shadow-2xs'
                             : 'text-zinc-500'
                         }`}
                       >
@@ -1340,65 +1341,56 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
                       </button>
                     ))}
                   </div>
-                  <span className="font-mono text-[11px] text-zinc-500">
-                    {width}×{height} px
+                  <span className="font-mono text-[11px] font-semibold text-zinc-600 dark:text-zinc-300">
+                    {width} × {height} px
                   </span>
                 </div>
 
                 {unitMode === 'pixels' ? (
-                  <div className="space-y-1.5">
-                    <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1.5">
+                    <div className="relative flex-1">
                       <input
                         type="text"
                         inputMode="numeric"
                         value={width || ''}
                         onChange={(e) => handleWidthChange(e.target.value)}
                         placeholder="Width"
-                        className={`w-full px-2 py-1.5 text-xs font-mono rounded-md border ${
+                        aria-label="Width in pixels"
+                        className={`w-full pl-2.5 pr-6 py-2 text-xs font-mono rounded-md border ${
                           isDark ? 'bg-zinc-850 border-zinc-750 text-white' : 'bg-white border-zinc-200 text-zinc-900'
                         }`}
                       />
-                      <button
-                        type="button"
-                        onClick={handleToggleLockRatio}
-                        className={`p-1.5 rounded-md border shrink-0 ${
-                          lockRatio
-                            ? 'bg-zinc-900 text-white border-zinc-900 dark:bg-zinc-100 dark:text-zinc-900'
-                            : 'bg-zinc-100 text-zinc-500 border-zinc-200 dark:bg-zinc-800 dark:border-zinc-700'
-                        }`}
-                      >
-                        {lockRatio ? <LinkIcon className="w-3.5 h-3.5" /> : <Unlink className="w-3.5 h-3.5" />}
-                      </button>
+                      <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-mono text-zinc-400 pointer-events-none">W</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleToggleLockRatio}
+                      aria-label={lockRatio ? 'Unlock aspect ratio' : 'Lock aspect ratio'}
+                      className={`p-2 rounded-md border shrink-0 cursor-pointer ${
+                        lockRatio
+                          ? 'bg-zinc-900 text-white border-zinc-900 dark:bg-zinc-100 dark:text-zinc-900'
+                          : 'bg-zinc-100 text-zinc-500 border-zinc-200 dark:bg-zinc-800 dark:border-zinc-700'
+                      }`}
+                    >
+                      {lockRatio ? <LinkIcon className="w-4 h-4" /> : <Unlink className="w-4 h-4" />}
+                    </button>
+                    <div className="relative flex-1">
                       <input
                         type="text"
                         inputMode="numeric"
                         value={height || ''}
                         onChange={(e) => handleHeightChange(e.target.value)}
                         placeholder="Height"
-                        className={`w-full px-2 py-1.5 text-xs font-mono rounded-md border ${
+                        aria-label="Height in pixels"
+                        className={`w-full pl-2.5 pr-6 py-2 text-xs font-mono rounded-md border ${
                           isDark ? 'bg-zinc-850 border-zinc-750 text-white' : 'bg-white border-zinc-200 text-zinc-900'
                         }`}
                       />
-                    </div>
-                    <div className="grid grid-cols-3 gap-1">
-                      {POPULAR_PRESETS.slice(0, 6).map((p) => (
-                        <button
-                          key={p.label}
-                          type="button"
-                          onClick={() => applyPreset(p)}
-                          className={`py-1 px-1 rounded text-[10px] font-medium truncate ${
-                            width === p.width && height === p.height
-                              ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
-                              : isDark ? 'bg-zinc-800 text-zinc-300' : 'bg-zinc-100 text-zinc-700'
-                          }`}
-                        >
-                          {p.shortLabel}
-                        </button>
-                      ))}
+                      <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-mono text-zinc-400 pointer-events-none">H</span>
                     </div>
                   </div>
                 ) : unitMode === 'percentage' ? (
-                  <div className="space-y-1.5">
+                  <div className="space-y-2">
                     <input
                       type="range"
                       min="10"
@@ -1406,7 +1398,7 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
                       step="5"
                       value={percentage}
                       onChange={(e) => handlePercentageChange(parseInt(e.target.value, 10))}
-                      className="w-full h-2 rounded-lg appearance-none cursor-pointer accent-red-600 bg-zinc-200 dark:bg-zinc-700"
+                      className="w-full h-2 rounded-lg appearance-none cursor-pointer accent-[#C84B31] bg-zinc-200 dark:bg-zinc-700"
                     />
                     <div className="grid grid-cols-5 gap-1">
                       {[25, 50, 75, 100, 150].map((pct) => (
@@ -1414,7 +1406,7 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
                           key={pct}
                           type="button"
                           onClick={() => handlePercentageChange(pct)}
-                          className={`py-1 rounded text-[10px] font-mono ${
+                          className={`py-1.5 rounded text-[11px] font-mono font-medium cursor-pointer ${
                             percentage === pct ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900' : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600'
                           }`}
                         >
@@ -1424,29 +1416,90 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
                     </div>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-2 gap-1.5">
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={physicalWidthInput}
-                      onChange={(e) => handlePhysicalWidthChange(e.target.value)}
-                      placeholder={`W (${unitMode})`}
-                      className={`w-full px-2 py-1.5 text-xs font-mono rounded-md border ${
-                        isDark ? 'bg-zinc-850 border-zinc-750 text-white' : 'bg-white border-zinc-200 text-zinc-900'
-                      }`}
-                    />
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={physicalHeightInput}
-                      onChange={(e) => handlePhysicalHeightChange(e.target.value)}
-                      placeholder={`H (${unitMode})`}
-                      className={`w-full px-2 py-1.5 text-xs font-mono rounded-md border ${
-                        isDark ? 'bg-zinc-850 border-zinc-750 text-white' : 'bg-white border-zinc-200 text-zinc-900'
-                      }`}
-                    />
+                  <div className="space-y-1.5">
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={physicalWidthInput}
+                        onChange={(e) => handlePhysicalWidthChange(e.target.value)}
+                        placeholder={`W (${unitMode})`}
+                        className={`w-full px-2.5 py-2 text-xs font-mono rounded-md border ${
+                          isDark ? 'bg-zinc-850 border-zinc-750 text-white' : 'bg-white border-zinc-200 text-zinc-900'
+                        }`}
+                      />
+                      <button
+                        type="button"
+                        onClick={handleToggleLockRatio}
+                        aria-label={lockRatio ? 'Unlock aspect ratio' : 'Lock aspect ratio'}
+                        className={`p-2 rounded-md border shrink-0 cursor-pointer ${
+                          lockRatio
+                            ? 'bg-zinc-900 text-white border-zinc-900 dark:bg-zinc-100 dark:text-zinc-900'
+                            : 'bg-zinc-100 text-zinc-500 border-zinc-200 dark:bg-zinc-800 dark:border-zinc-700'
+                        }`}
+                      >
+                        {lockRatio ? <LinkIcon className="w-4 h-4" /> : <Unlink className="w-4 h-4" />}
+                      </button>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={physicalHeightInput}
+                        onChange={(e) => handlePhysicalHeightChange(e.target.value)}
+                        placeholder={`H (${unitMode})`}
+                        className={`w-full px-2.5 py-2 text-xs font-mono rounded-md border ${
+                          isDark ? 'bg-zinc-850 border-zinc-750 text-white' : 'bg-white border-zinc-200 text-zinc-900'
+                        }`}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-medium text-zinc-500">Print DPI</span>
+                      <div className="grid grid-cols-4 gap-1">
+                        {[96, 150, 200, 300].map((d) => (
+                          <button
+                            key={d}
+                            type="button"
+                            onClick={() => handleDpiChange(d)}
+                            className={`px-2 py-1 rounded text-[10px] font-mono font-semibold cursor-pointer ${
+                              dpi === d
+                                ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                                : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600'
+                            }`}
+                          >
+                            {d}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                   </div>
                 )}
+              </div>
+            ),
+          },
+          {
+            id: 'presets',
+            label: 'Presets',
+            content: (
+              <div className="flex items-stretch gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                {POPULAR_PRESETS.map((p) => {
+                  const active = width === p.width && height === p.height;
+                  return (
+                    <button
+                      key={p.label}
+                      type="button"
+                      onClick={() => applyPreset(p)}
+                      className={`shrink-0 px-3 py-2 rounded-[6px] border text-left transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[#171717] text-white border-[#171717] dark:bg-[#F5F4F0] dark:text-[#171717] dark:border-[#F5F4F0]'
+                          : 'bg-[#FFFFFF] text-[#171717] border-[#E2E0D8] dark:bg-[#161615] dark:text-[#F5F4F0] dark:border-[#2E2E2B]'
+                      }`}
+                    >
+                      <div className="text-[11px] font-semibold whitespace-nowrap">{p.shortLabel}</div>
+                      <div className={`text-[10px] font-mono whitespace-nowrap ${active ? 'opacity-80' : 'text-[#5E5D59] dark:text-[#9D9B95]'}`}>
+                        {p.width}×{p.height}
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             ),
           },
@@ -1455,11 +1508,11 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
             label: 'Fit',
             content: (
               <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2">
+                <div className="grid grid-cols-2 gap-1.5">
                   <button
                     type="button"
                     onClick={() => setNoUpscale((prev) => !prev)}
-                    className={`px-2.5 py-1.5 rounded-md text-xs font-semibold ${
+                    className={`py-2 px-2.5 rounded-md text-xs font-semibold cursor-pointer ${
                       noUpscale ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900' : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600'
                     }`}
                   >
@@ -1468,7 +1521,7 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
                   <button
                     type="button"
                     onClick={handleToggleLockRatio}
-                    className={`px-2.5 py-1.5 rounded-md text-xs font-semibold ${
+                    className={`py-2 px-2.5 rounded-md text-xs font-semibold cursor-pointer ${
                       lockRatio ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900' : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600'
                     }`}
                   >
@@ -1476,19 +1529,48 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
                   </button>
                 </div>
                 {!lockRatio && (
-                  <div className="grid grid-cols-3 gap-1.5 text-xs">
-                    {(['stretch', 'contain', 'cover'] as const).map((m) => (
-                      <button
-                        key={m}
-                        type="button"
-                        onClick={() => setFitMode(m)}
-                        className={`py-1.5 rounded-md font-medium capitalize ${
-                          fitMode === m ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900' : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600'
-                        }`}
-                      >
-                        {m}
-                      </button>
-                    ))}
+                  <div className="space-y-1.5">
+                    <div className="grid grid-cols-3 gap-1.5 text-xs">
+                      {(['stretch', 'contain', 'cover'] as const).map((m) => (
+                        <button
+                          key={m}
+                          type="button"
+                          onClick={() => setFitMode(m)}
+                          className={`py-1.5 rounded-md font-medium capitalize cursor-pointer ${
+                            fitMode === m ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900' : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600'
+                          }`}
+                        >
+                          {m}
+                        </button>
+                      ))}
+                    </div>
+                    {fitMode === 'contain' && (
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] text-zinc-500">Padding</span>
+                        <div className="grid grid-cols-3 gap-1">
+                          {(
+                            [
+                              { id: 'transparent', label: 'Clear' },
+                              { id: '#FFFFFF', label: 'White' },
+                              { id: '#000000', label: 'Black' },
+                            ] as const
+                          ).map((bg) => (
+                            <button
+                              key={bg.id}
+                              type="button"
+                              onClick={() => setContainBg(bg.id)}
+                              className={`px-2 py-1 rounded text-[10px] font-medium cursor-pointer ${
+                                containBg === bg.id
+                                  ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                                  : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600'
+                              }`}
+                            >
+                              {bg.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -1512,7 +1594,7 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
                       key={fmt.id}
                       type="button"
                       onClick={() => setOutputFormat(fmt.id)}
-                      className={`py-2 rounded-lg text-xs font-semibold ${
+                      className={`py-2 rounded-md text-xs font-semibold cursor-pointer ${
                         outputFormat === fmt.id ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900' : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600'
                       }`}
                     >
@@ -1522,7 +1604,7 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
                 </div>
                 {getEffectiveFormat() !== 'image/png' && (
                   <div className="flex items-center gap-2">
-                    <span className="text-xs text-zinc-500 shrink-0">Quality {quality}%</span>
+                    <span className="text-xs font-mono text-zinc-500 shrink-0">Quality {quality}%</span>
                     <input
                       type="range"
                       min="20"
@@ -1530,10 +1612,20 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
                       step="5"
                       value={quality}
                       onChange={(e) => setQuality(parseInt(e.target.value, 10))}
-                      className="w-full h-2 rounded-lg appearance-none cursor-pointer accent-red-600 bg-zinc-200 dark:bg-zinc-700"
+                      className="w-full h-2 rounded-lg appearance-none cursor-pointer accent-[#C84B31] bg-zinc-200 dark:bg-zinc-700"
                     />
                   </div>
                 )}
+                <input
+                  type="text"
+                  value={customFilename}
+                  onChange={(e) => setCustomFilename(e.target.value)}
+                  aria-label="Output filename"
+                  placeholder="Output filename"
+                  className={`w-full px-2.5 py-1.5 rounded-md text-xs font-medium border ${
+                    isDark ? 'bg-zinc-850 border-zinc-750 text-white' : 'bg-white border-zinc-200 text-zinc-900'
+                  }`}
+                />
               </div>
             ),
           },
@@ -1986,12 +2078,20 @@ export const ResizerTool: React.FC<ResizerToolProps> = ({ onNotify, initialFile,
       {/* Floating Mobile Sticky Action Bar */}
       {resizedResult && (
         <MobileStickyBar
-          onDownload={handleDownload}
+          onDownload={queue.length > 1 ? handleDownloadAllZip : handleDownload}
           disabled={!resizedResult || isProcessing}
           isProcessing={isProcessing}
           statsLabel={`${resizedResult.width}×${resizedResult.height} px`}
-          statsSubLabel={`${outputFormat === 'original' ? 'Original' : outputFormat.replace('image/', '').toUpperCase()} · ${formatBytes(resizedResult.sizeBytes)}`}
-          downloadLabel={`Download (${resizedResult.width}×${resizedResult.height})`}
+          statsSubLabel={
+            queue.length > 1
+              ? `${queue.length} images · ZIP Export`
+              : `${outputFormat === 'original' ? 'Original' : outputFormat.replace('image/', '').toUpperCase()} · ${formatBytes(resizedResult.sizeBytes)}`
+          }
+          downloadLabel={
+            queue.length > 1
+              ? `Download All (${queue.length}) · ZIP`
+              : `Download (${resizedResult.width}×${resizedResult.height})`
+          }
         />
       )}
 

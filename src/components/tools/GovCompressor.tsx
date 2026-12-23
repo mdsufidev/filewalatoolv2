@@ -1044,6 +1044,7 @@ export const GovCompressor: React.FC<GovCompressorProps> = ({
 
           <ImageWorkbenchFrame
             isDark={isDark}
+            hideMobileExportTab
             thumbnailSrc={fileType === 'image' ? activeCanvasPreview : null}
             iconFallback={<FileArchive className="w-3.5 h-3.5" />}
             filename={customFilename}

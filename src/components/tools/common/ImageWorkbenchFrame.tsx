@@ -43,6 +43,8 @@ interface ImageWorkbenchFrameProps {
   rightControls: React.ReactNode;
   /** Optional 1-row mobile tab panels to eliminate scrolling on multi-control tools */
   mobilePanels?: MobileWorkbenchPanel[];
+  /** Hide the duplicate Export tab on mobile when MobileStickyBar already handles download */
+  hideMobileExportTab?: boolean;
   /** Pinned bottom CTA + SendToToolBar inside Right Card 2 */
   rightActions: React.ReactNode;
 }
@@ -73,6 +75,7 @@ export const ImageWorkbenchFrame: React.FC<ImageWorkbenchFrameProps> = ({
   rightSummaryCard,
   rightControls,
   mobilePanels,
+  hideMobileExportTab = false,
   rightActions,
 }) => {
   const showShare = Boolean(onShare && isShareSupported());
@@ -107,7 +110,9 @@ export const ImageWorkbenchFrame: React.FC<ImageWorkbenchFrameProps> = ({
         const w = Math.max(0, el.clientWidth - 8);
         const h = Math.max(0, el.clientHeight - 8);
         if (w > 0 && h > 0) {
-          setter((prev) => (prev && prev.w === w && prev.h === h ? prev : { w, h }));
+          setter((prev) =>
+            prev && Math.abs(prev.w - w) <= 2 && Math.abs(prev.h - h) <= 2 ? prev : { w, h }
+          );
         }
       };
       update();
@@ -136,9 +141,9 @@ export const ImageWorkbenchFrame: React.FC<ImageWorkbenchFrameProps> = ({
           Normal flow so scrolling down reveals SEO guide & Footer
       ========================================================= */}
       {isMobileViewport ? (
-      <div className="lg:hidden h-[calc(100dvh-118px)] min-h-[460px] flex flex-col justify-between gap-1.5 pb-[64px]">
-        {/* Large Live Preview Stage (~55%+ of viewport) */}
-        <div className="flex-1 min-h-[240px] border rounded-[6px] p-2 flex flex-col justify-between gap-1 overflow-hidden bg-[#FAF9F6] border-[#E2E0D8] dark:bg-[#1B1B19] dark:border-[#2A2A27]">
+      <div className="lg:hidden flex flex-col gap-2 pb-1">
+        {/* Locked-Height Live Preview Stage (svh prevents scroll jitter when browser bars hide/show) */}
+        <div className="h-[46svh] min-h-[260px] max-h-[360px] shrink-0 border rounded-[6px] p-2 flex flex-col justify-between gap-1 overflow-hidden bg-[#FAF9F6] border-[#E2E0D8] dark:bg-[#1B1B19] dark:border-[#2A2A27]">
           {/* Compact 1-Line Header */}
           <div className="flex items-center justify-between gap-2 shrink-0">
             <div className="min-w-0 flex-1 flex items-center gap-2">
@@ -229,20 +234,20 @@ export const ImageWorkbenchFrame: React.FC<ImageWorkbenchFrameProps> = ({
         </div>
 
         {/* Docked Mobile Controls / Export Panel */}
-        <div className="shrink-0 h-[27dvh] min-h-[175px] max-h-[220px] flex flex-col rounded-[6px] border border-[#E2E0D8] bg-[#FAF9F6] p-2.5 space-y-2 overflow-hidden dark:border-[#2A2A27] dark:bg-[#1B1B19]">
+        <div className="shrink-0 rounded-[6px] border border-[#E2E0D8] bg-[#FAF9F6] p-2.5 space-y-2 dark:border-[#2A2A27] dark:bg-[#1B1B19]">
           {mobilePanels && mobilePanels.length > 0 ? (
             <>
               <div
                 className="grid gap-1 rounded-[6px] border border-[#E2E0D8] bg-[#F5F4F0] p-0.5 dark:border-[#2E2E2B] dark:bg-[#161615]"
                 style={{
-                  gridTemplateColumns: `repeat(${mobilePanels.length + 1}, minmax(0, 1fr))`,
+                  gridTemplateColumns: `repeat(${mobilePanels.length + (hideMobileExportTab ? 0 : 1)}, minmax(0, 1fr))`,
                 }}
               >
                 {mobilePanels.map((panel) => {
                   const active =
                     mobileDockTab === panel.id ||
                     (!mobilePanels.some((p) => p.id === mobileDockTab) &&
-                      mobileDockTab !== 'export' &&
+                      (hideMobileExportTab || mobileDockTab !== 'export') &&
                       panel.id === mobilePanels[0].id);
                   return (
                     <button
@@ -259,21 +264,23 @@ export const ImageWorkbenchFrame: React.FC<ImageWorkbenchFrameProps> = ({
                     </button>
                   );
                 })}
-                <button
-                  type="button"
-                  onClick={() => setMobileDockTab('export')}
-                  className={`py-1.5 px-1 rounded-[4px] text-[11px] font-semibold truncate transition-colors ${
-                    mobileDockTab === 'export'
-                      ? 'bg-[#FFFFFF] text-[#171717] border border-[#E2E0D8] dark:bg-[#242421] dark:text-[#F5F4F0] dark:border-[#3A3A36]'
-                      : 'text-[#5E5D59] dark:text-[#9D9B95]'
-                  }`}
-                >
-                  Export
-                </button>
+                {!hideMobileExportTab && (
+                  <button
+                    type="button"
+                    onClick={() => setMobileDockTab('export')}
+                    className={`py-1.5 px-1 rounded-[4px] text-[11px] font-semibold truncate transition-colors ${
+                      mobileDockTab === 'export'
+                        ? 'bg-[#FFFFFF] text-[#171717] border border-[#E2E0D8] dark:bg-[#242421] dark:text-[#F5F4F0] dark:border-[#3A3A36]'
+                        : 'text-[#5E5D59] dark:text-[#9D9B95]'
+                    }`}
+                  >
+                    Export
+                  </button>
+                )}
               </div>
 
-              <div className="pt-0.5 space-y-1.5 flex-1 min-h-0 overflow-y-auto no-scrollbar pr-0.5">
-                {mobileDockTab === 'export' ? (
+              <div className="pt-0.5 space-y-1.5">
+                {!hideMobileExportTab && mobileDockTab === 'export' ? (
                   <div className="space-y-2.5">
                     {onFilenameChange && (
                       <input
@@ -297,6 +304,20 @@ export const ImageWorkbenchFrame: React.FC<ImageWorkbenchFrameProps> = ({
                 )}
               </div>
             </>
+          ) : hideMobileExportTab ? (
+            <div className="space-y-2.5">
+              {rightControls}
+              {onFilenameChange && (
+                <input
+                  type="text"
+                  value={filename ?? ''}
+                  onChange={(e) => onFilenameChange(e.target.value)}
+                  aria-label="Output filename"
+                  placeholder="Output filename"
+                  className="w-full px-2.5 py-1.5 rounded-[6px] text-xs font-medium border border-[#E2E0D8] bg-[#FFFFFF] text-[#171717] dark:bg-[#161615] dark:border-[#2E2E2B] dark:text-[#F5F4F0]"
+                />
+              )}
+            </div>
           ) : (
             <>
               <div className="grid grid-cols-2 gap-1 rounded-[6px] border border-[#E2E0D8] bg-[#F5F4F0] p-0.5 dark:border-[#2E2E2B] dark:bg-[#161615]">

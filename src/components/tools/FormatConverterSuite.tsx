@@ -581,6 +581,7 @@ export const FormatConverterSuite: React.FC<FormatConverterSuiteProps> = ({
 
       <ImageWorkbenchFrame
         isDark={isDark}
+        hideMobileExportTab
         thumbnailSrc={sourcePreviewUrl}
         filename={customFilename}
         onFilenameChange={setCustomFilename}

@@ -157,6 +157,7 @@ export const Base64ConverterTool: React.FC<{
 
           <ImageWorkbenchFrame
             isDark={isDark}
+            hideMobileExportTab
             readOnlyFilename={file.name}
             metaText={`${formatBytes(file.size)} · ~${formatBytes(base64Length)} payload`}
             thumbnailSrc={base64String || null}

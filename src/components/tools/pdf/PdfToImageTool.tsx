@@ -893,6 +893,7 @@ export const PdfToImageTool: React.FC<PdfToImageToolProps> = ({ onNotify, initia
           {/* EXACT SAME 2-COLUMN ZERO-SCROLL WORKBENCH FRAME AS IMAGE TOOLS */}
           <ImageWorkbenchFrame
             isDark={isDark}
+            hideMobileExportTab
             filename={customFilename}
             onFilenameChange={setCustomFilename}
             metaText={`${pageCount || '?'} pages · ${formatBytes(file.size)}${

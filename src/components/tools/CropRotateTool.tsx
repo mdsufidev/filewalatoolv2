@@ -1388,32 +1388,32 @@ export const CropRotateTool: React.FC<CropRotateToolProps> = ({
                     {cropPixelW}×{cropPixelH}
                   </div>
 
-                  {/* Corner Handles (z-30 so they ALWAYS stay above edge bars & box even on tiny crops) */}
+                  {/* Corner Handles (z-30; expanded touch hit-area on mobile, compact on lg+) */}
                   <div
                     onPointerDown={(e) => handlePointerDown(e, 'nw')}
                     style={{ cursor: activeDragHandle ? getCursorForHandle(activeDragHandle) : 'nwse-resize' }}
-                    className="absolute -top-2.5 -left-2.5 z-30 w-5 h-5 flex items-center justify-center touch-none"
+                    className="absolute -top-4 -left-4 lg:-top-2.5 lg:-left-2.5 z-30 w-9 h-9 lg:w-5 lg:h-5 flex items-center justify-center touch-none"
                   >
                     <span className="w-3.5 h-3.5 bg-white border-2 border-slate-900 rounded-full shadow-md pointer-events-none" />
                   </div>
                   <div
                     onPointerDown={(e) => handlePointerDown(e, 'ne')}
                     style={{ cursor: activeDragHandle ? getCursorForHandle(activeDragHandle) : 'nesw-resize' }}
-                    className="absolute -top-2.5 -right-2.5 z-30 w-5 h-5 flex items-center justify-center touch-none"
+                    className="absolute -top-4 -right-4 lg:-top-2.5 lg:-right-2.5 z-30 w-9 h-9 lg:w-5 lg:h-5 flex items-center justify-center touch-none"
                   >
                     <span className="w-3.5 h-3.5 bg-white border-2 border-slate-900 rounded-full shadow-md pointer-events-none" />
                   </div>
                   <div
                     onPointerDown={(e) => handlePointerDown(e, 'sw')}
                     style={{ cursor: activeDragHandle ? getCursorForHandle(activeDragHandle) : 'nesw-resize' }}
-                    className="absolute -bottom-2.5 -left-2.5 z-30 w-5 h-5 flex items-center justify-center touch-none"
+                    className="absolute -bottom-4 -left-4 lg:-bottom-2.5 lg:-left-2.5 z-30 w-9 h-9 lg:w-5 lg:h-5 flex items-center justify-center touch-none"
                   >
                     <span className="w-3.5 h-3.5 bg-white border-2 border-slate-900 rounded-full shadow-md pointer-events-none" />
                   </div>
                   <div
                     onPointerDown={(e) => handlePointerDown(e, 'se')}
                     style={{ cursor: activeDragHandle ? getCursorForHandle(activeDragHandle) : 'nwse-resize' }}
-                    className="absolute -bottom-2.5 -right-2.5 z-30 w-5 h-5 flex items-center justify-center touch-none"
+                    className="absolute -bottom-4 -right-4 lg:-bottom-2.5 lg:-right-2.5 z-30 w-9 h-9 lg:w-5 lg:h-5 flex items-center justify-center touch-none"
                   >
                     <span className="w-3.5 h-3.5 bg-white border-2 border-slate-900 rounded-full shadow-md pointer-events-none" />
                   </div>
@@ -1422,30 +1422,30 @@ export const CropRotateTool: React.FC<CropRotateToolProps> = ({
                   <div
                     onPointerDown={(e) => handlePointerDown(e, 'n')}
                     style={{ cursor: activeDragHandle ? getCursorForHandle(activeDragHandle) : 'ns-resize' }}
-                    className="absolute -top-2 left-3 right-3 z-20 h-4 flex items-center justify-center touch-none"
+                    className="absolute -top-3 lg:-top-2 left-4 right-4 lg:left-3 lg:right-3 z-20 h-6 lg:h-4 flex items-center justify-center touch-none"
                   >
-                    <span className="w-6 h-1.5 bg-white border border-slate-900 rounded-full shadow-sm pointer-events-none" />
+                    <span className="w-7 lg:w-6 h-1.5 bg-white border border-slate-900 rounded-full shadow-sm pointer-events-none" />
                   </div>
                   <div
                     onPointerDown={(e) => handlePointerDown(e, 's')}
                     style={{ cursor: activeDragHandle ? getCursorForHandle(activeDragHandle) : 'ns-resize' }}
-                    className="absolute -bottom-2 left-3 right-3 z-20 h-4 flex items-center justify-center touch-none"
+                    className="absolute -bottom-3 lg:-bottom-2 left-4 right-4 lg:left-3 lg:right-3 z-20 h-6 lg:h-4 flex items-center justify-center touch-none"
                   >
-                    <span className="w-6 h-1.5 bg-white border border-slate-900 rounded-full shadow-sm pointer-events-none" />
+                    <span className="w-7 lg:w-6 h-1.5 bg-white border border-slate-900 rounded-full shadow-sm pointer-events-none" />
                   </div>
                   <div
                     onPointerDown={(e) => handlePointerDown(e, 'w')}
                     style={{ cursor: activeDragHandle ? getCursorForHandle(activeDragHandle) : 'ew-resize' }}
-                    className="absolute -left-2 top-3 bottom-3 z-20 w-4 flex items-center justify-center touch-none"
+                    className="absolute -left-3 lg:-left-2 top-4 bottom-4 lg:top-3 lg:bottom-3 z-20 w-6 lg:w-4 flex items-center justify-center touch-none"
                   >
-                    <span className="w-1.5 h-6 bg-white border border-slate-900 rounded-full shadow-sm pointer-events-none" />
+                    <span className="w-1.5 h-7 lg:h-6 bg-white border border-slate-900 rounded-full shadow-sm pointer-events-none" />
                   </div>
                   <div
                     onPointerDown={(e) => handlePointerDown(e, 'e')}
                     style={{ cursor: activeDragHandle ? getCursorForHandle(activeDragHandle) : 'ew-resize' }}
-                    className="absolute -right-2 top-3 bottom-3 z-20 w-4 flex items-center justify-center touch-none"
+                    className="absolute -right-3 lg:-right-2 top-4 bottom-4 lg:top-3 lg:bottom-3 z-20 w-6 lg:w-4 flex items-center justify-center touch-none"
                   >
-                    <span className="w-1.5 h-6 bg-white border border-slate-900 rounded-full shadow-sm pointer-events-none" />
+                    <span className="w-1.5 h-7 lg:h-6 bg-white border border-slate-900 rounded-full shadow-sm pointer-events-none" />
                   </div>
                 </div>
               </div>
@@ -1498,6 +1498,7 @@ export const CropRotateTool: React.FC<CropRotateToolProps> = ({
             </div>
           </>
         }
+        hideMobileExportTab
         mobilePanels={[
           {
             id: 'ratio',
@@ -1508,47 +1509,50 @@ export const CropRotateTool: React.FC<CropRotateToolProps> = ({
                   <button
                     type="button"
                     onClick={handleToggleCircleCrop}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-semibold border ${
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold border cursor-pointer ${
                       circleCrop
                         ? 'bg-zinc-900 text-white border-zinc-900 dark:bg-zinc-100 dark:text-zinc-900'
                         : 'bg-zinc-100 border-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-300'
                     }`}
                   >
-                    <Circle className="w-3 h-3" />
+                    <Circle className="w-3.5 h-3.5" />
                     <span>Circle</span>
                   </button>
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1.5">
                     <button
                       type="button"
                       onClick={handleCenterCrop}
-                      className="px-2 py-1 rounded text-[11px] font-medium border bg-zinc-100 border-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-300"
+                      className="px-3 py-1.5 rounded-md text-xs font-medium border cursor-pointer bg-zinc-100 border-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-300"
                     >
                       Center
                     </button>
                     <button
                       type="button"
                       onClick={handleFitToImage}
-                      className="px-2 py-1 rounded text-[11px] font-medium border bg-zinc-100 border-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-300"
+                      className="px-3 py-1.5 rounded-md text-xs font-medium border cursor-pointer bg-zinc-100 border-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-300"
                     >
                       Fit
                     </button>
                   </div>
                 </div>
-                <div className="grid grid-cols-5 gap-1">
-                  {ASPECT_PRESETS.map((preset) => (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => applyAspectPreset(preset.id)}
-                      className={`text-[10.5px] py-1.5 px-0.5 rounded-md font-medium truncate ${
-                        aspectRatio === preset.id
-                          ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 font-semibold'
-                          : 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300'
-                      }`}
-                    >
-                      {preset.id === 'free' ? 'Free' : preset.id === '35:45' ? 'Passp.' : preset.id}
-                    </button>
-                  ))}
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                  {ASPECT_PRESETS.map((preset) => {
+                    const active = aspectRatio === preset.id;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => applyAspectPreset(preset.id)}
+                        className={`shrink-0 px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap border cursor-pointer transition-colors ${
+                          active
+                            ? 'bg-zinc-900 text-white border-zinc-900 dark:bg-zinc-100 dark:text-zinc-900 dark:border-zinc-100 font-semibold'
+                            : 'bg-white border-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-300'
+                        }`}
+                      >
+                        {preset.id === 'free' ? 'Free' : preset.id === '35:45' ? 'Passport' : preset.id}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             ),
@@ -1558,46 +1562,46 @@ export const CropRotateTool: React.FC<CropRotateToolProps> = ({
             label: 'Rotate',
             content: (
               <div className="space-y-2">
-                <div className="grid grid-cols-4 gap-1">
+                <div className="grid grid-cols-4 gap-1.5">
                   <button
                     type="button"
                     onClick={handleRotateCounterClockwise}
-                    className="py-1.5 rounded-md text-[11px] font-medium flex items-center justify-center gap-1 bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
+                    className="py-2 rounded-md text-xs font-medium flex items-center justify-center gap-1 cursor-pointer bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
                   >
-                    <RotateCcw className="w-3 h-3" />
+                    <RotateCcw className="w-3.5 h-3.5" />
                     <span>-90°</span>
                   </button>
                   <button
                     type="button"
                     onClick={handleRotateClockwise}
-                    className="py-1.5 rounded-md text-[11px] font-medium flex items-center justify-center gap-1 bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
+                    className="py-2 rounded-md text-xs font-medium flex items-center justify-center gap-1 cursor-pointer bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
                   >
-                    <RotateCw className="w-3 h-3" />
+                    <RotateCw className="w-3.5 h-3.5" />
                     <span>+90°</span>
                   </button>
                   <button
                     type="button"
                     onClick={handleToggleFlipH}
-                    className={`py-1.5 rounded-md text-[11px] font-medium flex items-center justify-center gap-1 ${
+                    className={`py-2 rounded-md text-xs font-medium flex items-center justify-center gap-1 cursor-pointer ${
                       flipH ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900' : 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300'
                     }`}
                   >
-                    <FlipHorizontal className="w-3 h-3" />
+                    <FlipHorizontal className="w-3.5 h-3.5" />
                     <span>Flip H</span>
                   </button>
                   <button
                     type="button"
                     onClick={handleToggleFlipV}
-                    className={`py-1.5 rounded-md text-[11px] font-medium flex items-center justify-center gap-1 ${
+                    className={`py-2 rounded-md text-xs font-medium flex items-center justify-center gap-1 cursor-pointer ${
                       flipV ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900' : 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300'
                     }`}
                   >
-                    <FlipVertical className="w-3 h-3" />
+                    <FlipVertical className="w-3.5 h-3.5" />
                     <span>Flip V</span>
                   </button>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="text-[11px] text-zinc-500 shrink-0">
+                  <span className="text-xs font-mono text-zinc-500 w-11 shrink-0">
                     {straightenAngle > 0 ? `+${straightenAngle}°` : `${straightenAngle}°`}
                   </span>
                   <input
@@ -1606,9 +1610,18 @@ export const CropRotateTool: React.FC<CropRotateToolProps> = ({
                     max={45}
                     step={0.5}
                     value={straightenAngle}
+                    aria-label="Straighten angle"
                     onChange={(e) => setStraightenAngle(parseFloat(e.target.value))}
-                    className="w-full h-2 rounded-lg appearance-none cursor-pointer accent-red-600 bg-zinc-200 dark:bg-zinc-700"
+                    className="w-full h-2 rounded-lg appearance-none cursor-pointer accent-[#C84B31] bg-zinc-200 dark:bg-zinc-700"
                   />
+                  <button
+                    type="button"
+                    onClick={() => setStraightenAngle(0)}
+                    disabled={straightenAngle === 0}
+                    className="px-2 py-1 rounded text-[11px] font-mono font-semibold border border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 disabled:opacity-40 shrink-0 cursor-pointer"
+                  >
+                    0°
+                  </button>
                 </div>
               </div>
             ),
@@ -1617,26 +1630,53 @@ export const CropRotateTool: React.FC<CropRotateToolProps> = ({
             id: 'format',
             label: 'Format',
             content: (
-              <div className="grid grid-cols-4 gap-1.5 py-2">
-                {(
-                  [
-                    { id: 'original', name: 'Auto' },
-                    { id: 'image/webp', name: 'WEBP' },
-                    { id: 'image/jpeg', name: 'JPG' },
-                    { id: 'image/png', name: 'PNG' },
-                  ] as const
-                ).map((fmt) => (
-                  <button
-                    key={fmt.id}
-                    type="button"
-                    onClick={() => setOutputFormat(fmt.id)}
-                    className={`py-2 rounded-lg text-xs font-semibold ${
-                      outputFormat === fmt.id ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900' : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600'
-                    }`}
-                  >
-                    {fmt.name}
-                  </button>
-                ))}
+              <div className="space-y-2">
+                <div className="grid grid-cols-4 gap-1.5">
+                  {(
+                    [
+                      { id: 'original', name: 'Auto' },
+                      { id: 'image/webp', name: 'WEBP' },
+                      { id: 'image/jpeg', name: 'JPG' },
+                      { id: 'image/png', name: 'PNG' },
+                    ] as const
+                  ).map((fmt) => (
+                    <button
+                      key={fmt.id}
+                      type="button"
+                      onClick={() => setOutputFormat(fmt.id)}
+                      className={`py-2 rounded-md text-xs font-semibold cursor-pointer ${
+                        outputFormat === fmt.id ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900' : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600'
+                      }`}
+                    >
+                      {fmt.name}
+                    </button>
+                  ))}
+                </div>
+                {getEffectiveFormat() !== 'image/png' && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-mono text-zinc-500 shrink-0">Quality {quality}%</span>
+                    <input
+                      type="range"
+                      min={20}
+                      max={100}
+                      step={2}
+                      value={quality}
+                      aria-label="Output quality"
+                      onChange={(e) => setQuality(parseInt(e.target.value, 10))}
+                      className="w-full h-2 rounded-lg appearance-none cursor-pointer accent-[#C84B31] bg-zinc-200 dark:bg-zinc-700"
+                    />
+                  </div>
+                )}
+                <input
+                  type="text"
+                  value={customFilename}
+                  onChange={(e) => setCustomFilename(e.target.value)}
+                  aria-label="Output filename"
+                  placeholder="Output filename"
+                  className={`w-full px-2.5 py-1.5 rounded-md text-xs font-medium border ${
+                    isDark ? 'bg-zinc-850 border-zinc-750 text-white' : 'bg-white border-zinc-200 text-zinc-900'
+                  }`}
+                />
               </div>
             ),
           },

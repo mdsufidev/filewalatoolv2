@@ -525,6 +525,7 @@ export const PaletteExtractorTool: React.FC<{
 
           <ImageWorkbenchFrame
             isDark={isDark}
+            hideMobileExportTab
             readOnlyFilename={currentImage.name}
             metaText={`${currentImage.width}×${currentImage.height}px · ${formatBytes(currentImage.sizeBytes)}`}
             thumbnailSrc={currentImage.previewUrl}
@@ -772,6 +773,17 @@ export const PaletteExtractorTool: React.FC<{
                     >
                       {exportCode}
                     </pre>
+                    <button
+                      type="button"
+                      onClick={handleDownloadPaletteCard}
+                      disabled={palette.length === 0}
+                      className={`lg:hidden w-full py-2 px-3 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 ${
+                        isDark ? 'border-zinc-800 bg-zinc-950 text-zinc-200' : 'border-zinc-200 bg-zinc-50 text-zinc-800'
+                      }`}
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Download Palette Card PNG</span>
+                    </button>
                   </div>
                 )}
               </div>

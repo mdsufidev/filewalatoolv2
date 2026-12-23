@@ -35,7 +35,9 @@ export const ComparisonSlider: React.FC<ComparisonSliderProps> = ({
       const w = Math.max(0, el.clientWidth - 4);
       const h = Math.max(0, el.clientHeight - 4);
       if (w > 0 && h > 0) {
-        setStageBounds((prev) => (prev && prev.w === w && prev.h === h ? prev : { w, h }));
+        setStageBounds((prev) =>
+          prev && Math.abs(prev.w - w) <= 2 && Math.abs(prev.h - h) <= 2 ? prev : { w, h }
+        );
       }
     };
     update();

@@ -658,6 +658,7 @@ export const BatchTool: React.FC<{
 
           <ImageWorkbenchFrame
             isDark={isDark}
+            hideMobileExportTab
             readOnlyFilename={`Batch Queue (${items.length} files)`}
             metaText={`Total: ${formatBytes(totalOriginal)}${hasFinished ? ` → ${formatBytes(totalProcessed)}` : ''}`}
             iconFallback={<Archive className="w-3.5 h-3.5 text-red-500" />}
@@ -1080,6 +1081,18 @@ export const BatchTool: React.FC<{
                     />
                   </div>
                 </div>
+                {hasFinished && needsReprocess && !isProcessingAll && (
+                  <button
+                    type="button"
+                    onClick={downloadAllAsZip}
+                    className={`lg:hidden w-full py-2 px-3 rounded-lg text-xs font-semibold border flex items-center justify-center gap-1.5 cursor-pointer ${
+                      isDark ? 'border-zinc-800 text-zinc-300' : 'border-zinc-200 text-zinc-700 bg-white'
+                    }`}
+                  >
+                    <Archive className="w-3.5 h-3.5" />
+                    <span>Download Previous ZIP ({readyCount})</span>
+                  </button>
+                )}
               </div>
             }
             rightActions={

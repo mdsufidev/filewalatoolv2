@@ -1074,6 +1074,7 @@ export const FaceEnhancerTool: React.FC<FaceEnhancerToolProps> = ({ onNotify, in
             </div>
           </>
         }
+        hideMobileExportTab
         mobilePanels={[
           {
             id: 'engine',
@@ -1114,7 +1115,7 @@ export const FaceEnhancerTool: React.FC<FaceEnhancerToolProps> = ({ onNotify, in
                         key={factor}
                         type="button"
                         onClick={() => handleUpscaleChange(factor)}
-                        className={`px-3 py-1 rounded-md text-xs font-semibold ${
+                        className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer ${
                           upscaleFactor === factor
                             ? isDark ? 'bg-zinc-700 text-white' : 'bg-white text-zinc-900 shadow-2xs'
                             : 'text-zinc-500'
@@ -1125,6 +1126,52 @@ export const FaceEnhancerTool: React.FC<FaceEnhancerToolProps> = ({ onNotify, in
                     ))}
                   </div>
                 </div>
+                <div className="flex items-center gap-1.5 pt-0.5">
+                  <button
+                    type="button"
+                    onClick={runNeuralRestoration}
+                    disabled={isProcessing}
+                    className="flex-1 py-2 px-3 rounded-lg text-xs font-semibold bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-white text-white dark:text-zinc-900 flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-50"
+                  >
+                    {isProcessing ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <span>
+                          {aiPipelineMode === 'studio-ultra' ? 'Running Studio Ultra...' : 'Restoring Faces...'}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="w-3.5 h-3.5" />
+                        <span>
+                          {hasNeuralRestoration
+                            ? 'Re-run AI Pass'
+                            : aiPipelineMode === 'studio-ultra'
+                              ? 'Run Studio Ultra'
+                              : 'Restore All Faces'}
+                        </span>
+                      </>
+                    )}
+                  </button>
+                  {isProcessing && (
+                    <button
+                      type="button"
+                      onClick={handleCancelNeuralRestoration}
+                      className="py-2 px-2.5 rounded-lg text-xs font-medium border border-red-200 dark:border-red-900/60 text-red-600 dark:text-red-400 cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                  )}
+                  {!isProcessing && hasNeuralRestoration && (
+                    <button
+                      type="button"
+                      onClick={handleRevertToOriginal}
+                      className="py-2 px-2.5 rounded-lg text-xs font-medium border border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 cursor-pointer"
+                    >
+                      Revert
+                    </button>
+                  )}
+                </div>
               </div>
             ),
           },
@@ -1132,34 +1179,137 @@ export const FaceEnhancerTool: React.FC<FaceEnhancerToolProps> = ({ onNotify, in
             id: 'enhance',
             label: 'Enhance',
             content: (
-              <div className="space-y-2 py-1">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-zinc-700 dark:text-zinc-200">Studio Vivid Colors</span>
+              <div className="space-y-2 py-0.5">
+                <div className="grid grid-cols-2 gap-1.5">
                   <button
                     type="button"
                     onClick={() => updateSetting('samsungVivid', !settings.samsungVivid)}
-                    className={`px-3 py-1 rounded-md text-xs font-bold ${
+                    className={`py-1.5 px-2 rounded-md text-xs font-semibold cursor-pointer ${
                       settings.samsungVivid
                         ? 'bg-red-600 text-white'
-                        : 'bg-zinc-200 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400'
+                        : 'bg-zinc-200 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300'
                     }`}
                   >
-                    {settings.samsungVivid ? 'ON' : 'OFF'}
+                    Vivid: {settings.samsungVivid ? 'ON' : 'OFF'}
                   </button>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-zinc-700 dark:text-zinc-200">Dark / Low-Light Fix</span>
                   <button
                     type="button"
                     disabled={isProcessing}
                     onClick={() => setLowLightBoost((v) => !v)}
-                    className={`px-3 py-1 rounded-md text-xs font-bold ${
+                    className={`py-1.5 px-2 rounded-md text-xs font-semibold cursor-pointer ${
                       lowLightBoost
                         ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
-                        : 'bg-zinc-200 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400'
+                        : 'bg-zinc-200 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300'
                     }`}
                   >
-                    {lowLightBoost ? 'ON' : 'OFF'}
+                    Low-Light: {lowLightBoost ? 'ON' : 'OFF'}
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 gap-2 pt-0.5">
+                  <div>
+                    <div className="flex justify-between text-[10px] text-zinc-500 mb-0.5">
+                      <span>Deblur</span>
+                      <span className="font-mono">{settings.deblur}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={settings.deblur}
+                      onChange={(e) => updateSetting('deblur', Number(e.target.value))}
+                      className="w-full h-1.5 bg-zinc-200 dark:bg-zinc-700 rounded-lg appearance-none cursor-pointer accent-red-600"
+                    />
+                  </div>
+                  <div>
+                    <div className="flex justify-between text-[10px] text-zinc-500 mb-0.5">
+                      <span>Clarity</span>
+                      <span className="font-mono">{settings.clarity}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={settings.clarity}
+                      onChange={(e) => updateSetting('clarity', Number(e.target.value))}
+                      className="w-full h-1.5 bg-zinc-200 dark:bg-zinc-700 rounded-lg appearance-none cursor-pointer accent-red-600"
+                    />
+                  </div>
+                  <div>
+                    <div className="flex justify-between text-[10px] text-zinc-500 mb-0.5">
+                      <span>Smooth</span>
+                      <span className="font-mono">{settings.smooth}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={settings.smooth}
+                      onChange={(e) => updateSetting('smooth', Number(e.target.value))}
+                      className="w-full h-1.5 bg-zinc-200 dark:bg-zinc-700 rounded-lg appearance-none cursor-pointer accent-red-600"
+                    />
+                  </div>
+                  <div>
+                    <div className="flex justify-between text-[10px] text-zinc-500 mb-0.5">
+                      <span>Eye/Teeth</span>
+                      <span className="font-mono">{settings.eyeTeethClarity}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={settings.eyeTeethClarity}
+                      onChange={(e) => updateSetting('eyeTeethClarity', Number(e.target.value))}
+                      className="w-full h-1.5 bg-zinc-200 dark:bg-zinc-700 rounded-lg appearance-none cursor-pointer accent-red-600"
+                    />
+                  </div>
+                </div>
+              </div>
+            ),
+          },
+          {
+            id: 'format',
+            label: 'Format',
+            content: (
+              <div className="space-y-2 py-0.5">
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(['image/jpeg', 'image/png', 'image/webp'] as OutputFormat[]).map((fmt) => {
+                    const label = fmt === 'image/jpeg' ? 'JPG' : fmt === 'image/png' ? 'PNG' : 'WEBP';
+                    return (
+                      <button
+                        key={fmt}
+                        type="button"
+                        onClick={() => {
+                          setExportFormat(fmt);
+                          reencodeExportBlob(fmt, exportQuality);
+                        }}
+                        className={`py-2 rounded-md text-xs font-semibold cursor-pointer ${
+                          exportFormat === fmt
+                            ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                            : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    value={customFilename}
+                    onChange={(e) => setCustomFilename(e.target.value)}
+                    aria-label="Output filename"
+                    placeholder="Output filename"
+                    className={`flex-1 min-w-0 px-2.5 py-1.5 rounded-md text-xs font-medium border ${
+                      isDark ? 'bg-zinc-850 border-zinc-750 text-white' : 'bg-white border-zinc-200 text-zinc-900'
+                    }`}
+                  />
+                  <button
+                    type="button"
+                    onClick={handleReset}
+                    className="px-2.5 py-1.5 rounded-md text-xs font-medium border border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 shrink-0 cursor-pointer"
+                  >
+                    Reset
                   </button>
                 </div>
               </div>

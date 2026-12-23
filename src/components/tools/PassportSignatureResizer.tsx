@@ -166,8 +166,9 @@ export const PassportSignatureResizer: React.FC<PassportSignatureResizerProps> =
   const [autoCleanPaper, setAutoCleanPaper] = useState<boolean>(true);
 
   // Crop viewport box dimensions
-  const BOX_MAX_W = 340;
-  const BOX_MAX_H = 180;
+  const isMobileBox = typeof window !== 'undefined' && window.innerWidth < 1024;
+  const BOX_MAX_W = isMobileBox ? 270 : 340;
+  const BOX_MAX_H = isMobileBox ? 150 : 180;
   let boxW = BOX_MAX_W;
   let boxH = Math.round(boxW / cropAspectRatio);
   if (boxH > BOX_MAX_H) {
@@ -910,6 +911,7 @@ export const PassportSignatureResizer: React.FC<PassportSignatureResizerProps> =
 
           <ImageWorkbenchFrame
             isDark={isDark}
+            hideMobileExportTab
             thumbnailSrc={imageSrc}
             iconFallback={<ImageIcon className="w-3.5 h-3.5" />}
             filename={customFilename}

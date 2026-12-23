@@ -115,8 +115,9 @@ export const SscResizer: React.FC<SscResizerProps> = ({
 
   // Viewport Box Dimensions (Strictly proportional to targetW / targetH)
   const cropAspectRatio = targetW / targetH;
-  const BOX_MAX_W = itemType === 'photo' ? 250 : 340;
-  const BOX_MAX_H = itemType === 'photo' ? 310 : 160;
+  const isMobileBox = typeof window !== 'undefined' && window.innerWidth < 1024;
+  const BOX_MAX_W = itemType === 'photo' ? (isMobileBox ? 200 : 250) : (isMobileBox ? 270 : 340);
+  const BOX_MAX_H = itemType === 'photo' ? (isMobileBox ? 210 : 310) : (isMobileBox ? 150 : 160);
   let boxW = BOX_MAX_W;
   let boxH = Math.round(boxW / cropAspectRatio);
   if (boxH > BOX_MAX_H) {

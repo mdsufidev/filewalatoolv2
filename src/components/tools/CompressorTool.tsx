@@ -487,7 +487,9 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
     if (currentLoadId !== loadIdRef.current) return;
     try {
       const img = await CanvasEngine.loadImage(file);
-      const objectUrl = img.src.startsWith('blob:') ? img.src : registerObjectUrl(URL.createObjectURL(file));
+      const objectUrl = registerObjectUrl(
+        img.src.startsWith('blob:') ? img.src : URL.createObjectURL(file)
+      );
 
       if (currentLoadId !== loadIdRef.current) {
         revokeTrackedUrl(objectUrl);
@@ -1087,7 +1089,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
       onDragOver={handleWorkspaceDragOver}
       onDragLeave={handleWorkspaceDragLeave}
       onDrop={handleWorkspaceDrop}
-      className="w-full max-w-6xl mx-auto h-[calc(100dvh-118px)] min-h-[480px] flex flex-col justify-between lg:h-auto lg:min-h-0 lg:block lg:space-y-2.5 animate-in fade-in duration-200 relative select-none"
+      className="w-full max-w-6xl mx-auto flex flex-col gap-2 lg:h-auto lg:min-h-0 lg:block lg:space-y-2.5 animate-in fade-in duration-200 relative select-none"
     >
       {/* Hidden input for adding or replacing images from workspace */}
       <input
@@ -1120,9 +1122,9 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
       )}
 
       {/* =========================================================
-          MOBILE NO-SCROLL EDITOR SHELL (< 1024px ONLY)
+          MOBILE LOCKED-STAGE EDITOR SHELL (< 1024px ONLY)
       ========================================================= */}
-      <div className="lg:hidden flex-1 min-h-0 flex flex-col justify-between gap-2">
+      <div className="lg:hidden flex flex-col gap-2 pb-4">
         {/* Mobile Top Compact Bar */}
         <div className="flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
@@ -1146,7 +1148,27 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={handleCopyToClipboard}
+              disabled={!compressedResult}
+              aria-label="Copy compressed image"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-[6px] border border-[#E2E0D8] bg-[#FFFFFF] text-[#171717] disabled:opacity-40 dark:border-[#2E2E2B] dark:bg-[#1B1B19] dark:text-[#F5F4F0]"
+            >
+              <Copy className="h-3.5 w-3.5 text-[#5E5D59]" />
+            </button>
+            {typeof navigator !== 'undefined' && 'share' in navigator && (
+              <button
+                type="button"
+                onClick={handleShare}
+                disabled={!compressedResult}
+                aria-label="Share compressed image"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-[6px] border border-[#E2E0D8] bg-[#FFFFFF] text-[#171717] disabled:opacity-40 dark:border-[#2E2E2B] dark:bg-[#1B1B19] dark:text-[#F5F4F0]"
+              >
+                <Share2 className="h-3.5 w-3.5 text-[#5E5D59]" />
+              </button>
+            )}
             <button
               type="button"
               onClick={() => workspaceFileInputRef.current?.click()}
@@ -1169,9 +1191,9 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
           isDark={isDark}
         />
 
-        {/* Large Full-Viewport Photo Stage (Takes ~50%+ of Phone Screen) */}
+        {/* Locked-Height Photo Stage (svh prevents scroll jitter when browser bars hide/show) */}
         <div
-          className="relative flex-1 min-h-[200px] rounded-[6px] overflow-hidden border border-[#E2E0D8] bg-[#FAF9F6] flex items-center justify-center dark:border-[#2A2A27] dark:bg-[#1B1B19]"
+          className="relative h-[46svh] min-h-[260px] max-h-[360px] shrink-0 rounded-[6px] overflow-hidden border border-[#E2E0D8] bg-[#FAF9F6] flex items-center justify-center dark:border-[#2A2A27] dark:bg-[#1B1B19]"
           style={{
             backgroundImage: isDark
               ? 'radial-gradient(circle, rgba(255,255,255,0.06) 1px, transparent 1px)'
@@ -1212,7 +1234,7 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
                       : outputFormat.replace('image/', '').toUpperCase(),
                 },
                 { id: 'scale', label: `${scalePercentage}%` },
-                { id: 'more', label: 'Tools' },
+                { id: 'more', label: 'File' },
               ] as const
             ).map((t) => (
               <button
@@ -1289,16 +1311,34 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
                 </div>
 
                 {mode === 'quality' ? (
-                  <input
-                    type="range"
-                    min={10}
-                    max={100}
-                    step={1}
-                    value={quality}
-                    aria-label="Compression quality slider"
-                    onChange={(e) => setQuality(parseInt(e.target.value, 10))}
-                    className="w-full h-2 rounded-[4px] appearance-none cursor-pointer accent-[#C84B31] bg-[#E2E0D8] dark:bg-[#2E2E2B]"
-                  />
+                  <div className="space-y-1.5">
+                    <input
+                      type="range"
+                      min={10}
+                      max={100}
+                      step={1}
+                      value={quality}
+                      aria-label="Compression quality slider"
+                      onChange={(e) => setQuality(parseInt(e.target.value, 10))}
+                      className="w-full h-2 rounded-[4px] appearance-none cursor-pointer accent-[#C84B31] bg-[#E2E0D8] dark:bg-[#2E2E2B]"
+                    />
+                    <div className="grid grid-cols-4 gap-1">
+                      {[60, 75, 85, 92].map((q) => (
+                        <button
+                          key={q}
+                          type="button"
+                          onClick={() => setQuality(q)}
+                          className={`py-1 rounded-[4px] text-[11px] font-mono font-semibold ${
+                            quality === q
+                              ? 'bg-[#171717] text-white dark:bg-[#F5F4F0] dark:text-[#171717]'
+                              : 'border border-[#E2E0D8] bg-[#FFFFFF] text-[#5E5D59] dark:border-[#2E2E2B] dark:bg-[#161615]'
+                          }`}
+                        >
+                          {q}%
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 ) : (
                   <div className="grid grid-cols-5 gap-1">
                     {[20, 50, 100, 200, 500].map((kb) => (
@@ -1372,35 +1412,20 @@ export const CompressorTool: React.FC<CompressorToolProps> = ({
             )}
 
             {mobileTab === 'more' && (
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={handleCopyToClipboard}
-                  disabled={!compressedResult}
-                  className="flex-1 inline-flex h-9 items-center justify-center gap-1.5 rounded-[6px] border border-[#E2E0D8] bg-[#FFFFFF] text-xs font-medium text-[#171717] disabled:opacity-40 dark:border-[#2E2E2B] dark:bg-[#161615] dark:text-[#F5F4F0]"
-                >
-                  <Copy className="w-3.5 h-3.5 text-[#5E5D59]" />
-                  <span>{isCopied ? 'Copied' : 'Copy'}</span>
-                </button>
-                {typeof navigator !== 'undefined' && 'share' in navigator && (
-                  <button
-                    type="button"
-                    onClick={handleShare}
-                    disabled={!compressedResult}
-                    className="flex-1 inline-flex h-9 items-center justify-center gap-1.5 rounded-[6px] border border-[#E2E0D8] bg-[#FFFFFF] text-xs font-medium text-[#171717] disabled:opacity-40 dark:border-[#2E2E2B] dark:bg-[#161615] dark:text-[#F5F4F0]"
-                  >
-                    <Share2 className="w-3.5 h-3.5 text-[#5E5D59]" />
-                    <span>Share</span>
-                  </button>
-                )}
+              <div className="space-y-1.5">
                 <input
                   type="text"
                   value={customFilename}
                   onChange={(e) => setCustomFilename(e.target.value)}
                   aria-label="Output filename"
-                  placeholder="Filename"
-                  className="flex-1 min-w-0 h-9 px-2.5 rounded-[6px] text-xs border border-[#E2E0D8] bg-[#FFFFFF] text-[#171717] dark:border-[#2E2E2B] dark:bg-[#161615] dark:text-[#F5F4F0]"
+                  placeholder="Output filename"
+                  className="w-full h-9 px-2.5 rounded-[6px] text-xs font-medium border border-[#E2E0D8] bg-[#FFFFFF] text-[#171717] dark:border-[#2E2E2B] dark:bg-[#161615] dark:text-[#F5F4F0]"
                 />
+                {queue.length > 1 && (
+                  <p className="text-[11px] font-mono text-[#5E5D59] dark:text-[#9D9B95]">
+                    {queue.length} images queued · Download exports ZIP
+                  </p>
+                )}
               </div>
             )}
           </div>

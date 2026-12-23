@@ -674,6 +674,7 @@ export const SplitPdfTool: React.FC<SplitPdfToolProps> = ({ onNotify, initialFil
           {/* EXACT SAME 2-COLUMN ZERO-SCROLL WORKBENCH FRAME */}
           <ImageWorkbenchFrame
             isDark={isDark}
+            hideMobileExportTab
             filename={customFilename}
             onFilenameChange={(next) => {
               setCustomFilename(next);

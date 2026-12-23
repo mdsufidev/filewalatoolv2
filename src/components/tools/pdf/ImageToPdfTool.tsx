@@ -618,6 +618,7 @@ export const ImageToPdfTool: React.FC<ImageToPdfToolProps> = ({ onNotify, initia
           {/* EXACT SAME 2-COLUMN ZERO-SCROLL WORKBENCH FRAME AS IMAGE TOOLS */}
           <ImageWorkbenchFrame
             isDark={isDark}
+            hideMobileExportTab
             filename={customFilename}
             onFilenameChange={(next) => setCustomFilename(next)}
             metaText={`${images.length} image${images.length > 1 ? 's' : ''} (${formatBytes(totalInputSize)})${

@@ -482,6 +482,7 @@ export const ImageToTextTool: React.FC<ImageToTextToolProps> = ({ onNotify, init
 
           <ImageWorkbenchFrame
             isDark={isDark}
+            hideMobileExportTab
             thumbnailSrc={imageSrc}
             iconFallback={<FileText className="w-3.5 h-3.5" />}
             filename={customFilename}
@@ -732,6 +733,34 @@ export const ImageToTextTool: React.FC<ImageToTextToolProps> = ({ onNotify, init
                       <RefreshCw className="w-3 h-3" />
                       <span>Re-scan Image</span>
                     </button>
+                    {extractedText && (
+                      <div className="lg:hidden grid grid-cols-2 gap-1.5 pt-0.5">
+                        <button
+                          type="button"
+                          onClick={handleDownloadTxt}
+                          className={`py-2 px-2.5 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer ${
+                            isDark
+                              ? 'border-zinc-800 bg-zinc-950 text-zinc-200'
+                              : 'border-zinc-200 bg-zinc-50 text-zinc-800'
+                          }`}
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          <span>Save .TXT</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDownloadDocx()}
+                          className={`py-2 px-2.5 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer ${
+                            isDark
+                              ? 'border-zinc-800 bg-zinc-950 text-zinc-200'
+                              : 'border-zinc-200 bg-zinc-50 text-zinc-800'
+                          }`}
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          <span>Save .DOCX</span>
+                        </button>
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed pt-1">

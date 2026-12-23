@@ -220,8 +220,9 @@ export const UpscPhotoMaker: React.FC<UpscPhotoMakerProps> = ({ onNotify, initia
   const [isDragging, setIsDragging] = useState<boolean>(false);
 
   // Viewport Box Dimensions (Strictly proportional to targetW / targetH)
-  const BOX_MAX_W = 264;
-  const BOX_MAX_H = 264;
+  const isMobileBox = typeof window !== 'undefined' && window.innerWidth < 1024;
+  const BOX_MAX_W = isMobileBox ? 210 : 264;
+  const BOX_MAX_H = isMobileBox ? 210 : 264;
   let boxW = BOX_MAX_W;
   let boxH = Math.round(boxW / cropAspectRatio);
   if (boxH > BOX_MAX_H) {
@@ -1163,6 +1164,7 @@ export const UpscPhotoMaker: React.FC<UpscPhotoMakerProps> = ({ onNotify, initia
 
           <ImageWorkbenchFrame
             isDark={isDark}
+            hideMobileExportTab
             thumbnailSrc={imageSrc}
             iconFallback={<ImageIcon className="w-3.5 h-3.5" />}
             filename={customFilename}

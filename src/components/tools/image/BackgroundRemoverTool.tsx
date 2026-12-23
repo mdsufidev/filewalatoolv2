@@ -1712,25 +1712,26 @@ export const BackgroundRemoverTool: React.FC<BackgroundRemoverToolProps> = ({
             {/* Floating Brush & Tool Controls inside Canvas Top */}
             <div
               onMouseDown={(e) => e.stopPropagation()}
+              onTouchStart={(e) => e.stopPropagation()}
               className="absolute top-2.5 left-2.5 z-30 flex items-center gap-1 px-1.5 py-1 rounded-xl bg-zinc-900/85 text-zinc-100 backdrop-blur-md border border-white/10 shadow-md text-[11px]"
             >
               <button
                 type="button"
                 disabled={!canUndo}
                 onClick={handleUndo}
-                className="p-1 rounded hover:bg-white/10 transition-colors cursor-pointer disabled:opacity-40"
+                className="p-1.5 sm:p-1 rounded hover:bg-white/10 transition-colors cursor-pointer disabled:opacity-40"
                 title="Undo (Ctrl+Z)"
               >
-                <Undo2 className="w-3 h-3" />
+                <Undo2 className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
               </button>
               <button
                 type="button"
                 disabled={!canRedo}
                 onClick={handleRedo}
-                className="p-1 rounded hover:bg-white/10 transition-colors cursor-pointer disabled:opacity-40"
+                className="p-1.5 sm:p-1 rounded hover:bg-white/10 transition-colors cursor-pointer disabled:opacity-40"
                 title="Redo (Ctrl+Y)"
               >
-                <Redo2 className="w-3 h-3" />
+                <Redo2 className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
               </button>
               <div className="h-3.5 w-[1px] bg-white/15 mx-0.5" />
               {(
@@ -1748,11 +1749,11 @@ export const BackgroundRemoverTool: React.FC<BackgroundRemoverToolProps> = ({
                     key={tool.id}
                     type="button"
                     onClick={() => setActiveToolMode(tool.id)}
-                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-medium transition-colors cursor-pointer ${
+                    className={`inline-flex items-center gap-1 p-1.5 sm:px-1.5 sm:py-0.5 rounded font-medium transition-colors cursor-pointer ${
                       active ? 'bg-[#C84B31] text-white font-semibold' : 'text-zinc-300 hover:text-white hover:bg-white/10'
                     }`}
                   >
-                    <Icon className="w-3 h-3" />
+                    <Icon className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
                     <span className="hidden sm:inline">{tool.label}</span>
                   </button>
                 );
@@ -1805,6 +1806,7 @@ export const BackgroundRemoverTool: React.FC<BackgroundRemoverToolProps> = ({
             {/* Viewport Floating Fit & Zoom Controls */}
             <div
               onMouseDown={(e) => e.stopPropagation()}
+              onTouchStart={(e) => e.stopPropagation()}
               className="absolute bottom-2.5 right-2.5 flex items-center gap-1 z-20"
             >
               <span className="px-1.5 py-0.5 rounded bg-zinc-900/75 text-zinc-200 text-[10px] font-mono backdrop-blur-md">
@@ -1879,18 +1881,19 @@ export const BackgroundRemoverTool: React.FC<BackgroundRemoverToolProps> = ({
             </div>
           </>
         }
+        hideMobileExportTab
         mobilePanels={[
           {
             id: 'cutout',
             label: 'Cutout',
             content: (
-              <div className="space-y-2 py-1">
+              <div className="space-y-2 py-0.5">
                 <div className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">
                   <button
                     type="button"
                     disabled={isAiProcessing}
                     onClick={() => setEngineMode('ai')}
-                    className={`py-1.5 px-2 rounded-md text-xs font-semibold ${
+                    className={`py-1.5 px-2 rounded-md text-xs font-semibold cursor-pointer ${
                       engineMode === 'ai'
                         ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-xs'
                         : 'text-zinc-500'
@@ -1902,7 +1905,7 @@ export const BackgroundRemoverTool: React.FC<BackgroundRemoverToolProps> = ({
                     type="button"
                     disabled={isAiProcessing}
                     onClick={() => setEngineMode('fast')}
-                    className={`py-1.5 px-2 rounded-md text-xs font-semibold ${
+                    className={`py-1.5 px-2 rounded-md text-xs font-semibold cursor-pointer ${
                       engineMode === 'fast'
                         ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-xs'
                         : 'text-zinc-500'
@@ -1917,6 +1920,8 @@ export const BackgroundRemoverTool: React.FC<BackgroundRemoverToolProps> = ({
                       { id: 'transparent', label: 'Clear' },
                       { id: 'white', label: 'White' },
                       { id: 'passport-blue', label: 'Blue' },
+                      { id: 'blur', label: 'Bokeh' },
+                      { id: 'gradient-warm', label: 'Warm' },
                       { id: 'custom-color', label: 'Color' },
                     ] as const
                   ).map((m) => (
@@ -1924,7 +1929,7 @@ export const BackgroundRemoverTool: React.FC<BackgroundRemoverToolProps> = ({
                       key={m.id}
                       type="button"
                       onClick={() => setBgMode(m.id)}
-                      className={`py-1.5 rounded text-[11px] font-semibold ${
+                      className={`py-1.5 rounded text-[11px] font-semibold cursor-pointer ${
                         bgMode === m.id
                           ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
                           : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300'
@@ -1933,7 +1938,56 @@ export const BackgroundRemoverTool: React.FC<BackgroundRemoverToolProps> = ({
                       {m.label}
                     </button>
                   ))}
+                  <button
+                    type="button"
+                    onClick={() => backdropInputRef.current?.click()}
+                    className={`py-1.5 rounded text-[11px] font-semibold cursor-pointer ${
+                      bgMode === 'custom-image'
+                        ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                        : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300'
+                    }`}
+                  >
+                    Photo
+                  </button>
+                  {bgMode !== 'transparent' && (
+                    <button
+                      type="button"
+                      onClick={() => setDropShadow((v) => !v)}
+                      className={`py-1.5 rounded text-[11px] font-semibold cursor-pointer ${
+                        dropShadow
+                          ? 'bg-[#C84B31] text-white'
+                          : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300'
+                      }`}
+                    >
+                      Shadow
+                    </button>
+                  )}
                 </div>
+                {bgMode === 'custom-color' && (
+                  <div className="flex items-center justify-between gap-2 pt-0.5">
+                    <div className="flex items-center gap-1.5">
+                      {['#ffffff', '#000000', '#1d4ed8', '#dc2626', '#16a34a', '#f59e0b'].map((hex) => (
+                        <button
+                          key={hex}
+                          type="button"
+                          onClick={() => setCustomBgColor(hex)}
+                          aria-label={`Select background color ${hex}`}
+                          className={`w-6 h-6 rounded-full border cursor-pointer ${
+                            customBgColor.toLowerCase() === hex
+                              ? 'ring-2 ring-[#C84B31] border-white'
+                              : 'border-zinc-300 dark:border-zinc-700'
+                          }`}
+                          style={{ backgroundColor: hex }}
+                        />
+                      ))}
+                    </div>
+                    <SafeColorInput
+                      value={customBgColor}
+                      onChange={setCustomBgColor}
+                      className="w-8 h-7 rounded cursor-pointer border border-zinc-200 dark:border-zinc-700"
+                    />
+                  </div>
+                )}
               </div>
             ),
           },
@@ -1971,6 +2025,57 @@ export const BackgroundRemoverTool: React.FC<BackgroundRemoverToolProps> = ({
                     unit="px"
                   />
                 </div>
+                {activeToolMode === 'wand' && (
+                  <Slider
+                    label="Wand Tolerance"
+                    min={5}
+                    max={75}
+                    step={1}
+                    value={tolerance}
+                    onChange={setTolerance}
+                    unit="%"
+                  />
+                )}
+              </div>
+            ),
+          },
+          {
+            id: 'format',
+            label: 'Format',
+            content: (
+              <div className="space-y-2">
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(
+                    [
+                      { id: 'image/png', label: 'PNG' },
+                      { id: 'image/webp', label: 'WEBP' },
+                      { id: 'image/jpeg', label: 'JPG' },
+                    ] as const
+                  ).map((fmt) => (
+                    <button
+                      key={fmt.id}
+                      type="button"
+                      onClick={() => setExportFormat(fmt.id)}
+                      className={`py-2 rounded-md text-xs font-semibold cursor-pointer ${
+                        exportFormat === fmt.id
+                          ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                          : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300'
+                      }`}
+                    >
+                      {fmt.label}
+                    </button>
+                  ))}
+                </div>
+                <input
+                  type="text"
+                  value={customFilename}
+                  onChange={(e) => setCustomFilename(e.target.value)}
+                  aria-label="Output filename"
+                  placeholder="Output filename"
+                  className={`w-full px-2.5 py-1.5 rounded-md text-xs font-medium border ${
+                    isDark ? 'bg-zinc-850 border-zinc-750 text-white' : 'bg-white border-zinc-200 text-zinc-900'
+                  }`}
+                />
               </div>
             ),
           },
